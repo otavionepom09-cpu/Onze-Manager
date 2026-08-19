@@ -93,7 +93,7 @@ BEGIN
   SELECT name INTO v_club_name FROM public.clubs WHERE id = p_club_id;
 
   -- 1. Create Save
-  INSERT INTO public.saves (user_id, name, current_date)
+  INSERT INTO public.saves (user_id, name, "current_date")
   VALUES (p_user_id, 'Carreira: ' || v_club_name, v_current_date)
   RETURNING id INTO v_save_id;
 

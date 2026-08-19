@@ -16,7 +16,7 @@ CREATE TABLE public.saves (
   id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
   name TEXT NOT NULL,
-  current_date DATE NOT NULL DEFAULT '2024-01-01',
+  "current_date" DATE NOT NULL DEFAULT '2024-01-01',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );

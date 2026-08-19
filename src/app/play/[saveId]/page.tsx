@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Activity, Forward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { advanceCalendar } from './actions'
+import Link from 'next/link'
 
 export default async function DashboardPage({ params }: { params: { saveId: string } }) {
   const supabase = await createClient()
@@ -14,50 +15,67 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
     redirect('/login')
   }
 
-  // Load Save & Manager & Club data
+  // Load Save & Manager
   const { data: save } = await supabase
     .from('saves')
     .select(`
       *,
-      managers!inner(
-        *,
-        clubs!inner(
-          *,
-          players(*)
-        )
-      )
+      managers!inner(*)
     `)
     .eq('id', params.saveId)
     .single()
 
-  if (!save) {
+  if (!save || !save.managers || save.managers.length === 0) {
     redirect('/saves')
   }
 
   const manager = save.managers[0]
-  const club = manager.clubs
-  const players = club.players || []
+  const userClubId = manager.club_id
+
+  // Load Save Club Info (Joined with global club for name)
+  const { data: clubData } = await supabase
+    .from('save_clubs')
+    .select(`
+      *,
+      clubs (name, stadium_name)
+    `)
+    .eq('save_id', params.saveId)
+    .eq('club_id', userClubId)
+    .single()
+
+  // Load Save Players for this club (Joined with global player info)
+  const { data: squad } = await supabase
+    .from('save_players')
+    .select(`
+      *,
+      players (first_name, last_name, position, age, overall, potential)
+    `)
+    .eq('save_id', params.saveId)
+    .eq('club_id', userClubId)
 
   // Load Standings (For Campeonato Brasileiro MVP)
   const { data: standings } = await supabase
-    .from('competition_teams')
+    .from('save_competition_teams')
     .select(`
       *,
       clubs(name)
     `)
+    .eq('save_id', params.saveId)
     .eq('season_year', 2024)
     .order('points', { ascending: false })
     .order('won', { ascending: false })
+    .order('goals_for', { ascending: false })
 
   // Load Next Match for this club
   const { data: nextMatch } = await supabase
-    .from('matches')
+    .from('save_matches')
     .select(`
       *,
       home_team:clubs!home_team_id(name),
       away_team:clubs!away_team_id(name)
     `)
-    .or(`home_team_id.eq.${club.id},away_team_id.eq.${club.id}`)
+    .eq('save_id', params.saveId)
+    .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`)
     .eq('played', false)
     .order('match_date', { ascending: true })
     .limit(1)
@@ -65,17 +83,22 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
 
   // Load Last Match for this club
   const { data: lastMatch } = await supabase
-    .from('matches')
+    .from('save_matches')
     .select(`
       *,
       home_team:clubs!home_team_id(name),
       away_team:clubs!away_team_id(name)
     `)
-    .or(`home_team_id.eq.${club.id},away_team_id.eq.${club.id}`)
+    .eq('save_id', params.saveId)
+    .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`)
     .eq('played', true)
     .order('match_date', { ascending: false })
     .limit(1)
     .single()
+
+  const clubName = clubData?.clubs?.name || 'Clube Desconhecido'
+  const financeBalance = clubData?.finance_balance || 0
+  const players = squad || []
 
   // Formatting currency
   const formatCurrency = (value: number) => {
@@ -84,7 +107,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
 
   // Calculate team average overall
   const squadOverall = players.length > 0 
-    ? Math.round(players.reduce((acc: number, p: any) => acc + p.overall, 0) / players.length)
+    ? Math.round(players.reduce((acc: number, sp: any) => acc + sp.players.overall, 0) / players.length)
     : 0
 
   return (
@@ -96,18 +119,24 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
           <span className="font-bold text-lg">Onze Manager</span>
         </div>
         <nav className="flex-1 p-4 space-y-2">
-          <Button variant="secondary" className="w-full justify-start">
-            <Activity className="mr-2 h-4 w-4" />
-            Dashboard
-          </Button>
-          <Button variant="ghost" className="w-full justify-start">
-            <Users className="mr-2 h-4 w-4" />
-            Elenco
-          </Button>
-          <Button variant="ghost" className="w-full justify-start">
-            <Shield className="mr-2 h-4 w-4" />
-            Táticas
-          </Button>
+          <Link href={`/play/${params.saveId}`}>
+            <Button variant="secondary" className="w-full justify-start">
+              <Activity className="mr-2 h-4 w-4" />
+              Dashboard
+            </Button>
+          </Link>
+          <Link href={`/play/${params.saveId}/squad`}>
+            <Button variant="ghost" className="w-full justify-start">
+              <Users className="mr-2 h-4 w-4" />
+              Táticas & Escalação
+            </Button>
+          </Link>
+          <Link href={`/play/${params.saveId}/market`}>
+            <Button variant="ghost" className="w-full justify-start">
+              <Euro className="mr-2 h-4 w-4" />
+              Mercado
+            </Button>
+          </Link>
           <Button variant="ghost" className="w-full justify-start">
             <CalendarIcon className="mr-2 h-4 w-4" />
             Calendário
@@ -120,7 +149,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
         {/* Topbar */}
         <header className="h-16 border-b flex items-center justify-between px-6 bg-card sticky top-0 z-10">
           <div className="flex items-center gap-4">
-            <h1 className="text-xl font-bold">{club.name}</h1>
+            <h1 className="text-xl font-bold">{clubName}</h1>
             <span className="text-sm text-muted-foreground hidden sm:inline-block">
               Treinador: {manager.name}
             </span>
@@ -159,7 +188,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
                 <Euro className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(club.finance_balance)}</div>
+                <div className="text-2xl font-bold">{formatCurrency(financeBalance)}</div>
                 <p className="text-xs text-muted-foreground">Orçamento disponível</p>
               </CardContent>
             </Card>
@@ -187,7 +216,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
                     </thead>
                     <tbody className="[&_tr:last-child]:border-0">
                       {standings?.map((team, idx) => (
-                        <tr key={team.club_id} className={`border-b transition-colors hover:bg-muted/50 ${team.club_id === club.id ? 'bg-primary/5 font-semibold' : ''}`}>
+                        <tr key={team.club_id} className={`border-b transition-colors hover:bg-muted/50 ${team.club_id === userClubId ? 'bg-primary/5 font-semibold' : ''}`}>
                           <td className="p-4 align-middle">{idx + 1}</td>
                           <td className="p-4 align-middle">{team.clubs.name}</td>
                           <td className="p-4 align-middle text-center">{team.points}</td>
@@ -216,11 +245,11 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
                     <div className="flex flex-col items-center justify-center p-4 border rounded-lg bg-card/50">
                       <div className="text-xs mb-2">{new Date(lastMatch.match_date).toLocaleDateString('pt-BR')}</div>
                       <div className="flex items-center gap-4 w-full justify-center">
-                        <span className={`font-medium ${lastMatch.home_team_id === club.id ? 'text-primary' : ''}`}>{lastMatch.home_team.name}</span>
+                        <span className={`font-medium ${lastMatch.home_team_id === userClubId ? 'text-primary' : ''}`}>{lastMatch.home_team.name}</span>
                         <span className="text-xl font-bold px-3 py-1 bg-secondary rounded">{lastMatch.home_score}</span>
                         <span className="text-xs text-muted-foreground">x</span>
                         <span className="text-xl font-bold px-3 py-1 bg-secondary rounded">{lastMatch.away_score}</span>
-                        <span className={`font-medium ${lastMatch.away_team_id === club.id ? 'text-primary' : ''}`}>{lastMatch.away_team.name}</span>
+                        <span className={`font-medium ${lastMatch.away_team_id === userClubId ? 'text-primary' : ''}`}>{lastMatch.away_team.name}</span>
                       </div>
                     </div>
                   </div>
@@ -233,9 +262,9 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
                       <CalendarIcon className="h-8 w-8 text-primary mb-2" />
                       <div className="text-sm font-medium mb-4">{new Date(nextMatch.match_date).toLocaleDateString('pt-BR')}</div>
                       <div className="flex items-center gap-4 w-full justify-center text-lg">
-                        <span className={`font-bold ${nextMatch.home_team_id === club.id ? 'text-primary' : ''}`}>{nextMatch.home_team.name}</span>
+                        <span className={`font-bold ${nextMatch.home_team_id === userClubId ? 'text-primary' : ''}`}>{nextMatch.home_team.name}</span>
                         <span className="text-muted-foreground text-sm">vs</span>
-                        <span className={`font-bold ${nextMatch.away_team_id === club.id ? 'text-primary' : ''}`}>{nextMatch.away_team.name}</span>
+                        <span className={`font-bold ${nextMatch.away_team_id === userClubId ? 'text-primary' : ''}`}>{nextMatch.away_team.name}</span>
                       </div>
                     </div>
                   ) : (

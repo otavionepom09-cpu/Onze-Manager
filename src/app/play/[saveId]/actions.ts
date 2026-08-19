@@ -13,42 +13,68 @@ export async function advanceCalendar(saveId: string) {
 
   const currentDate = save.current_date
 
-  // 2. Find matches scheduled for this date
+  // 2. Find matches scheduled for this date in THIS SAVE
   const { data: matches } = await supabase
-    .from('matches')
+    .from('save_matches')
     .select(`
       id,
       home_team_id,
       away_team_id,
       competition_id,
       season_year,
-      home_team:clubs!home_team_id(id, name, players(id, first_name, last_name, position, overall)),
-      away_team:clubs!away_team_id(id, name, players(id, first_name, last_name, position, overall))
+      home_team:clubs!home_team_id(id, name, reputation, stadium_capacity),
+      away_team:clubs!away_team_id(id, name)
     `)
+    .eq('save_id', saveId)
     .eq('match_date', currentDate)
     .eq('played', false)
 
   if (matches && matches.length > 0) {
     // 3. Simulate all matches
     for (const match of matches) {
+      
+      // Load current squad for home team
+      const { data: homePlayers } = await supabase
+        .from('save_players')
+        .select('player_id, squad_status, players(first_name, last_name, position, overall)')
+        .eq('save_id', saveId)
+        .eq('club_id', match.home_team_id)
+
+      // Load current squad for away team
+      const { data: awayPlayers } = await supabase
+        .from('save_players')
+        .select('player_id, squad_status, players(first_name, last_name, position, overall)')
+        .eq('save_id', saveId)
+        .eq('club_id', match.away_team_id)
+
+      const processSquad = (squad: any[]) => {
+        if (!squad) return []
+        const mapped = squad.map((p: any) => ({ id: p.player_id, squad_status: p.squad_status, ...p.players }))
+        const starters = mapped.filter((p: any) => p.squad_status === 'STARTING')
+        // Fallback to top 11 if tactics are not set
+        if (starters.length === 11) return starters
+        return mapped.sort((a: any, b: any) => b.overall - a.overall).slice(0, 11)
+      }
+
+      const matchAny = match as any;
       const homeTeam = {
-        id: match.home_team.id,
-        name: match.home_team.name,
-        players: match.home_team.players,
+        id: matchAny.home_team.id,
+        name: matchAny.home_team.name,
+        players: processSquad(homePlayers as any),
         isHome: true
       }
       
       const awayTeam = {
-        id: match.away_team.id,
-        name: match.away_team.name,
-        players: match.away_team.players,
+        id: matchAny.away_team.id,
+        name: matchAny.away_team.name,
+        players: processSquad(awayPlayers as any),
         isHome: false
       }
 
       const result = simulateMatch(homeTeam, awayTeam)
 
       // 4. Update Match Record
-      await supabase.from('matches').update({
+      await supabase.from('save_matches').update({
         home_score: result.homeScore,
         away_score: result.awayScore,
         played: true
@@ -69,15 +95,16 @@ export async function advanceCalendar(saveId: string) {
       }
 
       // Update Home
-      const { data: homeStanding } = await supabase.from('competition_teams')
+      const { data: homeStanding } = await supabase.from('save_competition_teams')
         .select('*')
+        .eq('save_id', saveId)
         .eq('competition_id', match.competition_id)
         .eq('club_id', homeTeam.id)
         .eq('season_year', match.season_year)
         .single()
         
       if (homeStanding) {
-        await supabase.from('competition_teams').update({
+        await supabase.from('save_competition_teams').update({
           played: homeStanding.played + 1,
           points: homeStanding.points + homePoints,
           won: homeStanding.won + homeWon,
@@ -85,19 +112,20 @@ export async function advanceCalendar(saveId: string) {
           lost: homeStanding.lost + homeLost,
           goals_for: homeStanding.goals_for + result.homeScore,
           goals_against: homeStanding.goals_against + result.awayScore
-        }).eq('competition_id', match.competition_id).eq('club_id', homeTeam.id)
+        }).eq('save_id', saveId).eq('competition_id', match.competition_id).eq('club_id', homeTeam.id)
       }
 
       // Update Away
-      const { data: awayStanding } = await supabase.from('competition_teams')
+      const { data: awayStanding } = await supabase.from('save_competition_teams')
         .select('*')
+        .eq('save_id', saveId)
         .eq('competition_id', match.competition_id)
         .eq('club_id', awayTeam.id)
         .eq('season_year', match.season_year)
         .single()
         
       if (awayStanding) {
-        await supabase.from('competition_teams').update({
+        await supabase.from('save_competition_teams').update({
           played: awayStanding.played + 1,
           points: awayStanding.points + awayPoints,
           won: awayStanding.won + awayWon,
@@ -105,12 +133,36 @@ export async function advanceCalendar(saveId: string) {
           lost: awayStanding.lost + awayLost,
           goals_for: awayStanding.goals_for + result.awayScore,
           goals_against: awayStanding.goals_against + result.homeScore
-        }).eq('competition_id', match.competition_id).eq('club_id', awayTeam.id)
+        }).eq('save_id', saveId).eq('competition_id', match.competition_id).eq('club_id', awayTeam.id)
+      }
+
+      // 6. Finances: Ticket Sales for Home Team
+      // Assume attendance is based on reputation (e.g., 50 reputation = 50% capacity, minimum 20%)
+      const baseReputation = matchAny.home_team.reputation || 50
+      const capacity = matchAny.home_team.stadium_capacity || 10000
+      const attendance = Math.floor(capacity * (Math.max(20, baseReputation) / 100))
+      
+      // Assume 20 EUR per ticket
+      const ticketRevenue = attendance * 20
+
+      // Update home team balance
+      const { data: homeClubState } = await supabase
+        .from('save_clubs')
+        .select('finance_balance')
+        .eq('save_id', saveId)
+        .eq('club_id', homeTeam.id)
+        .single()
+
+      if (homeClubState) {
+        await supabase.from('save_clubs')
+          .update({ finance_balance: Number(homeClubState.finance_balance) + ticketRevenue })
+          .eq('save_id', saveId)
+          .eq('club_id', homeTeam.id)
       }
     }
   }
 
-  // 6. Advance Date by 1 day
+  // 7. Advance Date by 1 day
   const nextDate = new Date(currentDate)
   nextDate.setDate(nextDate.getDate() + 1)
   const nextDateStr = nextDate.toISOString().split('T')[0]

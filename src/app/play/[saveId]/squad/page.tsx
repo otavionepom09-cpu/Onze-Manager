@@ -33,6 +33,7 @@ export default async function SquadPage({ params }: { params: { saveId: string }
     .select(`
       player_id,
       squad_status,
+      current_overall,
       players (first_name, last_name, position, age, overall, potential)
     `)
     .eq('save_id', params.saveId)

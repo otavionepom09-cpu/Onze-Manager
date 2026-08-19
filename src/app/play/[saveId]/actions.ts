@@ -36,20 +36,26 @@ export async function advanceCalendar(saveId: string) {
       // Load current squad for home team
       const { data: homePlayers } = await supabase
         .from('save_players')
-        .select('player_id, squad_status, players(first_name, last_name, position, overall)')
+        .select('player_id, squad_status, current_overall, players(first_name, last_name, position, overall, age)')
         .eq('save_id', saveId)
         .eq('club_id', match.home_team_id)
 
       // Load current squad for away team
       const { data: awayPlayers } = await supabase
         .from('save_players')
-        .select('player_id, squad_status, players(first_name, last_name, position, overall)')
+        .select('player_id, squad_status, current_overall, players(first_name, last_name, position, overall, age)')
         .eq('save_id', saveId)
         .eq('club_id', match.away_team_id)
 
       const processSquad = (squad: any[]) => {
         if (!squad) return []
-        const mapped = squad.map((p: any) => ({ id: p.player_id, squad_status: p.squad_status, ...p.players }))
+        const mapped = squad.map((p: any) => ({ 
+          id: p.player_id, 
+          squad_status: p.squad_status, 
+          current_overall: p.current_overall, 
+          ...p.players,
+          overall: p.current_overall || p.players.overall 
+        }))
         const starters = mapped.filter((p: any) => p.squad_status === 'STARTING')
         // Fallback to top 11 if tactics are not set
         if (starters.length === 11) return starters
@@ -73,12 +79,44 @@ export async function advanceCalendar(saveId: string) {
 
       const result = simulateMatch(homeTeam, awayTeam)
 
-      // 4. Update Match Record
+      // 4. Update Match Record & Evolution
       await supabase.from('save_matches').update({
         home_score: result.homeScore,
         away_score: result.awayScore,
-        played: true
+        played: true,
+        events: result.events // Phase 3: Save events
       }).eq('id', match.id)
+
+      // Phase 3: Player Evolution
+      // For every player that played (STARTING), tiny chance to evolve or regress based on age
+      const processEvolution = async (teamPlayers: any[]) => {
+        for (const player of teamPlayers) {
+          if (player.squad_status === 'STARTING') {
+            const age = player.age
+            const currentOverall = player.current_overall || player.overall
+            let newOverall = currentOverall
+
+            if (age <= 23 && Math.random() < 0.05) {
+              // 5% chance per match to gain +1 overall if young
+              newOverall = Math.min(99, currentOverall + 1)
+            } else if (age >= 33 && Math.random() < 0.03) {
+              // 3% chance per match to lose -1 overall if old
+              newOverall = Math.max(30, currentOverall - 1)
+            }
+
+            if (newOverall !== currentOverall) {
+              await supabase
+                .from('save_players')
+                .update({ current_overall: newOverall })
+                .eq('save_id', saveId)
+                .eq('player_id', player.id)
+            }
+          }
+        }
+      }
+
+      await processEvolution(homeTeam.players)
+      await processEvolution(awayTeam.players)
 
       // 5. Update Competition Teams (Standings)
       let homePoints = 0

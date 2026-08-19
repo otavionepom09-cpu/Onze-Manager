@@ -15,10 +15,11 @@ export interface Team {
 
 export interface MatchEvent {
   minute: number
-  type: 'GOAL' | 'YELLOW_CARD' | 'RED_CARD' | 'INJURY'
-  teamId: string
-  playerId: string
-  description: string
+  type: 'GOAL' | 'CARD' | 'INJURY'
+  team_id: string
+  player_id: string
+  player_name?: string
+  description?: string
 }
 
 export interface MatchResult {
@@ -27,37 +28,35 @@ export interface MatchResult {
   events: MatchEvent[]
 }
 
+function calculateTeamStrength(players: Player[]): number {
+  if (!players || players.length === 0) return 50
+  const sorted = [...players].sort((a, b) => b.overall - a.overall)
+  const top11 = sorted.slice(0, 11)
+  return top11.reduce((acc, p) => acc + p.overall, 0) / top11.length
+}
+
 export function simulateMatch(homeTeam: Team, awayTeam: Team): MatchResult {
-  // 1. Calculate Team Strengths (Top 11 players for now)
-  const getStrength = (team: Team) => {
-    if (!team.players || team.players.length === 0) return 50 // fallback
-    const sorted = [...team.players].sort((a, b) => b.overall - a.overall)
-    const top11 = sorted.slice(0, 11)
-    const avg = top11.reduce((acc, p) => acc + p.overall, 0) / top11.length
-    // Home advantage
-    return team.isHome ? avg * 1.05 : avg
-  }
-
-  const homeStrength = getStrength(homeTeam)
-  const awayStrength = getStrength(awayTeam)
-
-  // 2. Base probabilities
-  // A higher difference in strength means higher chance to score.
-  const diff = homeStrength - awayStrength
-  
-  // Base chance per minute to have a dangerous attack (approx 5-10 per game per team)
   let homeScore = 0
   let awayScore = 0
   const events: MatchEvent[] = []
 
-  // Random number helper
+  const homeAvg = calculateTeamStrength(homeTeam.players)
+  const awayAvg = calculateTeamStrength(awayTeam.players)
+
+  // Fator Casa
+  const homeAdvantage = 3
+  const effectiveHomeStrength = homeAvg + homeAdvantage
+  const effectiveAwayStrength = awayAvg
+
+  const diff = effectiveHomeStrength - effectiveAwayStrength
+  
+  // Base chance of event per minute (e.g. 5%)
+  const eventChance = 0.05
+  
   const rand = () => Math.random()
 
-  // 3. Simulate 90 minutes
   for (let min = 1; min <= 90; min++) {
-    // Chance of an event happening in this minute
-    if (rand() < 0.05) { // 5% chance of something happening
-      
+    if (rand() < eventChance) {
       // Who attacks?
       const homeAttackChance = 0.5 + (diff / 100)
       const isHomeAttack = rand() < homeAttackChance
@@ -72,10 +71,10 @@ export function simulateMatch(homeTeam: Team, awayTeam: Team): MatchResult {
         if (isHomeAttack) homeScore++
         else awayScore++
 
-        // Pick a random scorer (favoring forwards/midfielders)
+        // Pick a random scorer (favoring attackers)
         let scorer = attackingTeam.players[0]
         if (attackingTeam.players.length > 0) {
-          const attackers = attackingTeam.players.filter(p => ['ST', 'RW', 'LW', 'AM', 'CM'].includes(p.position))
+          const attackers = attackingTeam.players.filter(p => ['ST', 'RW', 'LW', 'AM', 'CM', 'CF'].includes(p.position))
           const pool = attackers.length > 0 ? attackers : attackingTeam.players
           scorer = pool[Math.floor(Math.random() * pool.length)]
         }
@@ -83,12 +82,13 @@ export function simulateMatch(homeTeam: Team, awayTeam: Team): MatchResult {
         events.push({
           minute: min,
           type: 'GOAL',
-          teamId: attackingTeam.id,
-          playerId: scorer?.id || 'unknown',
-          description: `GOL do ${attackingTeam.name}! ${scorer ? scorer.first_name + ' ' + scorer.last_name : ''}`
+          team_id: attackingTeam.id,
+          player_id: scorer?.id || 'unknown',
+          player_name: scorer ? `${scorer.first_name} ${scorer.last_name}` : 'Jogador Desconhecido',
+          description: `GOL! ${scorer ? scorer.first_name + ' ' + scorer.last_name : ''}`
         })
-      } else if (rand() < 0.2) { // 20% chance of a card if no goal
-        // Card event
+      } else if (rand() < 0.2) { 
+        // 20% chance of a card if no goal
         let carded = defendingTeam.players[0]
         if (defendingTeam.players.length > 0) {
           const defenders = defendingTeam.players.filter(p => ['CB', 'LB', 'RB', 'DM'].includes(p.position))
@@ -98,10 +98,11 @@ export function simulateMatch(homeTeam: Team, awayTeam: Team): MatchResult {
         
         events.push({
           minute: min,
-          type: 'YELLOW_CARD',
-          teamId: defendingTeam.id,
-          playerId: carded?.id || 'unknown',
-          description: `Cartão amarelo para ${carded ? carded.last_name : 'jogador'} do ${defendingTeam.name}.`
+          type: 'CARD',
+          team_id: defendingTeam.id,
+          player_id: carded?.id || 'unknown',
+          player_name: carded ? `${carded.first_name} ${carded.last_name}` : 'Jogador Desconhecido',
+          description: `Cartão para ${carded ? carded.last_name : 'jogador'}.`
         })
       }
     }

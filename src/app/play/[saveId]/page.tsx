@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { advanceCalendar } from './actions'
 import Link from 'next/link'
 
+import { StadiumCard } from './StadiumCard'
+
 export default async function DashboardPage({ params }: { params: { saveId: string } }) {
   const supabase = await createClient()
 
@@ -98,16 +100,18 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
 
   const clubName = clubData?.clubs?.name || 'Clube Desconhecido'
   const financeBalance = clubData?.finance_balance || 0
+  const stadiumCapacity = clubData?.stadium_capacity || 10000
+  const stadiumName = clubData?.clubs?.stadium_name || 'Estádio'
   const players = squad || []
 
   // Formatting currency
   const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'EUR' }).format(value)
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value)
   }
 
   // Calculate team average overall
   const squadOverall = players.length > 0 
-    ? Math.round(players.reduce((acc: number, sp: any) => acc + sp.players.overall, 0) / players.length)
+    ? Math.round(players.reduce((acc: number, sp: any) => acc + (sp.current_overall || sp.players.overall), 0) / players.length)
     : 0
 
   return (
@@ -170,7 +174,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
 
         {/* Dashboard Content */}
         <div className="p-6 space-y-6">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Força do Elenco</CardTitle>
@@ -192,6 +196,12 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
                 <p className="text-xs text-muted-foreground">Orçamento disponível</p>
               </CardContent>
             </Card>
+
+            <StadiumCard 
+              saveId={params.saveId} 
+              capacity={stadiumCapacity} 
+              stadiumName={stadiumName} 
+            />
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
@@ -251,6 +261,13 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
                         <span className="text-xl font-bold px-3 py-1 bg-secondary rounded">{lastMatch.away_score}</span>
                         <span className={`font-medium ${lastMatch.away_team_id === userClubId ? 'text-primary' : ''}`}>{lastMatch.away_team.name}</span>
                       </div>
+                      {lastMatch.events && lastMatch.events.length > 0 && (
+                        <div className="mt-4 pt-4 border-t w-full text-xs text-muted-foreground space-y-1 text-center">
+                          {lastMatch.events.filter((e: any) => e.type === 'GOAL').map((e: any, idx: number) => (
+                            <div key={idx}>⚽ {e.player_name} ({e.minute}')</div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

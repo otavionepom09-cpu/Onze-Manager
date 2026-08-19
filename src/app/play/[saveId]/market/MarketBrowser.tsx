@@ -10,6 +10,7 @@ import { buyPlayer } from './actions'
 interface Player {
   player_id: string
   club_id: string
+  current_overall?: number
   players: {
     first_name: string
     last_name: string
@@ -108,7 +109,7 @@ export function MarketBrowser({
                 </tr>
               </thead>
               <tbody className="[&_tr:last-child]:border-0">
-                {filtered.sort((a, b) => b.players.overall - a.players.overall).map((player) => (
+                {filtered.sort((a, b) => (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall)).map((player) => (
                   <tr key={player.player_id} className="border-b transition-colors hover:bg-muted/50">
                     <td className="p-4 align-middle font-medium">
                       {player.players.first_name} {player.players.last_name}
@@ -120,7 +121,15 @@ export function MarketBrowser({
                       {player.players.age}
                     </td>
                     <td className="p-4 align-middle text-center">
-                      <span className="font-bold text-primary text-lg">{player.players.overall}</span>
+                      <span className="font-bold text-primary text-lg">
+                        {player.current_overall || player.players.overall}
+                        {player.current_overall && player.current_overall > player.players.overall && (
+                          <span className="text-xs text-green-500 ml-1">▲</span>
+                        )}
+                        {player.current_overall && player.current_overall < player.players.overall && (
+                          <span className="text-xs text-red-500 ml-1">▼</span>
+                        )}
+                      </span>
                     </td>
                     <td className="p-4 align-middle text-muted-foreground">
                       {player.clubs?.name || 'Sem Clube'}

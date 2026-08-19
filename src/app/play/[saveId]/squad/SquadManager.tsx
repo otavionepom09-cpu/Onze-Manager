@@ -10,6 +10,7 @@ import { updateSquadStatus } from './actions'
 
 interface Player {
   player_id: string
+  current_overall?: number
   players: {
     first_name: string
     last_name: string
@@ -88,7 +89,7 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
                 </tr>
               </thead>
               <tbody className="[&_tr:last-child]:border-0">
-                {players.sort((a, b) => b.players.overall - a.players.overall).map((player) => (
+                {players.sort((a, b) => (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall)).map((player) => (
                   <tr key={player.player_id} className="border-b transition-colors hover:bg-muted/50">
                     <td className="p-4 align-middle">
                       <Badge variant="outline" className={getStatusColor(player.squad_status)}>
@@ -105,7 +106,15 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
                       {player.players.age}
                     </td>
                     <td className="p-4 align-middle text-center">
-                      <span className="font-bold text-primary">{player.players.overall}</span>
+                      <span className="font-bold text-primary text-lg">
+                        {player.current_overall || player.players.overall}
+                        {player.current_overall && player.current_overall > player.players.overall && (
+                          <span className="text-xs text-green-500 ml-1">▲</span>
+                        )}
+                        {player.current_overall && player.current_overall < player.players.overall && (
+                          <span className="text-xs text-red-500 ml-1">▼</span>
+                        )}
+                      </span>
                     </td>
                     <td className="p-4 align-middle text-right">
                       <Select 

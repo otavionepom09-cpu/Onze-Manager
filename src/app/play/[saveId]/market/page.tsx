@@ -43,12 +43,12 @@ export default async function MarketPage({ params }: { params: { saveId: string 
     .select(`
       player_id,
       club_id,
+      current_overall,
       players!inner (first_name, last_name, position, age, overall, potential, value),
       clubs (name)
     `)
     .eq('save_id', params.saveId)
     .neq('club_id', userClubId)
-    .order('players(overall)', { ascending: false })
     .limit(100) // Limit to top 100 for MVP performance
 
   return (

@@ -1,8 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Activity } from 'lucide-react'
+import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Activity, Forward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { advanceCalendar } from './actions'
 
 export default async function DashboardPage({ params }: { params: { saveId: string } }) {
   const supabase = await createClient()
@@ -37,6 +38,45 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
   const club = manager.clubs
   const players = club.players || []
 
+  // Load Standings (For Campeonato Brasileiro MVP)
+  const { data: standings } = await supabase
+    .from('competition_teams')
+    .select(`
+      *,
+      clubs(name)
+    `)
+    .eq('season_year', 2024)
+    .order('points', { ascending: false })
+    .order('won', { ascending: false })
+
+  // Load Next Match for this club
+  const { data: nextMatch } = await supabase
+    .from('matches')
+    .select(`
+      *,
+      home_team:clubs!home_team_id(name),
+      away_team:clubs!away_team_id(name)
+    `)
+    .or(`home_team_id.eq.${club.id},away_team_id.eq.${club.id}`)
+    .eq('played', false)
+    .order('match_date', { ascending: true })
+    .limit(1)
+    .single()
+
+  // Load Last Match for this club
+  const { data: lastMatch } = await supabase
+    .from('matches')
+    .select(`
+      *,
+      home_team:clubs!home_team_id(name),
+      away_team:clubs!away_team_id(name)
+    `)
+    .or(`home_team_id.eq.${club.id},away_team_id.eq.${club.id}`)
+    .eq('played', true)
+    .order('match_date', { ascending: false })
+    .limit(1)
+    .single()
+
   // Formatting currency
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'EUR' }).format(value)
@@ -49,7 +89,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
 
   return (
     <div className="flex h-screen bg-background">
-      {/* Sidebar - Quick placeholder */}
+      {/* Sidebar */}
       <aside className="w-64 border-r bg-card/50 hidden md:flex flex-col">
         <div className="p-4 border-b flex items-center gap-2">
           <Trophy className="h-6 w-6 text-primary" />
@@ -78,7 +118,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
       {/* Main Content */}
       <main className="flex-1 overflow-auto flex flex-col">
         {/* Topbar */}
-        <header className="h-16 border-b flex items-center justify-between px-6 bg-card">
+        <header className="h-16 border-b flex items-center justify-between px-6 bg-card sticky top-0 z-10">
           <div className="flex items-center gap-4">
             <h1 className="text-xl font-bold">{club.name}</h1>
             <span className="text-sm text-muted-foreground hidden sm:inline-block">
@@ -90,9 +130,12 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
               <CalendarIcon className="h-4 w-4 text-primary" />
               {new Date(save.current_date).toLocaleDateString('pt-BR')}
             </div>
-            <Button>
-              Avançar Jogo
-            </Button>
+            <form action={advanceCalendar.bind(null, save.id)}>
+              <Button type="submit" className="gap-2">
+                Avançar Jogo
+                <Forward className="h-4 w-4" />
+              </Button>
+            </form>
           </div>
         </header>
 
@@ -123,47 +166,88 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-            {/* Squad List */}
+            {/* Classification Table */}
             <Card className="col-span-4">
               <CardHeader>
-                <CardTitle>Visão Geral do Elenco</CardTitle>
+                <CardTitle>Classificação - Campeonato Brasileiro</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {players.slice(0, 5).map((player: any) => (
-                    <div key={player.id} className="flex items-center justify-between border-b pb-2 last:border-0">
-                      <div>
-                        <p className="font-medium">{player.first_name} {player.last_name}</p>
-                        <p className="text-xs text-muted-foreground">{player.position} • {player.age} anos</p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-sm">
-                          <span className="font-bold text-primary">{player.overall}</span>
-                          <span className="text-muted-foreground"> / {player.potential}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  {players.length > 5 && (
-                    <Button variant="link" className="w-full text-sm">
-                      Ver elenco completo
-                    </Button>
-                  )}
+                <div className="relative w-full overflow-auto">
+                  <table className="w-full caption-bottom text-sm">
+                    <thead className="[&_tr]:border-b">
+                      <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                        <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Pos</th>
+                        <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Clube</th>
+                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">Pts</th>
+                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">J</th>
+                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">V</th>
+                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">E</th>
+                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">D</th>
+                      </tr>
+                    </thead>
+                    <tbody className="[&_tr:last-child]:border-0">
+                      {standings?.map((team, idx) => (
+                        <tr key={team.club_id} className={`border-b transition-colors hover:bg-muted/50 ${team.club_id === club.id ? 'bg-primary/5 font-semibold' : ''}`}>
+                          <td className="p-4 align-middle">{idx + 1}</td>
+                          <td className="p-4 align-middle">{team.clubs.name}</td>
+                          <td className="p-4 align-middle text-center">{team.points}</td>
+                          <td className="p-4 align-middle text-center">{team.played}</td>
+                          <td className="p-4 align-middle text-center">{team.won}</td>
+                          <td className="p-4 align-middle text-center">{team.drawn}</td>
+                          <td className="p-4 align-middle text-center">{team.lost}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Next Match */}
+            {/* Matches Context */}
             <Card className="col-span-3">
               <CardHeader>
-                <CardTitle>Próxima Partida</CardTitle>
+                <CardTitle>Agenda</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed rounded-lg">
-                <CalendarIcon className="h-12 w-12 text-muted-foreground mb-4" />
-                <h3 className="font-bold text-lg mb-1">Nenhum jogo agendado</h3>
-                <p className="text-sm text-muted-foreground">
-                  A temporada ainda não começou ou não há partidas geradas.
-                </p>
+              <CardContent className="space-y-6">
+                
+                {lastMatch && (
+                  <div>
+                    <h3 className="text-sm font-medium text-muted-foreground mb-3">Última Partida</h3>
+                    <div className="flex flex-col items-center justify-center p-4 border rounded-lg bg-card/50">
+                      <div className="text-xs mb-2">{new Date(lastMatch.match_date).toLocaleDateString('pt-BR')}</div>
+                      <div className="flex items-center gap-4 w-full justify-center">
+                        <span className={`font-medium ${lastMatch.home_team_id === club.id ? 'text-primary' : ''}`}>{lastMatch.home_team.name}</span>
+                        <span className="text-xl font-bold px-3 py-1 bg-secondary rounded">{lastMatch.home_score}</span>
+                        <span className="text-xs text-muted-foreground">x</span>
+                        <span className="text-xl font-bold px-3 py-1 bg-secondary rounded">{lastMatch.away_score}</span>
+                        <span className={`font-medium ${lastMatch.away_team_id === club.id ? 'text-primary' : ''}`}>{lastMatch.away_team.name}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3">Próxima Partida</h3>
+                  {nextMatch ? (
+                    <div className="flex flex-col items-center justify-center p-6 border-2 border-primary/20 rounded-lg bg-primary/5">
+                      <CalendarIcon className="h-8 w-8 text-primary mb-2" />
+                      <div className="text-sm font-medium mb-4">{new Date(nextMatch.match_date).toLocaleDateString('pt-BR')}</div>
+                      <div className="flex items-center gap-4 w-full justify-center text-lg">
+                        <span className={`font-bold ${nextMatch.home_team_id === club.id ? 'text-primary' : ''}`}>{nextMatch.home_team.name}</span>
+                        <span className="text-muted-foreground text-sm">vs</span>
+                        <span className={`font-bold ${nextMatch.away_team_id === club.id ? 'text-primary' : ''}`}>{nextMatch.away_team.name}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed rounded-lg">
+                      <h3 className="font-bold text-lg mb-1">Nenhum jogo agendado</h3>
+                      <p className="text-sm text-muted-foreground">
+                        A temporada ainda não começou ou terminou.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
               </CardContent>
             </Card>
           </div>

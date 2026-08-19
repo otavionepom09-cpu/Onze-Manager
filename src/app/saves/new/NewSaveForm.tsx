@@ -56,7 +56,7 @@ export function NewSaveForm({ countries, clubs }: Props) {
 
           <div className="space-y-2">
             <Label htmlFor="country">País</Label>
-            <Select name="country" onValueChange={setSelectedCountry} required>
+            <Select name="country" onValueChange={(val: any) => setSelectedCountry(val || '')} required>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione um país" />
               </SelectTrigger>

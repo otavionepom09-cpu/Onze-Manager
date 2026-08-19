@@ -55,15 +55,23 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
     return 'bg-secondary text-secondary-foreground'
   }
 
+  const getPositionColor = (pos: string) => {
+    if (pos === 'GK') return 'bg-yellow-500/20 text-yellow-500 border-yellow-500/50'
+    if (['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(pos)) return 'bg-blue-500/20 text-blue-500 border-blue-500/50'
+    if (['DM', 'CM', 'RM', 'LM', 'AM'].includes(pos)) return 'bg-green-500/20 text-green-500 border-green-500/50'
+    if (['ST', 'CF', 'RW', 'LW'].includes(pos)) return 'bg-red-500/20 text-red-500 border-red-500/50'
+    return 'bg-secondary text-secondary-foreground'
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Táticas e Escalação</h2>
-          <p className="text-muted-foreground">Escale seus 11 titulares e banco de reservas.</p>
+          <h2 className="text-3xl font-extrabold tracking-tight">Táticas & Escalação</h2>
+          <p className="text-muted-foreground mt-1">Defina seus 11 titulares para a próxima partida.</p>
         </div>
-        <Button onClick={handleSave} disabled={isSaving || startingCount !== 11} className="gap-2">
-          <Save className="h-4 w-4" />
+        <Button onClick={handleSave} disabled={isSaving || startingCount !== 11} size="lg" className="gap-2 font-bold shadow-lg shadow-primary/20">
+          <Save className="h-5 w-5" />
           {isSaving ? 'Salvando...' : 'Salvar Escalação'}
         </Button>
       </div>
@@ -74,12 +82,15 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
         </div>
       )}
 
-      <Card>
+      <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
+        <CardHeader className="border-b border-white/5 pb-4">
+          <CardTitle>Seu Elenco</CardTitle>
+        </CardHeader>
         <CardContent className="p-0">
-          <div className="relative w-full overflow-auto">
+          <div className="relative w-full overflow-auto max-h-[65vh]">
             <table className="w-full caption-bottom text-sm">
-              <thead className="[&_tr]:border-b bg-muted/50">
-                <tr className="border-b transition-colors">
+              <thead className="[&_tr]:border-b bg-muted/20 sticky top-0 z-10 backdrop-blur-xl">
+                <tr className="border-b border-white/5 transition-colors">
                   <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground w-[100px]">Status</th>
                   <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Pos</th>
                   <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Nome</th>
@@ -90,16 +101,18 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
               </thead>
               <tbody className="[&_tr:last-child]:border-0">
                 {players.sort((a, b) => (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall)).map((player) => (
-                  <tr key={player.player_id} className="border-b transition-colors hover:bg-muted/50">
+                  <tr key={player.player_id} className="border-b border-white/5 transition-colors hover:bg-white/5">
                     <td className="p-4 align-middle">
-                      <Badge variant="outline" className={getStatusColor(player.squad_status)}>
+                      <Badge variant="outline" className={`${getStatusColor(player.squad_status)} shadow-sm`}>
                         {player.squad_status === 'STARTING' ? 'Titular' : player.squad_status === 'BENCH' ? 'Banco' : 'Reserva'}
                       </Badge>
                     </td>
                     <td className="p-4 align-middle text-center font-medium">
-                      {player.players.position}
+                      <Badge variant="outline" className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}>
+                        {player.players.position}
+                      </Badge>
                     </td>
-                    <td className="p-4 align-middle font-medium">
+                    <td className="p-4 align-middle font-medium text-foreground">
                       {player.players.first_name} {player.players.last_name}
                     </td>
                     <td className="p-4 align-middle text-center">
@@ -121,7 +134,7 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
                         value={player.squad_status} 
                         onValueChange={(val: any) => handleStatusChange(player.player_id, val || 'RESERVE')}
                       >
-                        <SelectTrigger className="w-full h-8">
+                        <SelectTrigger className="w-full h-8 bg-background/50">
                           <SelectValue placeholder="Status" />
                         </SelectTrigger>
                         <SelectContent>

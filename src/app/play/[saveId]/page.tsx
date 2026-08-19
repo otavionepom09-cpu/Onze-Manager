@@ -149,59 +149,78 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-auto flex flex-col">
-        {/* Topbar */}
-        <header className="h-16 border-b flex items-center justify-between px-6 bg-card sticky top-0 z-10">
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl font-bold">{clubName}</h1>
-            <span className="text-sm text-muted-foreground hidden sm:inline-block">
-              Treinador: {manager.name}
-            </span>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="text-sm flex items-center gap-2 bg-secondary/50 px-3 py-1.5 rounded-full">
-              <CalendarIcon className="h-4 w-4 text-primary" />
-              {new Date(save.current_date).toLocaleDateString('pt-BR')}
+      <main className="flex-1 overflow-auto flex flex-col bg-background/95">
+        {/* Hero Header with Gradient */}
+        <header className="relative w-full h-48 sm:h-56 overflow-hidden shrink-0">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/80 via-primary/40 to-background/90" />
+          <div className="absolute inset-0 bg-[url('/noise.png')] opacity-20 mix-blend-overlay" />
+          
+          <div className="absolute inset-0 flex flex-col justify-end p-6 md:p-8 z-10">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="animate-in fade-in slide-in-from-left-4 duration-700">
+                <h1 className="text-3xl md:text-5xl font-extrabold text-white drop-shadow-md tracking-tight">
+                  {clubName}
+                </h1>
+                <p className="text-primary-foreground/80 mt-1 flex items-center gap-2 font-medium">
+                  <Users className="h-4 w-4" />
+                  Treinador: {manager.name}
+                </p>
+              </div>
+              
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 animate-in fade-in slide-in-from-right-4 duration-700">
+                <div className="flex items-center gap-2 bg-black/30 backdrop-blur-md border border-white/10 text-white px-4 py-2 rounded-full font-medium shadow-xl">
+                  <CalendarIcon className="h-4 w-4 text-primary" />
+                  {new Date(save.current_date).toLocaleDateString('pt-BR')}
+                </div>
+                <form action={advanceCalendar.bind(null, save.id)}>
+                  <Button type="submit" size="lg" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-[0_0_15px_rgba(34,197,94,0.4)] transition-all hover:scale-105 active:scale-95">
+                    Avançar Jogo
+                    <Forward className="h-5 w-5" />
+                  </Button>
+                </form>
+              </div>
             </div>
-            <form action={advanceCalendar.bind(null, save.id)}>
-              <Button type="submit" className="gap-2">
-                Avançar Jogo
-                <Forward className="h-4 w-4" />
-              </Button>
-            </form>
           </div>
         </header>
 
         {/* Dashboard Content */}
-        <div className="p-6 space-y-6">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Card>
+        <div className="p-6 md:p-8 space-y-8 flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-150 fill-mode-both">
+          
+          {/* Main KPI Cards */}
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl hover:shadow-primary/5 transition-all duration-300 hover:-translate-y-1 group">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Força do Elenco</CardTitle>
-                <Shield className="h-4 w-4 text-muted-foreground" />
+                <CardTitle className="text-sm font-medium text-muted-foreground group-hover:text-primary transition-colors">Força do Elenco</CardTitle>
+                <div className="p-2 bg-primary/10 rounded-full group-hover:bg-primary/20 transition-colors">
+                  <Shield className="h-4 w-4 text-primary" />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{squadOverall}</div>
-                <p className="text-xs text-muted-foreground">Média geral de {players.length} jogadores</p>
+                <div className="text-3xl font-black tracking-tight">{squadOverall}</div>
+                <p className="text-xs text-muted-foreground mt-1">Média geral de {players.length} jogadores</p>
               </CardContent>
             </Card>
             
-            <Card>
+            <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl hover:shadow-primary/5 transition-all duration-300 hover:-translate-y-1 group">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Finanças</CardTitle>
-                <Euro className="h-4 w-4 text-muted-foreground" />
+                <CardTitle className="text-sm font-medium text-muted-foreground group-hover:text-primary transition-colors">Finanças</CardTitle>
+                <div className="p-2 bg-primary/10 rounded-full group-hover:bg-primary/20 transition-colors">
+                  <Euro className="h-4 w-4 text-primary" />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(financeBalance)}</div>
-                <p className="text-xs text-muted-foreground">Orçamento disponível</p>
+                <div className="text-3xl font-black tracking-tight text-primary">{formatCurrency(financeBalance)}</div>
+                <p className="text-xs text-muted-foreground mt-1">Orçamento disponível para mercado</p>
               </CardContent>
             </Card>
 
-            <StadiumCard 
-              saveId={params.saveId} 
-              capacity={stadiumCapacity} 
-              stadiumName={stadiumName} 
-            />
+            <div className="hover:-translate-y-1 transition-all duration-300">
+              <StadiumCard 
+                saveId={params.saveId} 
+                capacity={stadiumCapacity} 
+                stadiumName={stadiumName} 
+              />
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
@@ -250,21 +269,26 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
               <CardContent className="space-y-6">
                 
                 {lastMatch && (
-                  <div>
-                    <h3 className="text-sm font-medium text-muted-foreground mb-3">Última Partida</h3>
-                    <div className="flex flex-col items-center justify-center p-4 border rounded-lg bg-card/50">
-                      <div className="text-xs mb-2">{new Date(lastMatch.match_date).toLocaleDateString('pt-BR')}</div>
+                  <div className="animate-in fade-in slide-in-from-right-8 duration-700 delay-500 fill-mode-both">
+                    <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+                      Última Partida
+                    </h3>
+                    <div className="flex flex-col items-center justify-center p-6 border border-white/5 rounded-xl bg-card/40 backdrop-blur-md shadow-xl hover:shadow-primary/5 transition-all">
+                      <div className="text-xs font-medium text-muted-foreground mb-4 uppercase tracking-wider">{new Date(lastMatch.match_date).toLocaleDateString('pt-BR')}</div>
                       <div className="flex items-center gap-4 w-full justify-center">
-                        <span className={`font-medium ${lastMatch.home_team_id === userClubId ? 'text-primary' : ''}`}>{lastMatch.home_team.name}</span>
-                        <span className="text-xl font-bold px-3 py-1 bg-secondary rounded">{lastMatch.home_score}</span>
-                        <span className="text-xs text-muted-foreground">x</span>
-                        <span className="text-xl font-bold px-3 py-1 bg-secondary rounded">{lastMatch.away_score}</span>
-                        <span className={`font-medium ${lastMatch.away_team_id === userClubId ? 'text-primary' : ''}`}>{lastMatch.away_team.name}</span>
+                        <span className={`font-bold text-lg ${lastMatch.home_team_id === userClubId ? 'text-primary' : 'text-foreground/80'}`}>{lastMatch.home_team.name}</span>
+                        <span className="text-2xl font-black px-4 py-2 bg-background/80 border border-white/10 rounded-lg shadow-inner">{lastMatch.home_score}</span>
+                        <span className="text-xs text-muted-foreground font-bold">X</span>
+                        <span className="text-2xl font-black px-4 py-2 bg-background/80 border border-white/10 rounded-lg shadow-inner">{lastMatch.away_score}</span>
+                        <span className={`font-bold text-lg ${lastMatch.away_team_id === userClubId ? 'text-primary' : 'text-foreground/80'}`}>{lastMatch.away_team.name}</span>
                       </div>
                       {lastMatch.events && lastMatch.events.length > 0 && (
-                        <div className="mt-4 pt-4 border-t w-full text-xs text-muted-foreground space-y-1 text-center">
+                        <div className="mt-6 pt-4 border-t border-white/5 w-full text-xs text-muted-foreground/80 space-y-1.5 text-center">
                           {lastMatch.events.filter((e: any) => e.type === 'GOAL').map((e: any, idx: number) => (
-                            <div key={idx}>⚽ {e.player_name} ({e.minute}')</div>
+                            <div key={idx} className="flex items-center justify-center gap-1.5">
+                              <span className="text-primary text-[10px]">⚽</span> {e.player_name} <span className="opacity-50">({e.minute}')</span>
+                            </div>
                           ))}
                         </div>
                       )}

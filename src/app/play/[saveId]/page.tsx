@@ -11,8 +11,8 @@ import { StadiumCard } from './StadiumCard'
 export default async function DashboardPage({ params }: { params: { saveId: string } }) {
   const supabase = await createClient()
 
-  // Fetch save info (we removed auth)& Manager
-  const { data: save } = await supabase
+  // Fetch save info & Manager
+  const { data: save, error: saveError } = await supabase
     .from('saves')
     .select(`
       *,
@@ -21,7 +21,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
     .eq('id', params.saveId)
     .single()
 
-  const { data: directManagers } = await supabase.from('managers').select('*').eq('save_id', params.saveId)
+  const { data: directManagers, error: managerError } = await supabase.from('managers').select('*').eq('save_id', params.saveId)
 
   if (!save || !save.managers || save.managers.length === 0) {
     return (
@@ -30,7 +30,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
         <p>O jogo não conseguiu carregar os dados deste Save.</p>
         <p className="mt-4 text-sm text-red-300">Detalhes do objeto retornado pelo banco (LEFT JOIN):</p>
         <pre className="bg-black/50 p-4 rounded mt-2 max-w-2xl overflow-auto text-xs">
-          {JSON.stringify({ saveId: params.saveId, save, directManagers }, null, 2)}
+          {JSON.stringify({ saveId: params.saveId, save, saveError, directManagers, managerError }, null, 2)}
         </pre>
         <p className="mt-4 text-sm text-yellow-300">Você DEVE rodar o último script SQL que enviei no Supabase. Se 'managers' estiver vazio, o RLS ainda está ativo ou o treinador não foi salvo.</p>
         <Link href="/saves" className="mt-6 text-primary hover:underline">Voltar</Link>

@@ -24,7 +24,17 @@ export default async function SavesPage() {
   // Since we dropped the FK, user_id can be the guest_id (UUID string).
   let saves: any[] = [];
   if (guestId) {
-    const { data } = await supabase.from("saves").select("*").eq("user_id", guestId).order("updated_at", { ascending: false });
+    const { data } = await supabase
+      .from("saves")
+      .select(`
+        *,
+        managers (
+          name,
+          clubs (name)
+        )
+      `)
+      .eq("user_id", guestId)
+      .order("updated_at", { ascending: false });
     if (data) saves = data;
   } else {
     // Optional: Just fetch all saves if no guest_id (arcade style)
@@ -76,8 +86,8 @@ export default async function SavesPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-sm text-muted-foreground">
-                  <p>Treinador: Manager Name</p>
-                  <p>Clube: Clube Name</p>
+                  <p>Treinador: {save.managers?.[0]?.name || 'N/A'}</p>
+                  <p>Clube: {save.managers?.[0]?.clubs?.name || 'N/A'}</p>
                 </div>
               </CardContent>
               <CardFooter>

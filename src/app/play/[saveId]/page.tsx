@@ -22,7 +22,18 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
     .single()
 
   if (!save || !save.managers || save.managers.length === 0) {
-    redirect('/saves')
+    return (
+      <div className="p-8 text-white bg-red-900/20 h-screen flex flex-col items-center justify-center">
+        <h1 className="text-2xl font-bold mb-4">Erro Crítico de Leitura</h1>
+        <p>O jogo não conseguiu carregar os dados deste Save.</p>
+        <p className="mt-4 text-sm text-red-300">Detalhes do objeto retornado pelo banco:</p>
+        <pre className="bg-black/50 p-4 rounded mt-2 max-w-2xl overflow-auto text-xs">
+          {JSON.stringify({ saveId: params.saveId, save }, null, 2)}
+        </pre>
+        <p className="mt-4">Isso geralmente significa que a tabela 'managers' ainda está bloqueada. Certifique-se de ter rodado o arquivo 20240101000004_remove_auth_add_teams.sql no Supabase SQL Editor.</p>
+        <Link href="/saves" className="mt-6 text-primary hover:underline">Voltar</Link>
+      </div>
+    )
   }
 
   const manager = save.managers[0]

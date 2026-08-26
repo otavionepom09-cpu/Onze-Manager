@@ -5,19 +5,13 @@ import { Trophy, Users, TrendingUp, Calendar, ChevronRight } from "lucide-react"
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen">
-      <header className="px-6 h-16 flex items-center border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
+      <header className="px-6 h-20 flex items-center border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
         <Link className="flex items-center justify-center gap-2" href="#">
-          <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
-            <Trophy className="h-4 w-4 text-primary-foreground" />
-          </div>
-          <span className="font-bold text-xl tracking-tight">Onze Manager</span>
+          <img src="/logo.png" alt="Onze Manager Logo" className="h-16 w-auto" />
         </Link>
         <nav className="ml-auto flex gap-4 sm:gap-6">
-          <Link className="text-sm font-medium hover:text-primary transition-colors flex items-center" href="/login">
-            Login
-          </Link>
           <Link href="/saves">
-            <Button size="sm" className="hidden sm:flex">Jogar Agora</Button>
+            <Button size="lg" className="hidden sm:flex font-bold shadow-lg shadow-primary/20">Jogar Agora</Button>
           </Link>
         </nav>
       </header>

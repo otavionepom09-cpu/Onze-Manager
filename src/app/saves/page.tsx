@@ -3,24 +3,32 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlusCircle, Play, Calendar as CalendarIcon, Trophy } from "lucide-react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { v4 as uuidv4 } from "uuid";
 
 export default async function SavesPage() {
   const supabase = await createClient();
   
-  // Try to get user
-  const { data: { user } } = await supabase.auth.getUser();
+  // GUEST MODE: Get or create guest_id from cookies
+  const cookieStore = await cookies();
+  let guestId = cookieStore.get('guest_id')?.value;
   
-  // If not logged in, we should redirect to login, but for testing the UI if DB is not setup, 
-  // we might want to bypass or show a warning. For now, let's assume auth is required.
-  // if (!user) {
-  //   redirect("/login");
-  // }
+  if (!guestId) {
+    // If we were doing this in middleware, we could set the cookie.
+    // In Server Components, we cannot SET cookies easily without Server Actions or Middleware.
+    // However, we will just use a generic fetch if guestId is empty, but realistically we should set it in middleware or new save.
+    // Since we can't set it here during render, we'll just show an empty list if no guest_id exists.
+  }
 
-  // Fetch saves
+  // Fetch saves for this guest (or just fetch all if you want an arcade machine feel)
+  // Since we dropped the FK, user_id can be the guest_id (UUID string).
   let saves: any[] = [];
-  if (user) {
-    const { data } = await supabase.from("saves").select("*").eq("user_id", user.id).order("updated_at", { ascending: false });
+  if (guestId) {
+    const { data } = await supabase.from("saves").select("*").eq("user_id", guestId).order("updated_at", { ascending: false });
+    if (data) saves = data;
+  } else {
+    // Optional: Just fetch all saves if no guest_id (arcade style)
+    const { data } = await supabase.from("saves").select("*").order("updated_at", { ascending: false }).limit(10);
     if (data) saves = data;
   }
 

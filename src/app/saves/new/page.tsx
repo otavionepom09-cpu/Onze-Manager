@@ -5,12 +5,6 @@ import { redirect } from 'next/navigation'
 export default async function NewSavePage() {
   const supabase = await createClient()
 
-  // Ensure user is logged in
-  const { data: { user } } = await supabase.auth.getUser()
-  // if (!user) {
-  //   redirect('/login')
-  // }
-
   // Fetch reference data
   const { data: countries } = await supabase
     .from('countries')

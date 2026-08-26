@@ -8,12 +8,6 @@ import { MarketBrowser } from './MarketBrowser'
 export default async function MarketPage({ params }: { params: { saveId: string } }) {
   const supabase = await createClient()
 
-  // Verify auth
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    redirect('/login')
-  }
-
   // Load Save & Manager
   const { data: save } = await supabase
     .from('saves')

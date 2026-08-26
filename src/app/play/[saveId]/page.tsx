@@ -11,13 +11,7 @@ import { StadiumCard } from './StadiumCard'
 export default async function DashboardPage({ params }: { params: { saveId: string } }) {
   const supabase = await createClient()
 
-  // Verify auth
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    redirect('/login')
-  }
-
-  // Load Save & Manager
+  // Fetch save info (we removed auth)& Manager
   const { data: save } = await supabase
     .from('saves')
     .select(`

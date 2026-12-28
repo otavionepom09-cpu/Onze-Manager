@@ -1,10 +1,11 @@
 import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Activity, Forward } from 'lucide-react'
+import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Activity, Forward, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { advanceCalendar, advanceToNextMatch } from './actions'
 import { ActionSubmitButton } from '@/components/layout/ActionSubmitButton'
+import { ClubCrest } from '@/components/domain/ClubCrest'
 import Link from 'next/link'
 
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatters'
@@ -69,7 +70,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
   ] = await Promise.all([
     supabase
       .from('save_clubs')
-      .select('finance_balance, stadium_capacity, clubs(name, stadium_name)')
+      .select('finance_balance, stadium_capacity, clubs(name, short_name, stadium_name)')
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .single(),
@@ -124,17 +125,20 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
           
           <div className="absolute inset-0 flex flex-col justify-end p-6 md:p-8 z-10">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="animate-in fade-in slide-in-from-left-4 duration-700">
-                <h1 className="text-3xl md:text-5xl font-extrabold text-white drop-shadow-md tracking-tight">
-                  {clubName}
-                </h1>
-                <p className="text-primary-foreground/80 mt-1 flex items-center gap-2 font-medium">
-                  <Users className="h-4 w-4" />
-                  Treinador: {manager.name}
-                </p>
+              <div className="animate-in fade-in slide-in-from-left-4 duration-700 flex items-center gap-4">
+                <ClubCrest name={clubName} shortName={clubMeta?.short_name} size={64} />
+                <div>
+                  <h1 className="text-3xl md:text-5xl font-extrabold text-white drop-shadow-md tracking-tight">
+                    {clubName}
+                  </h1>
+                  <p className="text-primary-foreground/80 mt-1 flex items-center gap-2 font-medium">
+                    <Users className="h-4 w-4" />
+                    Treinador: {manager.name}
+                  </p>
+                </div>
               </div>
               
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 animate-in fade-in slide-in-from-right-4 duration-700">
+              <div className="flex flex-wrap items-center gap-2.5 animate-in fade-in slide-in-from-right-4 duration-700">
                 <div className="flex items-center gap-2 bg-black/30 backdrop-blur-md border border-white/10 text-white px-4 py-2 rounded-full font-medium shadow-xl">
                   <CalendarIcon className="h-4 w-4 text-primary" />
                   {formatDateBR(save.current_date)}
@@ -144,10 +148,18 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                     +1 Dia
                   </ActionSubmitButton>
                 </form>
+                {nextMatch ? (
+                  <Link href={`/play/${save.id}/match/${nextMatch.id}`}>
+                    <Button size="lg" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-[0_0_15px_rgba(34,197,94,0.4)] transition-all hover:scale-105 active:scale-95">
+                      <Play className="h-4 w-4" />
+                      Jogar Partida
+                    </Button>
+                  </Link>
+                ) : null}
                 <form action={advanceToNextMatch.bind(null, save.id)}>
-                  <ActionSubmitButton loadingText="Simulando..." size="lg" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-[0_0_15px_rgba(34,197,94,0.4)] transition-all hover:scale-105 active:scale-95">
-                    Próximo Jogo
-                    <Forward className="h-5 w-5" />
+                  <ActionSubmitButton loadingText="Simulando..." variant="outline" size="lg" className="gap-2 font-bold bg-black/25 border-white/15 text-white hover:bg-white/10">
+                    Simular Rápido
+                    <Forward className="h-4 w-4" />
                   </ActionSubmitButton>
                 </form>
               </div>
@@ -220,7 +232,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                       {standings?.map((team, idx) => (
                         <tr key={team.club_id} className={`border-b transition-colors hover:bg-muted/50 ${team.club_id === userClubId ? 'bg-primary/5 font-semibold' : ''}`}>
                           <td className="p-4 align-middle">{idx + 1}</td>
-                          <td className="p-4 align-middle">{unwrap(team.clubs)?.name}</td>
+                          <td className="p-4 align-middle">
+                            <div className="flex items-center gap-2.5">
+                              <ClubCrest name={unwrap(team.clubs)?.name || 'Clube'} size={24} />
+                              <span>{unwrap(team.clubs)?.name}</span>
+                            </div>
+                          </td>
                           <td className="p-4 align-middle text-center">{team.points}</td>
                           <td className="p-4 align-middle text-center">{team.played}</td>
                           <td className="p-4 align-middle text-center">{team.won}</td>
@@ -291,14 +308,27 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                 <div>
                   <h3 className="text-sm font-medium text-muted-foreground mb-3">Próxima Partida</h3>
                   {nextMatch ? (
-                    <div className="flex flex-col items-center justify-center p-6 border-2 border-primary/20 rounded-lg bg-primary/5">
-                      <CalendarIcon className="h-8 w-8 text-primary mb-2" />
-                      <div className="text-sm font-medium mb-4">{formatDateBR(nextMatch.match_date)}</div>
-                      <div className="flex items-center gap-4 w-full justify-center text-lg">
-                        <span className={`font-bold ${nextMatch.home_team_id === userClubId ? 'text-primary' : ''}`}>{nextHome?.name}</span>
-                        <span className="text-muted-foreground text-sm">vs</span>
-                        <span className={`font-bold ${nextMatch.away_team_id === userClubId ? 'text-primary' : ''}`}>{nextAway?.name}</span>
+                    <div className="flex flex-col items-center justify-center p-6 border-2 border-primary/20 rounded-lg bg-primary/5 space-y-4">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-primary">
+                        {formatDateBR(nextMatch.match_date)}
                       </div>
+                      <div className="flex items-center gap-3 w-full justify-center text-base">
+                        <div className="flex items-center gap-2">
+                          <ClubCrest name={nextHome?.name || 'Casa'} size={32} />
+                          <span className={`font-bold ${nextMatch.home_team_id === userClubId ? 'text-primary' : ''}`}>{nextHome?.name}</span>
+                        </div>
+                        <span className="text-muted-foreground text-xs font-bold">VS</span>
+                        <div className="flex items-center gap-2">
+                          <span className={`font-bold ${nextMatch.away_team_id === userClubId ? 'text-primary' : ''}`}>{nextAway?.name}</span>
+                          <ClubCrest name={nextAway?.name || 'Fora'} size={32} />
+                        </div>
+                      </div>
+                      <Link href={`/play/${save.id}/match/${nextMatch.id}`} className="w-full">
+                        <Button className="w-full gap-2 font-bold">
+                          <Play className="h-4 w-4" />
+                          Ir para Dia de Jogo (Ao Vivo)
+                        </Button>
+                      </Link>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed rounded-lg">

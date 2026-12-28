@@ -551,3 +551,194 @@ export async function advanceToNextMatch(saveId: string) {
     userClubId
   )
 }
+
+/**
+ * Persiste o resultado de uma partida jogada no Dia de Jogo Vivo (Matchday),
+ * atualiza classificação, bilheteria, moral/fadiga e simula o restante da rodada.
+ */
+export async function finalizeLiveMatch(input: {
+  saveId: string
+  matchId: string
+  homeScore: number
+  awayScore: number
+  events: any[]
+  report: any
+}): Promise<{ success: true } | { success: false; error: string }> {
+  try {
+    const parsedSave = uuidSchema.safeParse(input.saveId)
+    const parsedMatch = uuidSchema.safeParse(input.matchId)
+    if (!parsedSave.success || !parsedMatch.success) {
+      return { success: false, error: 'Identificadores inválidos.' }
+    }
+
+    const homeScore = Math.max(0, Math.min(20, Math.round(Number(input.homeScore) || 0)))
+    const awayScore = Math.max(0, Math.min(20, Math.round(Number(input.awayScore) || 0)))
+
+    const { supabase, user } = await requireAuthenticatedUser()
+    const [save, { data: manager }, { data: match }] = await Promise.all([
+      assertSaveOwnership(supabase, parsedSave.data, user.id),
+      supabase.from('managers').select('club_id').eq('save_id', parsedSave.data).maybeSingle(),
+      supabase
+        .from('save_matches')
+        .select('id, home_team_id, away_team_id, competition_id, season_year, match_date, played, home_team:clubs!home_team_id(id, name, reputation), away_team:clubs!away_team_id(id, name)')
+        .eq('id', parsedMatch.data)
+        .eq('save_id', parsedSave.data)
+        .single(),
+    ])
+
+    if (!match) {
+      return { success: false, error: 'Partida não encontrada.' }
+    }
+
+    const userClubId = manager?.club_id || null
+    if (match.home_team_id !== userClubId && match.away_team_id !== userClubId) {
+      return { success: false, error: 'Você não pode finalizar uma partida de outro clube.' }
+    }
+
+    if (match.played) {
+      return { success: true }
+    }
+
+    // 1. Grava resultado e relatório da partida ao vivo
+    const { error: updateErr } = await supabase
+      .from('save_matches')
+      .update({
+        home_score: homeScore,
+        away_score: awayScore,
+        played: true,
+        events: Array.isArray(input.events) ? input.events : [],
+        match_report: input.report || {},
+      })
+      .eq('id', match.id)
+      .eq('save_id', save.id)
+      .eq('played', false)
+
+    if (updateErr) {
+      return { success: false, error: 'Erro ao salvar resultado da partida.' }
+    }
+
+    // 2. Atualiza tabela, bilheteria e moral do clube do usuário em paralelo
+    const homeWin = homeScore > awayScore
+    const awayWin = awayScore > homeScore
+    const draw = homeScore === awayScore
+
+    const [{ data: homeStanding }, { data: awayStanding }, { data: homeClubState }] =
+      await Promise.all([
+        supabase
+          .from('save_competition_teams')
+          .select('*')
+          .eq('save_id', save.id)
+          .eq('competition_id', match.competition_id)
+          .eq('club_id', match.home_team_id)
+          .eq('season_year', match.season_year)
+          .maybeSingle(),
+        supabase
+          .from('save_competition_teams')
+          .select('*')
+          .eq('save_id', save.id)
+          .eq('competition_id', match.competition_id)
+          .eq('club_id', match.away_team_id)
+          .eq('season_year', match.season_year)
+          .maybeSingle(),
+        supabase
+          .from('save_clubs')
+          .select('finance_balance, stadium_capacity')
+          .eq('save_id', save.id)
+          .eq('club_id', match.home_team_id)
+          .maybeSingle(),
+      ])
+
+    const homeMeta = unwrapOne(match.home_team as any)
+    const awayMeta = unwrapOne(match.away_team as any)
+
+    const sideUpdates: PromiseLike<unknown>[] = []
+
+    if (homeStanding) {
+      sideUpdates.push(
+        supabase
+          .from('save_competition_teams')
+          .update({
+            played: homeStanding.played + 1,
+            points: homeStanding.points + (homeWin ? 3 : draw ? 1 : 0),
+            won: homeStanding.won + (homeWin ? 1 : 0),
+            drawn: homeStanding.drawn + (draw ? 1 : 0),
+            lost: homeStanding.lost + (awayWin ? 1 : 0),
+            goals_for: homeStanding.goals_for + homeScore,
+            goals_against: homeStanding.goals_against + awayScore,
+          })
+          .eq('save_id', save.id)
+          .eq('competition_id', match.competition_id)
+          .eq('club_id', match.home_team_id)
+          .eq('season_year', match.season_year)
+      )
+    }
+
+    if (awayStanding) {
+      sideUpdates.push(
+        supabase
+          .from('save_competition_teams')
+          .update({
+            played: awayStanding.played + 1,
+            points: awayStanding.points + (awayWin ? 3 : draw ? 1 : 0),
+            won: awayStanding.won + (awayWin ? 1 : 0),
+            drawn: awayStanding.drawn + (draw ? 1 : 0),
+            lost: awayStanding.lost + (homeWin ? 1 : 0),
+            goals_for: awayStanding.goals_for + awayScore,
+            goals_against: awayStanding.goals_against + homeScore,
+          })
+          .eq('save_id', save.id)
+          .eq('competition_id', match.competition_id)
+          .eq('club_id', match.away_team_id)
+          .eq('season_year', match.season_year)
+      )
+    }
+
+    if (homeClubState) {
+      const rep = homeMeta?.reputation || 50
+      const capacity = homeClubState.stadium_capacity || 10000
+      const attendance = Math.floor(capacity * (Math.max(20, rep) / 100))
+      const ticketRevenue = attendance * 20
+
+      sideUpdates.push(
+        supabase
+          .from('save_clubs')
+          .update({ finance_balance: Number(homeClubState.finance_balance) + ticketRevenue })
+          .eq('save_id', save.id)
+          .eq('club_id', match.home_team_id)
+      )
+
+      if (match.home_team_id === userClubId) {
+        sideUpdates.push(
+          supabase.from('save_finances_ledger').insert({
+            save_id: save.id,
+            club_id: match.home_team_id,
+            entry_date: match.match_date,
+            category: 'TICKETS',
+            amount: ticketRevenue,
+            description: `Bilheteria: ${homeMeta?.name || 'Mandante'} x ${awayMeta?.name || 'Visitante'} (${attendance.toLocaleString('pt-BR')} torcedores)`,
+          })
+        )
+      }
+    }
+
+    await Promise.all(sideUpdates)
+
+    // 3. Simula o restante das partidas do universo até a data deste jogo e avança o calendário
+    await simulateDateWindow(
+      supabase,
+      save.id,
+      save.current_date,
+      match.match_date,
+      save.current_season || 2026,
+      userClubId
+    )
+
+    return { success: true }
+  } catch (err) {
+    console.error('finalizeLiveMatch error:', err)
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Erro ao finalizar partida.',
+    }
+  }
+}

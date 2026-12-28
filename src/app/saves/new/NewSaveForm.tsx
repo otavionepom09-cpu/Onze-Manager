@@ -1,108 +1,847 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState, useTransition } from 'react'
+import Link from 'next/link'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Globe2,
+  Loader2,
+  Search,
+  Settings2,
+  Shield,
+  Sliders,
+  Trophy,
+  User,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { formatCurrencyCompact, formatCurrencyEUR } from '@/lib/formatters'
 import { createSave } from './actions'
-import { Trophy, ArrowLeft } from 'lucide-react'
-import Link from 'next/link'
 
 interface Country {
   id: string
+  name: string
+  code: string
+  continent: string
+  reputation: number
+  is_playable: boolean
+  flag_code: string | null
+  calendar_type: string
+}
+
+interface DivisionRule {
+  competition_id: string
+  format_type: string
+  num_teams: number
+  promotion_spots: number
+  relegation_spots: number
+  playoff_spots: number
+  is_official_rule: boolean
+  rule_source_note: string
+}
+
+interface Division {
+  id: string
+  country_id: string | null
+  name: string
+  slug: string | null
+  tier: number | null
+  reputation: number
+  clubCount: number
+  rule: DivisionRule | null
+}
+
+interface Cup {
+  id: string
+  country_id: string | null
   name: string
 }
 
 interface Club {
   id: string
-  country_id: string
+  country_id: string | null
+  default_competition_id: string | null
   name: string
+  short_name: string | null
+  city: string | null
+  state_code: string | null
+  stadium_name: string | null
+  stadium_capacity: number | null
   reputation: number
   finance_balance: number
+  squadAvg: number
+  squadCount: number
 }
 
 interface Props {
   countries: Country[]
+  divisions: Division[]
+  cups: Cup[]
   clubs: Club[]
 }
 
-export function NewSaveForm({ countries, clubs }: Props) {
-  const [selectedCountry, setSelectedCountry] = useState<string>('')
-  
-  const filteredClubs = selectedCountry 
-    ? clubs.filter(c => c.country_id === selectedCountry)
-    : []
+const STEPS = [
+  { id: 1, title: 'Treinador', icon: User },
+  { id: 2, title: 'País', icon: Globe2 },
+  { id: 3, title: 'Divisão', icon: Trophy },
+  { id: 4, title: 'Clube', icon: Shield },
+  { id: 5, title: 'Configurações', icon: Settings2 },
+  { id: 6, title: 'Confirmar', icon: CheckCircle2 },
+]
+
+const EXPERIENCE_OPTIONS = [
+  {
+    value: 'AMATEUR',
+    label: 'Amador / Ex-atleta Regional',
+    rep: 15,
+    desc: 'Começo desafiador. Menor paciência da diretoria e mais difícil atrair estrelas.',
+  },
+  {
+    value: 'SEMI_PRO',
+    label: 'Treinador Semiprofissional',
+    rep: 30,
+    desc: 'Experiência equilibrada em divisões de acesso e futebol estadual.',
+  },
+  {
+    value: 'PROFESSIONAL',
+    label: 'Treinador Profissional',
+    rep: 50,
+    desc: 'Respeitado no cenário nacional, boa margem com diretoria e jogadores.',
+  },
+  {
+    value: 'INTERNATIONAL',
+    label: 'Ex-atleta Internacional',
+    rep: 70,
+    desc: 'Alta reputação inicial para liderar vestiários estrelados.',
+  },
+] as const
+
+const AVATAR_PRESETS = [
+  { key: 'tactical-1', label: 'Esmeralda', bg: 'from-emerald-500 to-emerald-800' },
+  { key: 'tactical-2', label: 'Azul Royal', bg: 'from-blue-500 to-indigo-800' },
+  { key: 'tactical-3', label: 'Ouro', bg: 'from-amber-400 to-orange-700' },
+  { key: 'tactical-4', label: 'Carmim', bg: 'from-rose-500 to-red-900' },
+  { key: 'tactical-5', label: 'Grafite', bg: 'from-slate-500 to-slate-800' },
+]
+
+const DIFFICULTY_OPTIONS = [
+  { value: 'EASY', label: 'Acessível', desc: 'Diretoria mais paciente e margem de erro maior.' },
+  { value: 'NORMAL', label: 'Equilibrada', desc: 'Experiência padrão recomendada do Onze Manager.' },
+  { value: 'HARD', label: 'Exigente', desc: 'Metas rígidas, cobrança alta por resultados.' },
+  { value: 'LEGEND', label: 'Lenda', desc: 'Pressão máxima em cada rodada e avaliação da diretoria.' },
+] as const
+
+const MARKET_OPTIONS = [
+  {
+    value: 'REALISTIC',
+    label: 'Mercado Realista',
+    desc: 'Negociações exigentes, valores coerentes e maior resistência dos clubes.',
+  },
+  {
+    value: 'ACCESSIBLE',
+    label: 'Mercado Facilitado',
+    desc: 'Maior flexibilidade em negociações sem alterar os atributos reais dos jogadores.',
+  },
+] as const
+
+const COUNTRY_EMOJI: Record<string, string> = {
+  BRA: '🇧🇷',
+  ESP: '🇪🇸',
+  ENG: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+}
+
+function getBoardObjective(clubRep: number, avgRep: number): string {
+  const diff = clubRep - avgRep
+  if (diff >= 5) return 'Lutar pelo título'
+  if (diff >= 1) return 'Brigar pela parte de cima / acesso'
+  if (diff >= -3) return 'Meio de tabela seguro'
+  return 'Evitar o rebaixamento'
+}
+
+function getFormatLabel(formatType: string | undefined): string {
+  switch (formatType) {
+    case 'ROUND_ROBIN':
+      return 'Pontos corridos'
+    case 'GROUPS_AND_KNOCKOUT':
+      return 'Grupos + Mata-mata'
+    case 'KNOCKOUT':
+      return 'Eliminatória'
+    default:
+      return 'Liga'
+  }
+}
+
+export function NewSaveForm({ countries, divisions, cups, clubs }: Props) {
+  const [step, setStep] = useState(1)
+  const [isPending, startTransition] = useTransition()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const playableCountries = useMemo(() => countries.filter((c) => c.is_playable), [countries])
+  const defaultBrazil = playableCountries.find((c) => c.code === 'BRA')?.id || playableCountries[0]?.id || ''
+
+  // Step 1: Trainer
+  const [managerName, setManagerName] = useState('')
+  const [nationalityCountryId, setNationalityCountryId] = useState(defaultBrazil)
+  const [age, setAge] = useState('35')
+  const [experienceLevel, setExperienceLevel] = useState<(typeof EXPERIENCE_OPTIONS)[number]['value']>('SEMI_PRO')
+  const [avatarKey, setAvatarKey] = useState('tactical-1')
+
+  // Step 2-4: World selection
+  const [selectedCountryId, setSelectedCountryId] = useState('')
+  const [selectedDivisionId, setSelectedDivisionId] = useState('')
+  const [selectedClubId, setSelectedClubId] = useState('')
+  const [clubSearch, setClubSearch] = useState('')
+
+  // Step 5: Settings
+  const [difficulty, setDifficulty] = useState<(typeof DIFFICULTY_OPTIONS)[number]['value']>('NORMAL')
+  const [marketMode, setMarketMode] = useState<(typeof MARKET_OPTIONS)[number]['value']>('REALISTIC')
+
+  const selectedCountry = countries.find((c) => c.id === selectedCountryId) || null
+  const countryDivisions = useMemo(
+    () => divisions.filter((d) => d.country_id === selectedCountryId),
+    [divisions, selectedCountryId]
+  )
+  const selectedDivision = divisions.find((d) => d.id === selectedDivisionId) || null
+  const divisionClubs = useMemo(
+    () => clubs.filter((c) => c.default_competition_id === selectedDivisionId),
+    [clubs, selectedDivisionId]
+  )
+  const filteredClubs = useMemo(() => {
+    const q = clubSearch.trim().toLowerCase()
+    if (!q) return divisionClubs
+    return divisionClubs.filter(
+      (c) => c.name.toLowerCase().includes(q) || (c.city || '').toLowerCase().includes(q)
+    )
+  }, [divisionClubs, clubSearch])
+  const divisionAvgRep = useMemo(() => {
+    if (divisionClubs.length === 0) return 60
+    return divisionClubs.reduce((acc, c) => acc + c.reputation, 0) / divisionClubs.length
+  }, [divisionClubs])
+  const selectedClub = clubs.find((c) => c.id === selectedClubId) || null
+  const selectedNationality = countries.find((c) => c.id === nationalityCountryId) || null
+  const selectedExperience = EXPERIENCE_OPTIONS.find((e) => e.value === experienceLevel) || EXPERIENCE_OPTIONS[1]
+  const selectedAvatar = AVATAR_PRESETS.find((a) => a.key === avatarKey) || AVATAR_PRESETS[0]
+
+  const canAdvance = () => {
+    if (step === 1) {
+      const parsedAge = Number(age)
+      return managerName.trim().length >= 3 && !!nationalityCountryId && parsedAge >= 20 && parsedAge <= 80
+    }
+    if (step === 2) return !!selectedCountryId
+    if (step === 3) return !!selectedDivisionId
+    if (step === 4) return !!selectedClubId
+    return true
+  }
+
+  const handleNext = () => {
+    if (!canAdvance()) return
+    setErrorMsg(null)
+    setStep((s) => Math.min(6, s + 1))
+  }
+
+  const handleBack = () => {
+    setErrorMsg(null)
+    setStep((s) => Math.max(1, s - 1))
+  }
+
+  const handleCountrySelect = (countryId: string) => {
+    setSelectedCountryId(countryId)
+    setSelectedDivisionId('')
+    setSelectedClubId('')
+    setClubSearch('')
+  }
+
+  const handleDivisionSelect = (divisionId: string) => {
+    setSelectedDivisionId(divisionId)
+    setSelectedClubId('')
+    setClubSearch('')
+  }
+
+  const handleConfirm = () => {
+    setErrorMsg(null)
+    const fd = new FormData()
+    fd.set('managerName', managerName.trim())
+    fd.set('nationalityCountryId', nationalityCountryId)
+    fd.set('age', age)
+    fd.set('experienceLevel', experienceLevel)
+    fd.set('avatarKey', avatarKey)
+    fd.set('clubId', selectedClubId)
+    fd.set('difficulty', difficulty)
+    fd.set('marketMode', marketMode)
+
+    startTransition(async () => {
+      try {
+        await createSave(fd)
+      } catch (err: any) {
+        // Ignora erro interno de redirect do Next.js
+        if (err?.digest?.startsWith('NEXT_REDIRECT')) throw err
+        setErrorMsg(err?.message || 'Erro ao criar carreira. Tente novamente.')
+      }
+    })
+  }
+
+  const initials = managerName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'OM'
 
   return (
-    <Card className="w-full max-w-2xl mx-auto">
-      <CardHeader>
-        <CardTitle className="text-2xl flex items-center gap-2">
-          <Trophy className="h-6 w-6 text-primary" />
-          Nova Carreira
-        </CardTitle>
-        <CardDescription>
-          Preencha seus dados e escolha o clube que você vai levar à glória.
-        </CardDescription>
-      </CardHeader>
-      
-      <form action={createSave}>
-        <CardContent className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="managerName">Seu Nome (Treinador)</Label>
-            <Input id="managerName" name="managerName" placeholder="Ex: Telê Santana" required minLength={3} />
+    <div className="space-y-6">
+      {/* Header + Progress */}
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+              <Trophy className="h-7 w-7 text-primary" />
+              Nova Carreira
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Configure sua identidade e inicie seu universo futebolístico isolado.
+            </p>
           </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="country">País</Label>
-            <select 
-              name="country" 
-              required 
-              value={selectedCountry}
-              onChange={(e) => setSelectedCountry(e.target.value)}
-              className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <option value="" disabled>Selecione um país</option>
-              {countries.map(country => (
-                <option key={country.id} value={country.id}>
-                  {country.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {selectedCountry && (
-            <div className="space-y-2">
-              <Label htmlFor="club">Clube</Label>
-              <select 
-                name="club" 
-                required 
-                disabled={filteredClubs.length === 0}
-                className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="" disabled selected>{filteredClubs.length > 0 ? "Selecione um clube" : "Nenhum clube encontrado"}</option>
-                {filteredClubs.map(club => (
-                  <option key={club.id} value={club.id}>
-                    {club.name} (Reputação: {club.reputation})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </CardContent>
-        
-        <CardFooter className="flex justify-between border-t pt-6">
           <Link href="/saves">
-            <Button type="button" variant="ghost" className="gap-2">
+            <Button variant="ghost" size="sm" className="gap-1.5">
               <ArrowLeft className="h-4 w-4" />
-              Voltar
+              Carreiras
             </Button>
           </Link>
-          <Button type="submit" disabled={!selectedCountry} className="px-8">
-            Iniciar Jogo
-          </Button>
+        </div>
+
+        {/* Stepper */}
+        <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+          {STEPS.map((s) => {
+            const Icon = s.icon
+            const active = step === s.id
+            const done = step > s.id
+            return (
+              <button
+                key={s.id}
+                type="button"
+                disabled={s.id > step}
+                onClick={() => s.id < step && setStep(s.id)}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-left transition-all text-xs font-medium ${
+                  active
+                    ? 'border-primary bg-primary/15 text-primary shadow-sm'
+                    : done
+                    ? 'border-primary/40 bg-card text-foreground hover:bg-accent cursor-pointer'
+                    : 'border-border bg-card/40 text-muted-foreground opacity-60 cursor-not-allowed'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  {s.id}. {s.title}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Main Wizard Card */}
+      <Card className="border-border bg-card/70 backdrop-blur-md shadow-xl">
+        {/* STEP 1: IDENTIDADE DO TREINADOR */}
+        {step === 1 && (
+          <>
+            <CardHeader>
+              <CardTitle>Etapa 1 — Identidade do Treinador</CardTitle>
+              <CardDescription>Defina quem vai comandar a área técnica na sua carreira.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 p-4 rounded-xl border border-border bg-background/40">
+                <div
+                  className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} flex items-center justify-center text-2xl font-black text-white shadow-lg shrink-0`}
+                >
+                  {initials}
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs uppercase tracking-wider text-muted-foreground">
+                    Cor do perfil (avatar)
+                  </Label>
+                  <div className="flex flex-wrap gap-2">
+                    {AVATAR_PRESETS.map((preset) => (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        onClick={() => setAvatarKey(preset.key)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 ${
+                          avatarKey === preset.key
+                            ? 'border-primary bg-primary/15 text-foreground'
+                            : 'border-border hover:bg-accent text-muted-foreground'
+                        }`}
+                      >
+                        <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${preset.bg}`} />
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="managerName">Nome completo</Label>
+                  <Input
+                    id="managerName"
+                    placeholder="Ex: Telê Santana"
+                    value={managerName}
+                    onChange={(e) => setManagerName(e.target.value)}
+                    minLength={3}
+                    maxLength={60}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="age">Idade</Label>
+                  <Input
+                    id="age"
+                    type="number"
+                    min={20}
+                    max={80}
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="nationality">Nacionalidade</Label>
+                <select
+                  id="nationality"
+                  value={nationalityCountryId}
+                  onChange={(e) => setNationalityCountryId(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {countries.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Experiência anterior (define reputação inicial)</Label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {EXPERIENCE_OPTIONS.map((exp) => {
+                    const active = experienceLevel === exp.value
+                    return (
+                      <button
+                        key={exp.value}
+                        type="button"
+                        onClick={() => setExperienceLevel(exp.value)}
+                        className={`p-4 rounded-xl border text-left transition-all ${
+                          active
+                            ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                            : 'border-border bg-background/40 hover:border-primary/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-sm">{exp.label}</span>
+                          <Badge variant={active ? 'default' : 'secondary'}>Rep. {exp.rep}</Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1.5">{exp.desc}</p>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </>
+        )}
+
+        {/* STEP 2: ESCOLHA DO PAÍS */}
+        {step === 2 && (
+          <>
+            <CardHeader>
+              <CardTitle>Etapa 2 — Escolha o País</CardTitle>
+              <CardDescription>Selecione o país onde deseja iniciar sua trajetória.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-3">
+              {playableCountries.map((country) => {
+                const active = selectedCountryId === country.id
+                const cDivs = divisions.filter((d) => d.country_id === country.id)
+                const cClubs = clubs.filter((c) => c.country_id === country.id).length
+                const cCups = cups.filter((c) => c.country_id === country.id)
+                return (
+                  <button
+                    key={country.id}
+                    type="button"
+                    onClick={() => handleCountrySelect(country.id)}
+                    className={`p-5 rounded-xl border text-left transition-all flex flex-col justify-between gap-4 ${
+                      active
+                        ? 'border-primary bg-primary/10 ring-1 ring-primary shadow-lg shadow-primary/10'
+                        : 'border-border bg-background/40 hover:border-primary/50 hover:-translate-y-0.5'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-4xl">{COUNTRY_EMOJI[country.code] || '🌍'}</span>
+                        <Badge variant="outline">Rep. {country.reputation}</Badge>
+                      </div>
+                      <h3 className="text-xl font-bold">{country.name}</h3>
+                      <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5" />
+                        {country.calendar_type === 'EUROPEAN_SPLIT'
+                          ? 'Temporada Ago–Mai'
+                          : 'Temporada Jan–Dez'}
+                      </p>
+                    </div>
+                    <div className="space-y-1.5 pt-3 border-t border-border/60 text-xs text-muted-foreground">
+                      <div className="flex justify-between">
+                        <span>Divisões jogáveis</span>
+                        <span className="font-semibold text-foreground">{cDivs.length}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Clubes disponíveis</span>
+                        <span className="font-semibold text-foreground">{cClubs}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Copas nacionais</span>
+                        <span className="font-semibold text-foreground">{cCups.length}</span>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </CardContent>
+          </>
+        )}
+
+        {/* STEP 3: ESCOLHA DA DIVISÃO */}
+        {step === 3 && (
+          <>
+            <CardHeader>
+              <CardTitle>Etapa 3 — Escolha a Divisão ({selectedCountry?.name})</CardTitle>
+              <CardDescription>
+                Comece na elite ou construa sua lenda desde as divisões de acesso.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {countryDivisions.map((div) => {
+                const active = selectedDivisionId === div.id
+                return (
+                  <button
+                    key={div.id}
+                    type="button"
+                    disabled={div.clubCount === 0}
+                    onClick={() => handleDivisionSelect(div.id)}
+                    className={`w-full p-4 rounded-xl border text-left transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      active
+                        ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                        : div.clubCount === 0
+                        ? 'border-border opacity-50 cursor-not-allowed'
+                        : 'border-border bg-background/40 hover:border-primary/40'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="secondary">Nível {div.tier}</Badge>
+                        <span className="font-bold text-base">{div.name}</span>
+                        {div.rule && (
+                          <Badge variant="outline" className="text-[10px]">
+                            {div.rule.is_official_rule ? 'Regulamento oficial' : 'Modelo simulação'}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {getFormatLabel(div.rule?.format_type)} • {div.clubCount} clubes disponíveis
+                        {div.rule?.promotion_spots ? ` • ${div.rule.promotion_spots} acesso(s)` : ''}
+                        {div.rule?.relegation_spots ? ` • ${div.rule.relegation_spots} rebaixado(s)` : ''}
+                      </p>
+                    </div>
+                    <div className="text-xs font-semibold text-primary shrink-0">
+                      Rep. {div.reputation}
+                    </div>
+                  </button>
+                )
+              })}
+            </CardContent>
+          </>
+        )}
+
+        {/* STEP 4: ESCOLHA DO CLUBE */}
+        {step === 4 && (
+          <>
+            <CardHeader>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle>Etapa 4 — Escolha o Clube</CardTitle>
+                  <CardDescription>
+                    {selectedDivision?.name} • {divisionClubs.length} clubes
+                  </CardDescription>
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Buscar clube ou cidade..."
+                    className="pl-9"
+                    value={clubSearch}
+                    onChange={(e) => setClubSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-2 max-h-[55vh] overflow-y-auto pr-1">
+                {filteredClubs.map((club) => {
+                  const active = selectedClubId === club.id
+                  const objective = getBoardObjective(club.reputation, divisionAvgRep)
+                  return (
+                    <button
+                      key={club.id}
+                      type="button"
+                      onClick={() => setSelectedClubId(club.id)}
+                      className={`p-4 rounded-xl border text-left transition-all space-y-3 ${
+                        active
+                          ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                          : 'border-border bg-background/40 hover:border-primary/40'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center font-black text-xs text-primary shrink-0">
+                            {(club.short_name || club.name.slice(0, 3)).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold truncate">{club.name}</div>
+                            <div className="text-xs text-muted-foreground truncate">
+                              {club.city || '—'}
+                              {club.state_code ? `, ${club.state_code}` : ''}
+                            </div>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="shrink-0">
+                          Rep. {club.reputation}
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-[11px] pt-2 border-t border-border/60">
+                        <div>
+                          <div className="text-muted-foreground flex items-center gap-1">
+                            <Users className="h-3 w-3" /> Elenco
+                          </div>
+                          <div className="font-bold text-foreground">
+                            {club.squadAvg} OVR ({club.squadCount})
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-muted-foreground flex items-center gap-1">
+                            <Wallet className="h-3 w-3" /> Caixa
+                          </div>
+                          <div className="font-bold text-primary">
+                            {formatCurrencyCompact(club.finance_balance)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-muted-foreground flex items-center gap-1">
+                            <Building2 className="h-3 w-3" /> Estádio
+                          </div>
+                          <div className="font-bold text-foreground">
+                            {(club.stadium_capacity || 10000).toLocaleString('pt-BR')}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-muted-foreground">
+                        Meta da diretoria:{' '}
+                        <span className="text-foreground font-medium">{objective}</span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </>
+        )}
+
+        {/* STEP 5: CONFIGURAÇÕES */}
+        {step === 5 && (
+          <>
+            <CardHeader>
+              <CardTitle>Etapa 5 — Configurações da Carreira</CardTitle>
+              <CardDescription>
+                Defina o nível de exigência e o comportamento do mercado de transferências.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Sliders className="h-4 w-4 text-primary" /> Dificuldade geral
+                </Label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {DIFFICULTY_OPTIONS.map((opt) => {
+                    const active = difficulty === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setDifficulty(opt.value)}
+                        className={`p-4 rounded-xl border text-left transition-all ${
+                          active
+                            ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                            : 'border-border bg-background/40 hover:border-primary/40'
+                        }`}
+                      >
+                        <div className="font-semibold text-sm">{opt.label}</div>
+                        <p className="text-xs text-muted-foreground mt-1">{opt.desc}</p>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Modo do mercado de transferências</Label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {MARKET_OPTIONS.map((opt) => {
+                    const active = marketMode === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setMarketMode(opt.value)}
+                        className={`p-4 rounded-xl border text-left transition-all ${
+                          active
+                            ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                            : 'border-border bg-background/40 hover:border-primary/40'
+                        }`}
+                      >
+                        <div className="font-semibold text-sm">{opt.label}</div>
+                        <p className="text-xs text-muted-foreground mt-1">{opt.desc}</p>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </>
+        )}
+
+        {/* STEP 6: CONFIRMAÇÃO */}
+        {step === 6 && (
+          <>
+            <CardHeader>
+              <CardTitle>Etapa 6 — Confirmação</CardTitle>
+              <CardDescription>
+                Revise sua carreira antes de gerar seu universo isolado com todos os 308 clubes e 5.852 jogadores.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="p-4 rounded-xl border border-border bg-background/40 space-y-2">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                    Treinador
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-12 h-12 rounded-xl bg-gradient-to-br ${selectedAvatar.bg} flex items-center justify-center font-black text-white`}
+                    >
+                      {initials}
+                    </div>
+                    <div>
+                      <div className="font-bold text-lg">{managerName}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {selectedNationality?.name} • {age} anos • Rep. {selectedExperience.rep}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-xs text-muted-foreground pt-1">
+                    Experiência: <span className="text-foreground font-medium">{selectedExperience.label}</span>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl border border-border bg-background/40 space-y-2">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+                    Clube escolhido
+                  </div>
+                  <div className="font-bold text-lg">{selectedClub?.name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {COUNTRY_EMOJI[selectedCountry?.code || '']} {selectedCountry?.name} • {selectedDivision?.name}
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                    <Badge variant="outline">Força: {selectedClub?.squadAvg} OVR</Badge>
+                    <Badge variant="outline">
+                      Caixa: {formatCurrencyEUR(selectedClub?.finance_balance || 0)}
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-border bg-background/40 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Dificuldade: </span>
+                  <span className="font-semibold">
+                    {DIFFICULTY_OPTIONS.find((d) => d.value === difficulty)?.label}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Mercado: </span>
+                  <span className="font-semibold">
+                    {MARKET_OPTIONS.find((m) => m.value === marketMode)?.label}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Temporada inicial: </span>
+                  <span className="font-semibold">2024</span>
+                </div>
+              </div>
+
+              {errorMsg && (
+                <div className="p-3 rounded-lg bg-destructive/15 border border-destructive/30 text-destructive text-sm">
+                  {errorMsg}
+                </div>
+              )}
+            </CardContent>
+          </>
+        )}
+
+        <CardFooter className="flex justify-between border-t border-border pt-5">
+          {step === 1 ? (
+            <Link href="/saves">
+              <Button type="button" variant="ghost" className="gap-2">
+                <ArrowLeft className="h-4 w-4" />
+                Voltar
+              </Button>
+            </Link>
+          ) : (
+            <Button type="button" variant="ghost" onClick={handleBack} disabled={isPending} className="gap-2">
+              <ArrowLeft className="h-4 w-4" />
+              Anterior
+            </Button>
+          )}
+
+          {step < 6 ? (
+            <Button type="button" onClick={handleNext} disabled={!canAdvance()} className="gap-2 px-6">
+              Próxima etapa
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button type="button" onClick={handleConfirm} disabled={isPending} size="lg" className="gap-2 px-8 font-bold">
+              {isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Gerando universo...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  Iniciar Carreira
+                </>
+              )}
+            </Button>
+          )}
         </CardFooter>
-      </form>
-    </Card>
+      </Card>
+    </div>
   )
 }

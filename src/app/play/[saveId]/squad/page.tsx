@@ -11,7 +11,6 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
   } = await supabase.auth.getUser()
   if (!user) redirect('/saves')
 
-  // Load Save & Manager (ownership verified)
   const { data: save } = await supabase
     .from('saves')
     .select('id, managers!inner(club_id)')
@@ -31,7 +30,24 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
       player_id,
       squad_status,
       current_overall,
-      players (first_name, last_name, position, age, overall, potential)
+      morale,
+      fitness,
+      players (
+        first_name,
+        last_name,
+        position,
+        secondary_positions,
+        age,
+        overall,
+        potential,
+        value,
+        wage,
+        contract_until,
+        height_cm,
+        weight_kg,
+        preferred_foot,
+        player_attributes (*)
+      )
     `)
     .eq('save_id', saveId)
     .eq('club_id', userClubId)

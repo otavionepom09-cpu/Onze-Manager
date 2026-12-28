@@ -1,0 +1,62 @@
+import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+import { TacticsBoard } from './TacticsBoard'
+
+export default async function TacticsPage({ params }: { params: Promise<{ saveId: string }> }) {
+  const { saveId } = await params
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect('/saves')
+
+  const { data: save } = await supabase
+    .from('saves')
+    .select('id, managers!inner(club_id)')
+    .eq('id', saveId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!save || !save.managers || save.managers.length === 0) {
+    redirect('/saves')
+  }
+
+  const userClubId = save.managers[0].club_id
+
+  const [{ data: tactics }, { data: squad }] = await Promise.all([
+    supabase
+      .from('save_tactics')
+      .select('*')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .maybeSingle(),
+    supabase
+      .from('save_players')
+      .select('player_id, squad_status, current_overall, players(first_name, last_name, position, overall)')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId),
+  ])
+
+  const initialTactics = {
+    formation: (tactics?.formation || '4-3-3') as any,
+    mentality: (tactics?.mentality || 'BALANCED') as any,
+    play_style: (tactics?.play_style || 'BALANCED') as any,
+    pressing: (tactics?.pressing || 'MEDIUM') as any,
+    defensive_line: (tactics?.defensive_line || 'NORMAL') as any,
+    captain_player_id: tactics?.captain_player_id || null,
+    penalty_taker_id: tactics?.penalty_taker_id || null,
+    free_kick_taker_id: tactics?.free_kick_taker_id || null,
+    corner_taker_id: tactics?.corner_taker_id || null,
+  }
+
+  return (
+    <main className="flex-1 overflow-auto flex flex-col p-6">
+      <TacticsBoard
+        saveId={saveId}
+        initialTactics={initialTactics}
+        players={(squad || []) as any}
+      />
+    </main>
+  )
+}

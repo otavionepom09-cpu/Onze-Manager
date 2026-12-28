@@ -1,0 +1,51 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
+import { uuidSchema } from '@/lib/validation/schemas'
+import { z } from 'zod'
+
+const trainingSchema = z.object({
+  saveId: uuidSchema,
+  collective_focus: z.enum(['BALANCED', 'PHYSICAL', 'TECHNICAL', 'TACTICAL', 'RECOVERY', 'YOUTH']),
+  intensity: z.enum(['LIGHT', 'NORMAL', 'INTENSE']),
+})
+
+export async function saveTrainingPlan(input: z.infer<typeof trainingSchema>) {
+  const parsed = trainingSchema.safeParse(input)
+  if (!parsed.success) {
+    return { error: 'Configuração de treino inválida.' }
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser()
+  await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id')
+    .eq('save_id', parsed.data.saveId)
+    .single()
+
+  if (!manager?.club_id) {
+    return { error: 'Clube não encontrado.' }
+  }
+
+  const { error } = await supabase.from('save_training_plans').upsert(
+    {
+      save_id: parsed.data.saveId,
+      club_id: manager.club_id,
+      collective_focus: parsed.data.collective_focus,
+      intensity: parsed.data.intensity,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'save_id,club_id' }
+  )
+
+  if (error) {
+    console.error('saveTrainingPlan error:', error)
+    return { error: 'Erro ao salvar plano de treinamento.' }
+  }
+
+  revalidatePath(`/play/${parsed.data.saveId}/training`)
+  return { success: true }
+}

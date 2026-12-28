@@ -1,53 +1,81 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { Save } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Eye, Save } from 'lucide-react'
 import { updateSquadStatus } from './actions'
+import { ATTRIBUTE_GROUPS, ATTRIBUTE_LABELS_PT, type PlayerAttributesFM } from '@/lib/constants/football'
+import { formatCurrencyEUR, formatDateBR } from '@/lib/formatters'
 
 interface Player {
   player_id: string
   current_overall?: number
+  morale?: number
+  fitness?: number
   players: {
     first_name: string
     last_name: string
     position: string
+    secondary_positions?: string[]
     overall: number
+    potential: number
     age: number
+    value: number
+    wage: number
+    contract_until?: string | null
+    height_cm?: number | null
+    weight_kg?: number | null
+    preferred_foot?: string | null
+    player_attributes?: PlayerAttributesFM | PlayerAttributesFM[] | null
   }
   squad_status: 'STARTING' | 'BENCH' | 'RESERVE'
 }
 
-export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Player[], saveId: string }) {
+function getAttrColor(val: number) {
+  if (val >= 16) return 'text-emerald-400 font-black'
+  if (val >= 12) return 'text-primary font-bold'
+  if (val >= 8) return 'text-foreground font-medium'
+  return 'text-muted-foreground'
+}
+
+export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Player[]; saveId: string }) {
   const [players, setPlayers] = useState(initialPlayers)
   const [isSaving, setIsSaving] = useState(false)
+  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null)
 
   const handleStatusChange = (playerId: string, newStatus: string) => {
-    setPlayers(prev => prev.map(p => 
-      p.player_id === playerId ? { ...p, squad_status: newStatus as any } : p
-    ))
+    setPlayers((prev) =>
+      prev.map((p) => (p.player_id === playerId ? { ...p, squad_status: newStatus as any } : p))
+    )
   }
 
   const handleSave = async () => {
     setIsSaving(true)
     try {
-      const updates = players.map(p => ({
+      const updates = players.map((p) => ({
         player_id: p.player_id,
-        status: p.squad_status
+        status: p.squad_status,
       }))
       await updateSquadStatus(saveId, updates)
-      alert("Táticas salvas com sucesso!")
-    } catch (e) {
-      alert("Erro ao salvar táticas.")
+      alert('Escalação salva com sucesso!')
+    } catch (e: any) {
+      alert(e?.message || 'Erro ao salvar escalação.')
     }
     setIsSaving(false)
   }
 
-  const startingCount = players.filter(p => p.squad_status === 'STARTING').length
-  const benchCount = players.filter(p => p.squad_status === 'BENCH').length
+  const startingCount = players.filter((p) => p.squad_status === 'STARTING').length
+  const benchCount = players.filter((p) => p.squad_status === 'BENCH').length
 
   const getStatusColor = (status: string) => {
     if (status === 'STARTING') return 'bg-green-500/10 text-green-500 border-green-500/20'
@@ -57,20 +85,35 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
 
   const getPositionColor = (pos: string) => {
     if (pos === 'GK') return 'bg-yellow-500/20 text-yellow-500 border-yellow-500/50'
-    if (['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(pos)) return 'bg-blue-500/20 text-blue-500 border-blue-500/50'
-    if (['DM', 'CM', 'RM', 'LM', 'AM'].includes(pos)) return 'bg-green-500/20 text-green-500 border-green-500/50'
+    if (['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(pos))
+      return 'bg-blue-500/20 text-blue-500 border-blue-500/50'
+    if (['DM', 'CM', 'RM', 'LM', 'AM'].includes(pos))
+      return 'bg-green-500/20 text-green-500 border-green-500/50'
     if (['ST', 'CF', 'RW', 'LW'].includes(pos)) return 'bg-red-500/20 text-red-500 border-red-500/50'
     return 'bg-secondary text-secondary-foreground'
   }
+
+  const selectedAttrs: PlayerAttributesFM | null = selectedPlayer?.players.player_attributes
+    ? Array.isArray(selectedPlayer.players.player_attributes)
+      ? selectedPlayer.players.player_attributes[0] || null
+      : selectedPlayer.players.player_attributes
+    : null
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-extrabold tracking-tight">Táticas & Escalação</h2>
-          <p className="text-muted-foreground mt-1">Defina seus 11 titulares para a próxima partida.</p>
+          <h2 className="text-3xl font-extrabold tracking-tight">Elenco</h2>
+          <p className="text-muted-foreground mt-1">
+            Gerencie titulares ({startingCount}/11), banco ({benchCount}/7) e consulte os atributos 1–20.
+          </p>
         </div>
-        <Button onClick={handleSave} disabled={isSaving || startingCount !== 11} size="lg" className="gap-2 font-bold shadow-lg shadow-primary/20">
+        <Button
+          onClick={handleSave}
+          disabled={isSaving || startingCount !== 11}
+          size="lg"
+          className="gap-2 font-bold shadow-lg shadow-primary/20"
+        >
           <Save className="h-5 w-5" />
           {isSaving ? 'Salvando...' : 'Salvar Escalação'}
         </Button>
@@ -84,7 +127,7 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
 
       <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
         <CardHeader className="border-b border-white/5 pb-4">
-          <CardTitle>Seu Elenco</CardTitle>
+          <CardTitle>Jogadores do Clube ({players.length})</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <div className="relative w-full overflow-auto max-h-[65vh]">
@@ -94,63 +137,153 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
                   <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground w-[100px]">Status</th>
                   <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Pos</th>
                   <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Nome</th>
-                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Idade</th>
-                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[100px]">Overall</th>
-                  <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground w-[180px]">Ação</th>
+                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[70px]">Idade</th>
+                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Cond.</th>
+                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[90px]">Overall</th>
+                  <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground w-[180px]">Função</th>
+                  <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground w-[70px]">Ficha</th>
                 </tr>
               </thead>
               <tbody className="[&_tr:last-child]:border-0">
-                {players.sort((a, b) => (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall)).map((player) => (
-                  <tr key={player.player_id} className="border-b border-white/5 transition-colors hover:bg-white/5">
-                    <td className="p-4 align-middle">
-                      <Badge variant="outline" className={`${getStatusColor(player.squad_status)} shadow-sm`}>
-                        {player.squad_status === 'STARTING' ? 'Titular' : player.squad_status === 'BENCH' ? 'Banco' : 'Reserva'}
-                      </Badge>
-                    </td>
-                    <td className="p-4 align-middle text-center font-medium">
-                      <Badge variant="outline" className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}>
-                        {player.players.position}
-                      </Badge>
-                    </td>
-                    <td className="p-4 align-middle font-medium text-foreground">
-                      {player.players.first_name} {player.players.last_name}
-                    </td>
-                    <td className="p-4 align-middle text-center">
-                      {player.players.age}
-                    </td>
-                    <td className="p-4 align-middle text-center">
-                      <span className="font-bold text-primary text-lg">
-                        {player.current_overall || player.players.overall}
-                        {player.current_overall && player.current_overall > player.players.overall && (
-                          <span className="text-xs text-green-500 ml-1">▲</span>
-                        )}
-                        {player.current_overall && player.current_overall < player.players.overall && (
-                          <span className="text-xs text-red-500 ml-1">▼</span>
-                        )}
-                      </span>
-                    </td>
-                    <td className="p-4 align-middle text-right">
-                      <Select 
-                        value={player.squad_status} 
-                        onValueChange={(val: any) => handleStatusChange(player.player_id, val || 'RESERVE')}
-                      >
-                        <SelectTrigger className="w-full h-8 bg-background/50">
-                          <SelectValue placeholder="Status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="STARTING">Titular (11)</SelectItem>
-                          <SelectItem value="BENCH">Banco (7)</SelectItem>
-                          <SelectItem value="RESERVE">Reserva</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </td>
-                  </tr>
-                ))}
+                {players
+                  .sort((a, b) => (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall))
+                  .map((player) => (
+                    <tr key={player.player_id} className="border-b border-white/5 transition-colors hover:bg-white/5">
+                      <td className="p-4 align-middle">
+                        <Badge variant="outline" className={`${getStatusColor(player.squad_status)} shadow-sm`}>
+                          {player.squad_status === 'STARTING' ? 'Titular' : player.squad_status === 'BENCH' ? 'Banco' : 'Reserva'}
+                        </Badge>
+                      </td>
+                      <td className="p-4 align-middle text-center font-medium">
+                        <Badge variant="outline" className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}>
+                          {player.players.position}
+                        </Badge>
+                      </td>
+                      <td className="p-4 align-middle font-medium text-foreground">
+                        {player.players.first_name} {player.players.last_name}
+                      </td>
+                      <td className="p-4 align-middle text-center">{player.players.age}</td>
+                      <td className="p-4 align-middle text-center text-xs text-muted-foreground">
+                        {player.fitness ?? 100}%
+                      </td>
+                      <td className="p-4 align-middle text-center">
+                        <span className="font-bold text-primary text-lg">
+                          {player.current_overall || player.players.overall}
+                        </span>
+                      </td>
+                      <td className="p-4 align-middle text-right">
+                        <Select
+                          value={player.squad_status}
+                          onValueChange={(val: any) => handleStatusChange(player.player_id, val || 'RESERVE')}
+                        >
+                          <SelectTrigger className="w-full h-8 bg-background/50">
+                            <SelectValue placeholder="Status" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="STARTING">Titular (11)</SelectItem>
+                            <SelectItem value="BENCH">Banco (7)</SelectItem>
+                            <SelectItem value="RESERVE">Reserva</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </td>
+                      <td className="p-4 align-middle text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setSelectedPlayer(player)}
+                          title="Ver atributos 1–20"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
         </CardContent>
       </Card>
+
+      {/* Modal de Ficha FM (Atributos 1-20) */}
+      <Dialog open={!!selectedPlayer} onOpenChange={(open) => !open && setSelectedPlayer(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          {selectedPlayer && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-2xl flex items-center gap-3">
+                  <Badge variant="outline" className={getPositionColor(selectedPlayer.players.position)}>
+                    {selectedPlayer.players.position}
+                  </Badge>
+                  {selectedPlayer.players.first_name} {selectedPlayer.players.last_name}
+                </DialogTitle>
+                <DialogDescription>
+                  {selectedPlayer.players.age} anos • OVR {selectedPlayer.current_overall || selectedPlayer.players.overall} (Pot. {selectedPlayer.players.potential}) •{' '}
+                  {selectedPlayer.players.height_cm ? `${selectedPlayer.players.height_cm} cm` : ''} •{' '}
+                  Pé: {selectedPlayer.players.preferred_foot === 'LEFT' ? 'Esquerdo' : selectedPlayer.players.preferred_foot === 'BOTH' ? 'Ambidestro' : 'Direito'}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-lg bg-muted/30 text-xs">
+                <div>
+                  <span className="text-muted-foreground block">Valor</span>
+                  <span className="font-bold">{formatCurrencyEUR(selectedPlayer.players.value)}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Salário/mês</span>
+                  <span className="font-bold">{formatCurrencyEUR(selectedPlayer.players.wage)}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Contrato até</span>
+                  <span className="font-bold">{formatDateBR(selectedPlayer.players.contract_until)}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Moral / Cond.</span>
+                  <span className="font-bold">{selectedPlayer.morale ?? 100}% / {selectedPlayer.fitness ?? 100}%</span>
+                </div>
+              </div>
+
+              {selectedAttrs ? (
+                <div className="grid gap-4 md:grid-cols-3 pt-2">
+                  <div className="space-y-2 p-3 rounded-lg border border-border">
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Técnicos</h4>
+                    {ATTRIBUTE_GROUPS.technical.map((key) => (
+                      <div key={key} className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
+                        <span className={getAttrColor(selectedAttrs[key])}>{selectedAttrs[key]}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-2 p-3 rounded-lg border border-border">
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Mentais</h4>
+                    {ATTRIBUTE_GROUPS.mental.map((key) => (
+                      <div key={key} className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
+                        <span className={getAttrColor(selectedAttrs[key])}>{selectedAttrs[key]}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-2 p-3 rounded-lg border border-border">
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Físicos & GK</h4>
+                    {ATTRIBUTE_GROUPS.physical.map((key) => (
+                      <div key={key} className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
+                        <span className={getAttrColor(selectedAttrs[key])}>{selectedAttrs[key]}</span>
+                      </div>
+                    ))}
+                    <div className="pt-2 mt-2 border-t border-border flex justify-between text-xs">
+                      <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT.goalkeeping}</span>
+                      <span className={getAttrColor(selectedAttrs.goalkeeping)}>{selectedAttrs.goalkeeping}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Atributos detalhados indisponíveis para este atleta.</p>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

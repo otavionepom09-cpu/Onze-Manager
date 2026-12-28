@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Activity, Forward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { advanceCalendar } from './actions'
+import { advanceCalendar, advanceToNextMatch } from './actions'
 import Link from 'next/link'
 
 import { formatCurrencyEUR, formatDateBR } from '@/lib/formatters'
@@ -137,8 +137,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                   {formatDateBR(save.current_date)}
                 </div>
                 <form action={advanceCalendar.bind(null, save.id)}>
+                  <Button type="submit" size="lg" variant="secondary" className="gap-2 font-bold">
+                    +1 Dia
+                  </Button>
+                </form>
+                <form action={advanceToNextMatch.bind(null, save.id)}>
                   <Button type="submit" size="lg" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-[0_0_15px_rgba(34,197,94,0.4)] transition-all hover:scale-105 active:scale-95">
-                    Avançar Jogo
+                    Próximo Jogo
                     <Forward className="h-5 w-5" />
                   </Button>
                 </form>
@@ -251,7 +256,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                         <div className="mt-6 pt-4 border-t border-white/5 w-full text-xs text-muted-foreground/80 space-y-1.5 text-center">
                           {lastMatch.events.filter((e: any) => e.type === 'GOAL').map((e: any, idx: number) => (
                             <div key={idx} className="flex items-center justify-center gap-1.5">
-                              <span className="text-primary text-[10px]">⚽</span> {e.player_name} <span className="opacity-50">({e.minute}')</span>
+                              <span className="text-primary text-[10px]">⚽</span> {e.player_name} <span className="opacity-50">({e.minute}&apos;)</span>
                             </div>
                           ))}
                         </div>

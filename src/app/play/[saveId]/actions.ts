@@ -294,3 +294,54 @@ export async function startNextSeason(saveId: string) {
   revalidatePath(`/play/${parsedSaveId.data}/calendar`)
   revalidatePath(`/play/${parsedSaveId.data}/competitions`)
 }
+
+/**
+ * Avança o calendário diretamente até a próxima partida do clube do usuário
+ * (simulando no máximo 14 dias de jogos intermediários por chamada).
+ */
+export async function advanceToNextMatch(saveId: string) {
+  const parsedSaveId = uuidSchema.safeParse(saveId)
+  if (!parsedSaveId.success) {
+    throw new Error('Identificador de carreira inválido.')
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsedSaveId.data, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id')
+    .eq('save_id', save.id)
+    .single()
+
+  if (!manager?.club_id) {
+    await advanceCalendar(save.id)
+    return
+  }
+
+  const { data: nextMatch } = await supabase
+    .from('save_matches')
+    .select('match_date')
+    .eq('save_id', save.id)
+    .or(`home_team_id.eq.${manager.club_id},away_team_id.eq.${manager.club_id}`)
+    .eq('played', false)
+    .order('match_date', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (!nextMatch?.match_date) {
+    await advanceCalendar(save.id)
+    return
+  }
+
+  const [y1, m1, d1] = save.current_date.split('-').map(Number)
+  const [y2, m2, d2] = nextMatch.match_date.split('-').map(Number)
+  const diffDays = Math.round(
+    (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / (1000 * 60 * 60 * 24)
+  )
+  const steps = Math.max(1, Math.min(14, diffDays + 1))
+
+  for (let i = 0; i < steps; i++) {
+    await advanceCalendar(save.id)
+  }
+}

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Calendar, Dumbbell, Euro, Home, Landmark, Shield, Trophy, Users } from 'lucide-react'
+import { Activity, Calendar, Dumbbell, Euro, History, Home, Landmark, Newspaper, Shield, Trophy, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface GameShellProps {
@@ -72,6 +72,18 @@ export function GameShell({
       label: 'Finanças',
       icon: Landmark,
       active: pathname.startsWith(`/play/${saveId}/finances`),
+    },
+    {
+      href: `/play/${saveId}/news`,
+      label: 'Notícias',
+      icon: Newspaper,
+      active: pathname.startsWith(`/play/${saveId}/news`),
+    },
+    {
+      href: `/play/${saveId}/history`,
+      label: 'Histórico',
+      icon: History,
+      active: pathname.startsWith(`/play/${saveId}/history`),
     },
     {
       href: '/saves',

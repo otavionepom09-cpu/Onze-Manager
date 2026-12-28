@@ -1,44 +1,33 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { cookies } from 'next/headers'
-import { v4 as uuidv4 } from 'uuid'
+import { ensureSessionUser } from '@/lib/supabase/session'
+import { createSaveSchema } from '@/lib/validation/schemas'
 
 export async function createSave(formData: FormData) {
-  const supabase = await createClient()
+  const parsed = createSaveSchema.safeParse({
+    managerName: formData.get('managerName'),
+    clubId: formData.get('club'),
+  })
 
-  // 1. Get or Create Guest ID
-  const cookieStore = await cookies()
-  let guestId = cookieStore.get('guest_id')?.value
-  
-  if (!guestId) {
-    guestId = uuidv4()
-    cookieStore.set('guest_id', guestId, { 
-      path: '/', 
-      maxAge: 60 * 60 * 24 * 365, // 1 year 
-      httpOnly: true 
-    })
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || 'Dados inválidos.')
   }
 
-  const managerName = formData.get('managerName') as string
-  const clubId = formData.get('club') as string
-  
-  if (!managerName || !clubId) {
-    throw new Error("Dados inválidos.")
-  }
+  const { supabase, user } = await ensureSessionUser()
 
-  // 2. Call the RPC to initialize the entire isolated universe for this save
   const { data: saveId, error: rpcError } = await supabase.rpc('create_new_save', {
-    p_user_id: guestId,
-    p_manager_name: managerName,
-    p_club_id: clubId
+    p_user_id: user.id,
+    p_manager_name: parsed.data.managerName,
+    p_club_id: parsed.data.clubId,
   })
 
   if (rpcError || !saveId) {
-    console.error("RPC Save Error:", rpcError)
-    throw new Error("Erro ao criar o universo do jogo (Save). Você rodou as migrations SQL no Supabase?")
+    console.error('RPC Save Error:', rpcError)
+    throw new Error(
+      'Erro ao criar o universo do jogo. Confirme que as migrations da Fase 2 foram aplicadas no Supabase.'
+    )
   }
 
   revalidatePath('/saves')

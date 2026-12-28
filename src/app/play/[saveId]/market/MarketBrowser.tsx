@@ -41,7 +41,7 @@ export function MarketBrowser({
     if (confirm(`Deseja comprar este jogador por ${formatCurrency(price)}?`)) {
       setIsBuying(playerId)
       try {
-        const res = await buyPlayer(saveId, playerId, price)
+        const res = await buyPlayer(saveId, playerId)
         if (res.error) {
           alert(res.error)
         } else {

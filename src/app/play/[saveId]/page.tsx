@@ -6,13 +6,19 @@ import { Button } from '@/components/ui/button'
 import { advanceCalendar } from './actions'
 import Link from 'next/link'
 
+import { formatCurrencyEUR, formatDateBR } from '@/lib/formatters'
 import { StadiumCard } from './StadiumCard'
 
 export default async function DashboardPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
   const supabase = await createClient()
 
-  // Fetch save info & Manager
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect('/saves')
+
+  // Fetch save info & Manager (isolated to current user)
   const { data: save } = await supabase
     .from('saves')
     .select(`
@@ -20,6 +26,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
       managers(*)
     `)
     .eq('id', saveId)
+    .eq('user_id', user.id)
     .single()
 
   if (!save || !save.managers || save.managers.length === 0) {
@@ -51,6 +58,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
     .eq('club_id', userClubId)
 
   // Load Standings (For Campeonato Brasileiro MVP)
+  const currentSeason = save.current_season || 2024
   const { data: standings } = await supabase
     .from('save_competition_teams')
     .select(`
@@ -58,7 +66,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
       clubs(name)
     `)
     .eq('save_id', saveId)
-    .eq('season_year', 2024)
+    .eq('season_year', currentSeason)
     .order('points', { ascending: false })
     .order('won', { ascending: false })
     .order('goals_for', { ascending: false })
@@ -99,52 +107,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
   const stadiumName = clubData?.clubs?.stadium_name || 'Estádio'
   const players = squad || []
 
-  // Formatting currency
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value)
-  }
-
   // Calculate team average overall
   const squadOverall = players.length > 0 
-    ? Math.round(players.reduce((acc: number, sp: any) => acc + (sp.current_overall || sp.players.overall), 0) / players.length)
+    ? Math.round(players.reduce((acc: number, sp: any) => acc + (sp.current_overall ?? sp.players.overall), 0) / players.length)
     : 0
 
   return (
-    <div className="flex h-screen bg-background">
-      {/* Sidebar */}
-      <aside className="w-64 border-r bg-card/50 hidden md:flex flex-col">
-        <div className="p-4 border-b flex items-center gap-2">
-          <Trophy className="h-6 w-6 text-primary" />
-          <span className="font-bold text-lg">Onze Manager</span>
-        </div>
-        <nav className="flex-1 p-4 space-y-2">
-          <Link href={`/play/${saveId}`}>
-            <Button variant="secondary" className="w-full justify-start">
-              <Activity className="mr-2 h-4 w-4" />
-              Dashboard
-            </Button>
-          </Link>
-          <Link href={`/play/${saveId}/squad`}>
-            <Button variant="ghost" className="w-full justify-start">
-              <Users className="mr-2 h-4 w-4" />
-              Táticas & Escalação
-            </Button>
-          </Link>
-          <Link href={`/play/${saveId}/market`}>
-            <Button variant="ghost" className="w-full justify-start">
-              <Euro className="mr-2 h-4 w-4" />
-              Mercado
-            </Button>
-          </Link>
-          <Button variant="ghost" className="w-full justify-start">
-            <CalendarIcon className="mr-2 h-4 w-4" />
-            Calendário
-          </Button>
-        </nav>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-auto flex flex-col bg-background/95">
+    <main className="flex-1 overflow-auto flex flex-col bg-background/95">
         {/* Hero Header with Gradient */}
         <header className="relative w-full h-48 sm:h-56 overflow-hidden shrink-0">
           <div className="absolute inset-0 bg-gradient-to-br from-primary/80 via-primary/40 to-background/90" />
@@ -165,7 +134,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 animate-in fade-in slide-in-from-right-4 duration-700">
                 <div className="flex items-center gap-2 bg-black/30 backdrop-blur-md border border-white/10 text-white px-4 py-2 rounded-full font-medium shadow-xl">
                   <CalendarIcon className="h-4 w-4 text-primary" />
-                  {new Date(save.current_date).toLocaleDateString('pt-BR')}
+                  {formatDateBR(save.current_date)}
                 </div>
                 <form action={advanceCalendar.bind(null, save.id)}>
                   <Button type="submit" size="lg" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-[0_0_15px_rgba(34,197,94,0.4)] transition-all hover:scale-105 active:scale-95">
@@ -204,7 +173,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-black tracking-tight text-primary">{formatCurrency(financeBalance)}</div>
+                <div className="text-3xl font-black tracking-tight text-primary">{formatCurrencyEUR(financeBalance)}</div>
                 <p className="text-xs text-muted-foreground mt-1">Orçamento disponível para mercado</p>
               </CardContent>
             </Card>
@@ -270,7 +239,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                       Última Partida
                     </h3>
                     <div className="flex flex-col items-center justify-center p-6 border border-white/5 rounded-xl bg-card/40 backdrop-blur-md shadow-xl hover:shadow-primary/5 transition-all">
-                      <div className="text-xs font-medium text-muted-foreground mb-4 uppercase tracking-wider">{new Date(lastMatch.match_date).toLocaleDateString('pt-BR')}</div>
+                      <div className="text-xs font-medium text-muted-foreground mb-4 uppercase tracking-wider">{formatDateBR(lastMatch.match_date)}</div>
                       <div className="flex items-center gap-4 w-full justify-center">
                         <span className={`font-bold text-lg ${lastMatch.home_team_id === userClubId ? 'text-primary' : 'text-foreground/80'}`}>{lastMatch.home_team.name}</span>
                         <span className="text-2xl font-black px-4 py-2 bg-background/80 border border-white/10 rounded-lg shadow-inner">{lastMatch.home_score}</span>
@@ -296,7 +265,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                   {nextMatch ? (
                     <div className="flex flex-col items-center justify-center p-6 border-2 border-primary/20 rounded-lg bg-primary/5">
                       <CalendarIcon className="h-8 w-8 text-primary mb-2" />
-                      <div className="text-sm font-medium mb-4">{new Date(nextMatch.match_date).toLocaleDateString('pt-BR')}</div>
+                      <div className="text-sm font-medium mb-4">{formatDateBR(nextMatch.match_date)}</div>
                       <div className="flex items-center gap-4 w-full justify-center text-lg">
                         <span className={`font-bold ${nextMatch.home_team_id === userClubId ? 'text-primary' : ''}`}>{nextMatch.home_team.name}</span>
                         <span className="text-muted-foreground text-sm">vs</span>
@@ -318,6 +287,5 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
           </div>
         </div>
       </main>
-    </div>
   )
 }

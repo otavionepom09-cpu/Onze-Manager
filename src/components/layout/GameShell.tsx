@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Activity, Award, Calendar, Crown, Dumbbell, Euro, History, Home, Landmark, Newspaper, Shield, Trophy, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
 
 interface GameShellProps {
   saveId: string
@@ -138,6 +139,7 @@ export function GameShell({
           <div className="font-medium text-foreground truncate">{managerName}</div>
           <div className="truncate">{saveName}</div>
           <div className="text-primary font-semibold">{currentDateFormatted}</div>
+          <AutoSaveGuard saveId={saveId} />
         </div>
       </aside>
 

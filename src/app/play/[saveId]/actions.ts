@@ -314,12 +314,23 @@ export async function advanceCalendar(saveId: string) {
     }
   }
 
-  // 7. Avança data sem deslocamento de timezone
+  // 7. Avança data sem deslocamento de timezone + autosave automático pós-partida
   const nextDateStr = addDaysISO(currentDate, 1)
+  const nowIso = new Date().toISOString()
   await supabase
     .from('saves')
-    .update({ current_date: nextDateStr, updated_at: new Date().toISOString() })
+    .update({ current_date: nextDateStr, updated_at: nowIso, last_event_at: nowIso })
     .eq('id', save.id)
+
+  if (matches && matches.length > 0) {
+    await supabase.from('save_snapshots').insert({
+      save_id: save.id,
+      label: `Autosave pós-rodada (${currentDate})`,
+      game_date: nextDateStr,
+      season_year: save.current_season || 2026,
+      snapshot_meta: { trigger: 'post_match', matches_played: matches.length },
+    })
+  }
 
   revalidatePath(`/play/${save.id}`)
   revalidatePath(`/play/${save.id}/finances`)

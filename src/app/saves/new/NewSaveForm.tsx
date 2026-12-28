@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrencyCompact, formatCurrencyEUR } from '@/lib/formatters'
+import { ClubCrest } from '@/components/domain/ClubCrest'
 import { createSave } from './actions'
 
 interface Country {
@@ -618,9 +619,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs }: Props) {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-11 h-11 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center font-black text-xs text-primary shrink-0">
-                            {(club.short_name || club.name.slice(0, 3)).toUpperCase()}
-                          </div>
+                          <ClubCrest name={club.name} shortName={club.short_name} size={44} />
                           <div className="min-w-0">
                             <div className="font-bold truncate">{club.name}</div>
                             <div className="text-xs text-muted-foreground truncate">

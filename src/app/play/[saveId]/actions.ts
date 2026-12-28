@@ -489,7 +489,87 @@ export async function startNextSeason(saveId: string) {
     throw new Error('Identificador de carreira inválido.')
   }
 
-  const { supabase } = await requireAuthenticatedUser()
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsedSaveId.data, user.id)
+  const currentSeason = save.current_season || 2026
+
+  // Registra histórico e evolui reputação do treinador antes da virada
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('id, club_id, reputation, clubs(name, default_competition_id)')
+    .eq('save_id', save.id)
+    .maybeSingle()
+
+  if (manager?.club_id) {
+    const clubMeta = unwrapOne(manager.clubs as any)
+    const { data: compRow } = await supabase
+      .from('save_competition_teams')
+      .select('competition_id, competitions(name)')
+      .eq('save_id', save.id)
+      .eq('club_id', manager.club_id)
+      .eq('season_year', currentSeason)
+      .limit(1)
+      .maybeSingle()
+
+    const compId = compRow?.competition_id || clubMeta?.default_competition_id
+    const compName = unwrapOne(compRow?.competitions as any)?.name || 'Liga Nacional'
+
+    if (compId) {
+      const { data: table } = await supabase
+        .from('save_competition_teams')
+        .select('club_id, points, won, goals_for, goals_against')
+        .eq('save_id', save.id)
+        .eq('competition_id', compId)
+        .eq('season_year', currentSeason)
+        .order('points', { ascending: false })
+        .order('won', { ascending: false })
+        .order('goals_for', { ascending: false })
+
+      const idx = (table || []).findIndex((r) => r.club_id === manager.club_id)
+      const finalPos = idx >= 0 ? idx + 1 : null
+      const pts = idx >= 0 ? (table![idx].points ?? 0) : 0
+      const totalTeams = table?.length || 20
+
+      let repDelta = 1
+      if (finalPos === 1) repDelta = 8
+      else if (finalPos && finalPos <= 4) repDelta = 4
+      else if (finalPos && finalPos > totalTeams - 4) repDelta = -3
+
+      const nextRep = Math.max(5, Math.min(99, Number(manager.reputation || 20) + repDelta))
+
+      await Promise.all([
+        supabase.from('manager_career_history').insert({
+          save_id: save.id,
+          club_id: manager.club_id,
+          club_name: clubMeta?.name || 'Clube',
+          season_year: currentSeason,
+          competition_name: compName,
+          final_position: finalPos,
+          points: pts,
+          summary:
+            finalPos === 1
+              ? `Campeão da ${compName} (${currentSeason}) com ${pts} pontos!`
+              : `Encerrou a ${compName} (${currentSeason}) em ${finalPos ?? '—'}º lugar com ${pts} pontos.`,
+        }),
+        supabase
+          .from('managers')
+          .update({ reputation: nextRep })
+          .eq('id', manager.id)
+          .eq('save_id', save.id),
+        supabase.from('save_news_events').insert({
+          save_id: save.id,
+          event_date: save.current_date,
+          category: 'SEASON',
+          title:
+            finalPos === 1
+              ? `🏆 CAMPEÃO! ${clubMeta?.name} conquista a ${compName} ${currentSeason}`
+              : `Fim da Temporada ${currentSeason} — ${finalPos ?? '—'}º lugar`,
+          body: `Sua reputação foi atualizada para ${nextRep} (${repDelta >= 0 ? `+${repDelta}` : repDelta}).`,
+        }),
+      ])
+    }
+  }
+
   const { error } = await supabase.rpc('advance_season', {
     p_save_id: parsedSaveId.data,
   })

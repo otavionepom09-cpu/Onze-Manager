@@ -256,6 +256,25 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                           ))}
                         </div>
                       )}
+                      {lastMatch.match_report?.homeStats && (
+                        <div className="mt-4 pt-3 border-t border-white/5 w-full text-[11px] text-muted-foreground space-y-1">
+                          <div className="flex justify-between">
+                            <span>{lastMatch.match_report.homeStats.possession}%</span>
+                            <span>Posse de bola</span>
+                            <span>{lastMatch.match_report.awayStats.possession}%</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>{lastMatch.match_report.homeStats.shots} ({lastMatch.match_report.homeStats.shotsOnTarget})</span>
+                            <span>Finalizações (Alvo)</span>
+                            <span>{lastMatch.match_report.awayStats.shots} ({lastMatch.match_report.awayStats.shotsOnTarget})</span>
+                          </div>
+                          {lastMatch.match_report.mvp && (
+                            <div className="pt-2 text-center text-primary font-semibold">
+                              MVP: {lastMatch.match_report.mvp.name} ({lastMatch.match_report.mvp.rating})
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

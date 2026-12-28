@@ -1,14 +1,10 @@
-import { createClient } from '@/lib/supabase/server'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import { SquadManager } from './SquadManager'
 
 export default async function SquadPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   const { data: save } = await supabase

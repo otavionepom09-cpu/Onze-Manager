@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { GameShell } from '@/components/layout/GameShell'
 import { formatDateBR } from '@/lib/formatters'
 import { uuidSchema } from '@/lib/validation/schemas'
@@ -16,11 +16,7 @@ export default async function PlayLayout({
     redirect('/saves')
   }
 
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) {
     redirect('/saves')
   }

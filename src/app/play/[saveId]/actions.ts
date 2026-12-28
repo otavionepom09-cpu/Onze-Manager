@@ -5,6 +5,461 @@ import { simulateMatch } from '@/engine/match/simulator'
 import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
 import { uuidSchema } from '@/lib/validation/schemas'
 import { addDaysISO } from '@/lib/formatters'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { PlayerAttributesFM } from '@/lib/constants/football'
+
+async function runInChunks<T>(
+  items: T[],
+  chunkSize: number,
+  worker: (item: T) => PromiseLike<unknown>
+) {
+  for (let i = 0; i < items.length; i += chunkSize) {
+    await Promise.all(items.slice(i, i + chunkSize).map(worker))
+  }
+}
+
+interface RawMatchRow {
+  id: string
+  home_team_id: string
+  away_team_id: string
+  competition_id: string
+  season_year: number
+  match_date: string
+  home_team: { id: string; name: string; reputation: number | null } | { id: string; name: string; reputation: number | null }[]
+  away_team: { id: string; name: string } | { id: string; name: string }[]
+}
+
+function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
+  if (!val) return null
+  return Array.isArray(val) ? val[0] || null : val
+}
+
+async function simulateDateWindow(
+  supabase: SupabaseClient,
+  saveId: string,
+  currentDate: string,
+  endDateInclusive: string,
+  currentSeason: number,
+  userClubId: string | null
+) {
+  // 1. Carrega todas as partidas pendentes no intervalo em UMA única consulta
+  const { data: rawMatches } = await supabase
+    .from('save_matches')
+    .select(`
+      id,
+      home_team_id,
+      away_team_id,
+      competition_id,
+      season_year,
+      match_date,
+      home_team:clubs!home_team_id(id, name, reputation),
+      away_team:clubs!away_team_id(id, name)
+    `)
+    .eq('save_id', saveId)
+    .gte('match_date', currentDate)
+    .lte('match_date', endDateInclusive)
+    .eq('played', false)
+    .order('match_date', { ascending: true })
+
+  const matches = (rawMatches || []) as unknown as RawMatchRow[]
+  let matchesPlayed = 0
+
+  if (matches.length > 0) {
+    const clubIdSet = new Set<string>()
+    const homeClubIdSet = new Set<string>()
+    const seasonSet = new Set<number>()
+    const compIdSet = new Set<string>()
+
+    for (const m of matches) {
+      clubIdSet.add(m.home_team_id)
+      clubIdSet.add(m.away_team_id)
+      homeClubIdSet.add(m.home_team_id)
+      seasonSet.add(m.season_year)
+      if (m.competition_id) compIdSet.add(m.competition_id)
+    }
+
+    const clubIds = Array.from(clubIdSet)
+    const homeClubIds = Array.from(homeClubIdSet)
+    const seasons = Array.from(seasonSet)
+    const compIds = Array.from(compIdSet)
+
+    // 2. Carrega elenco (sem atributos pesados para IA), atributos só do clube do usuário, táticas, tabela e finanças EM PARALELO
+    const [
+      { data: allPlayers },
+      { data: userAttrsRows },
+      { data: allTactics },
+      { data: allStandings },
+      { data: allHomeClubs },
+    ] = await Promise.all([
+      supabase
+        .from('save_players')
+        .select('player_id, club_id, squad_status, current_overall, morale, fitness, players(first_name, last_name, position, overall, age, potential)')
+        .eq('save_id', saveId)
+        .in('club_id', clubIds),
+      userClubId
+        ? supabase
+            .from('save_players')
+            .select('player_id, players(player_attributes(*))')
+            .eq('save_id', saveId)
+            .eq('club_id', userClubId)
+        : Promise.resolve({ data: [] as any[] }),
+      supabase
+        .from('save_tactics')
+        .select('club_id, formation, mentality, play_style, pressing, defensive_line')
+        .eq('save_id', saveId)
+        .in('club_id', clubIds),
+      supabase
+        .from('save_competition_teams')
+        .select('competition_id, club_id, season_year, points, played, won, drawn, lost, goals_for, goals_against')
+        .eq('save_id', saveId)
+        .in('competition_id', compIds)
+        .in('season_year', seasons)
+        .in('club_id', clubIds),
+      supabase
+        .from('save_clubs')
+        .select('club_id, finance_balance, stadium_capacity')
+        .eq('save_id', saveId)
+        .in('club_id', homeClubIds),
+    ])
+
+    // Indexa atributos do clube do usuário em memória
+    const userAttrsMap = new Map<string, PlayerAttributesFM>()
+    for (const row of (userAttrsRows || []) as any[]) {
+      const pObj = unwrapOne(row.players)
+      const attr = unwrapOne(pObj?.player_attributes)
+      if (attr) userAttrsMap.set(row.player_id, attr)
+    }
+
+    // Indexa jogadores por clube
+    const playersByClub = new Map<string, any[]>()
+    for (const row of (allPlayers || []) as any[]) {
+      const p = unwrapOne(row.players)
+      if (!p) continue
+      const mapped = {
+        id: row.player_id,
+        club_id: row.club_id,
+        squad_status: row.squad_status,
+        current_overall: row.current_overall ?? p.overall,
+        morale: row.morale ?? 80,
+        fitness: row.fitness ?? 100,
+        first_name: p.first_name,
+        last_name: p.last_name,
+        position: p.position,
+        age: p.age,
+        potential: p.potential ?? p.overall,
+        overall: row.current_overall ?? p.overall,
+        attributes: row.club_id === userClubId ? userAttrsMap.get(row.player_id) || null : null,
+      }
+      const list = playersByClub.get(row.club_id)
+      if (list) list.push(mapped)
+      else playersByClub.set(row.club_id, [mapped])
+    }
+
+    // Seleciona 11 titulares por clube
+    const pickStarters = (clubId: string) => {
+      const squad = playersByClub.get(clubId) || []
+      const starters = squad.filter((p) => p.squad_status === 'STARTING')
+      if (starters.length >= 11) return starters.slice(0, 11)
+      const rest = squad
+        .filter((p) => p.squad_status !== 'STARTING')
+        .sort((a, b) => b.overall - a.overall)
+      return [...starters, ...rest].slice(0, 11)
+    }
+
+    // Indexa táticas, tabela e clubes mandantes
+    const tacticsByClub = new Map<string, any>()
+    for (const t of allTactics || []) tacticsByClub.set(t.club_id, t)
+
+    const standingsKey = (compId: string, clubId: string, year: number) =>
+      `${compId}|${clubId}|${year}`
+    const standingsMap = new Map<string, any>()
+    const dirtyStandings = new Set<string>()
+    for (const s of allStandings || []) {
+      standingsMap.set(standingsKey(s.competition_id, s.club_id, s.season_year), { ...s })
+    }
+
+    const homeClubsMap = new Map<string, { finance_balance: number; stadium_capacity: number }>()
+    const dirtyClubs = new Set<string>()
+    for (const c of allHomeClubs || []) {
+      homeClubsMap.set(c.club_id, {
+        finance_balance: Number(c.finance_balance || 0),
+        stadium_capacity: c.stadium_capacity || 10000,
+      })
+    }
+
+    const matchUpdates: Array<{
+      id: string
+      home_score: number
+      away_score: number
+      events: any[]
+      match_report: any
+    }> = []
+
+    const playerUpdatesMap = new Map<
+      string,
+      { player_id: string; current_overall: number; fitness: number; morale: number }
+    >()
+    const ledgerInserts: Array<{
+      save_id: string
+      club_id: string
+      entry_date: string
+      category: string
+      amount: number
+      description: string
+    }> = []
+
+    // 3. Simula TODAS as partidas em memória (< 10ms)
+    for (const match of matches) {
+      const homeInfo = unwrapOne(match.home_team)
+      const awayInfo = unwrapOne(match.away_team)
+      if (!homeInfo || !awayInfo) continue
+
+      const homePlayers = pickStarters(match.home_team_id)
+      const awayPlayers = pickStarters(match.away_team_id)
+      const isUserMatch = match.home_team_id === userClubId || match.away_team_id === userClubId
+
+      const result = simulateMatch(
+        {
+          id: homeInfo.id,
+          name: homeInfo.name,
+          players: homePlayers,
+          isHome: true,
+          tactics: tacticsByClub.get(homeInfo.id) || null,
+        },
+        {
+          id: awayInfo.id,
+          name: awayInfo.name,
+          players: awayPlayers,
+          isHome: false,
+          tactics: tacticsByClub.get(awayInfo.id) || null,
+        }
+      )
+
+      matchesPlayed++
+      matchUpdates.push({
+        id: match.id,
+        home_score: result.homeScore,
+        away_score: result.awayScore,
+        // Guarda eventos completos e relatório detalhado no jogo do usuário; gols essenciais nos demais para velocidade
+        events: isUserMatch ? result.events : result.events.filter((e) => e.type === 'GOAL'),
+        match_report: isUserMatch ? result.report : {},
+      })
+
+      // Atualiza tabela em memória
+      const hk = standingsKey(match.competition_id, homeInfo.id, match.season_year)
+      const ak = standingsKey(match.competition_id, awayInfo.id, match.season_year)
+      const hs = standingsMap.get(hk)
+      const as = standingsMap.get(ak)
+
+      const homeWin = result.homeScore > result.awayScore
+      const awayWin = result.awayScore > result.homeScore
+      const draw = result.homeScore === result.awayScore
+
+      if (hs) {
+        hs.played += 1
+        hs.points += homeWin ? 3 : draw ? 1 : 0
+        hs.won += homeWin ? 1 : 0
+        hs.drawn += draw ? 1 : 0
+        hs.lost += awayWin ? 1 : 0
+        hs.goals_for += result.homeScore
+        hs.goals_against += result.awayScore
+        dirtyStandings.add(hk)
+      }
+      if (as) {
+        as.played += 1
+        as.points += awayWin ? 3 : draw ? 1 : 0
+        as.won += awayWin ? 1 : 0
+        as.drawn += draw ? 1 : 0
+        as.lost += homeWin ? 1 : 0
+        as.goals_for += result.awayScore
+        as.goals_against += result.homeScore
+        dirtyStandings.add(ak)
+      }
+
+      // Atualiza bilheteria em memória
+      const hc = homeClubsMap.get(homeInfo.id)
+      if (hc) {
+        const rep = homeInfo.reputation || 50
+        const attendance = Math.floor(hc.stadium_capacity * (Math.max(20, rep) / 100))
+        const ticketRevenue = attendance * 20
+        hc.finance_balance += ticketRevenue
+        dirtyClubs.add(homeInfo.id)
+
+        if (homeInfo.id === userClubId) {
+          ledgerInserts.push({
+            save_id: saveId,
+            club_id: homeInfo.id,
+            entry_date: match.match_date,
+            category: 'TICKETS',
+            amount: ticketRevenue,
+            description: `Bilheteria: ${homeInfo.name} x ${awayInfo.name} (${attendance.toLocaleString('pt-BR')} torcedores)`,
+          })
+        }
+      }
+
+      // Atualiza evolução/fadiga/moral: sempre no clube do usuário, e só quando evolui/regride na IA
+      const applyPostMatch = (teamPlayers: any[], moraleDelta: number, isUserTeam: boolean) => {
+        for (const p of teamPlayers) {
+          let newOvr = p.current_overall
+          if (p.age <= 23 && newOvr < p.potential && Math.random() < 0.05) {
+            newOvr = Math.min(p.potential, newOvr + 1)
+          } else if (p.age >= 33 && Math.random() < 0.03) {
+            newOvr = Math.max(30, newOvr - 1)
+          }
+
+          if (isUserTeam) {
+            p.current_overall = newOvr
+            p.fitness = Math.max(55, (p.fitness ?? 100) - (6 + Math.floor(Math.random() * 6)))
+            p.morale = Math.max(10, Math.min(100, (p.morale ?? 80) + moraleDelta))
+            playerUpdatesMap.set(p.id, {
+              player_id: p.id,
+              current_overall: p.current_overall,
+              fitness: p.fitness,
+              morale: p.morale,
+            })
+          } else if (newOvr !== p.current_overall) {
+            p.current_overall = newOvr
+            playerUpdatesMap.set(p.id, {
+              player_id: p.id,
+              current_overall: newOvr,
+              fitness: p.fitness ?? 100,
+              morale: p.morale ?? 80,
+            })
+          }
+        }
+      }
+
+      applyPostMatch(homePlayers, homeWin ? 4 : draw ? 1 : -3, homeInfo.id === userClubId)
+      applyPostMatch(awayPlayers, awayWin ? 4 : draw ? 1 : -3, awayInfo.id === userClubId)
+    }
+
+    // 4. Persiste tudo em paralelo com concorrência controlada
+    await Promise.all([
+      runInChunks(matchUpdates, 25, (u) =>
+        supabase
+          .from('save_matches')
+          .update({
+            home_score: u.home_score,
+            away_score: u.away_score,
+            played: true,
+            events: u.events,
+            match_report: u.match_report,
+          })
+          .eq('id', u.id)
+          .eq('save_id', saveId)
+      ),
+      runInChunks(Array.from(dirtyStandings), 25, (key) => {
+        const s = standingsMap.get(key)
+        return supabase
+          .from('save_competition_teams')
+          .update({
+            played: s.played,
+            points: s.points,
+            won: s.won,
+            drawn: s.drawn,
+            lost: s.lost,
+            goals_for: s.goals_for,
+            goals_against: s.goals_against,
+          })
+          .eq('save_id', saveId)
+          .eq('competition_id', s.competition_id)
+          .eq('club_id', s.club_id)
+          .eq('season_year', s.season_year)
+      }),
+      runInChunks(Array.from(dirtyClubs), 25, (clubId) => {
+        const c = homeClubsMap.get(clubId)!
+        return supabase
+          .from('save_clubs')
+          .update({ finance_balance: c.finance_balance })
+          .eq('save_id', saveId)
+          .eq('club_id', clubId)
+      }),
+      runInChunks(Array.from(playerUpdatesMap.values()), 25, (pu) =>
+        supabase
+          .from('save_players')
+          .update({
+            current_overall: pu.current_overall,
+            fitness: pu.fitness,
+            morale: pu.morale,
+          })
+          .eq('save_id', saveId)
+          .eq('player_id', pu.player_id)
+      ),
+      ledgerInserts.length > 0
+        ? supabase.from('save_finances_ledger').insert(ledgerInserts)
+        : Promise.resolve(),
+    ])
+  }
+
+  // 5. IA ativa no mercado (1 checagem leve por avanço)
+  if (userClubId && Math.random() < (matchesPlayed > 0 ? 0.18 : 0.08)) {
+    const [{ data: userPlayers }, { data: richClubs }] = await Promise.all([
+      supabase
+        .from('save_players')
+        .select('player_id, players(first_name, last_name, value)')
+        .eq('save_id', saveId)
+        .eq('club_id', userClubId)
+        .limit(19),
+      supabase
+        .from('save_clubs')
+        .select('club_id, finance_balance, clubs(name)')
+        .eq('save_id', saveId)
+        .neq('club_id', userClubId)
+        .gt('finance_balance', 5000000)
+        .limit(10),
+    ])
+
+    if (userPlayers && userPlayers.length > 0 && richClubs && richClubs.length > 0) {
+      const targetPlayer: any = userPlayers[Math.floor(Math.random() * userPlayers.length)]
+      const buyerClub: any = richClubs[Math.floor(Math.random() * richClubs.length)]
+      const baseVal = Number(targetPlayer.players?.value || 1000000)
+      const offerAmount = Math.round(baseVal * (0.9 + Math.random() * 0.35))
+
+      if (Number(buyerClub.finance_balance) >= offerAmount) {
+        await Promise.all([
+          supabase.from('save_transfer_offers').insert({
+            save_id: saveId,
+            player_id: targetPlayer.player_id,
+            buyer_club_id: buyerClub.club_id,
+            seller_club_id: userClubId,
+            offer_amount: offerAmount,
+            offer_date: endDateInclusive,
+          }),
+          supabase.from('save_news_events').insert({
+            save_id: saveId,
+            event_date: endDateInclusive,
+            category: 'TRANSFER',
+            title: `Proposta por ${targetPlayer.players?.first_name} ${targetPlayer.players?.last_name}`,
+            body: `${buyerClub.clubs?.name || 'Um clube'} enviou uma proposta oficial pelo atleta. Confira na aba Mercado.`,
+          }),
+        ])
+      }
+    }
+  }
+
+  // 6. Atualiza data do save + autosave pós-rodada
+  const nextDateStr = addDaysISO(endDateInclusive, 1)
+  const nowIso = new Date().toISOString()
+
+  await Promise.all([
+    supabase
+      .from('saves')
+      .update({ current_date: nextDateStr, updated_at: nowIso, last_event_at: nowIso })
+      .eq('id', saveId),
+    matchesPlayed > 0
+      ? supabase.from('save_snapshots').insert({
+          save_id: saveId,
+          label: `Autosave pós-rodada (${endDateInclusive})`,
+          game_date: nextDateStr,
+          season_year: currentSeason,
+          snapshot_meta: { trigger: 'post_match', matches_played: matchesPlayed },
+        })
+      : Promise.resolve(),
+  ])
+
+  // Revalida o layout do save inteiro uma única vez
+  revalidatePath(`/play/${saveId}`, 'layout')
+}
 
 export async function advanceCalendar(saveId: string) {
   const parsedSaveId = uuidSchema.safeParse(saveId)
@@ -13,330 +468,19 @@ export async function advanceCalendar(saveId: string) {
   }
 
   const { supabase, user } = await requireAuthenticatedUser()
-  const save = await assertSaveOwnership(supabase, parsedSaveId.data, user.id)
-  const currentDate = save.current_date
+  const [save, { data: manager }] = await Promise.all([
+    assertSaveOwnership(supabase, parsedSaveId.data, user.id),
+    supabase.from('managers').select('club_id').eq('save_id', parsedSaveId.data).maybeSingle(),
+  ])
 
-  // 1. Busca partidas agendadas para a data atual neste save
-  const { data: matches } = await supabase
-    .from('save_matches')
-    .select(`
-      id,
-      home_team_id,
-      away_team_id,
-      competition_id,
-      season_year,
-      home_team:clubs!home_team_id(id, name, reputation),
-      away_team:clubs!away_team_id(id, name)
-    `)
-    .eq('save_id', save.id)
-    .eq('match_date', currentDate)
-    .eq('played', false)
-
-  if (matches && matches.length > 0) {
-    for (const match of matches) {
-      const [{ data: homePlayers }, { data: awayPlayers }, { data: homeTac }, { data: awayTac }] =
-        await Promise.all([
-          supabase
-            .from('save_players')
-            .select(
-              'player_id, squad_status, current_overall, morale, fitness, players(first_name, last_name, position, overall, age, potential, player_attributes(*))'
-            )
-            .eq('save_id', save.id)
-            .eq('club_id', match.home_team_id),
-          supabase
-            .from('save_players')
-            .select(
-              'player_id, squad_status, current_overall, morale, fitness, players(first_name, last_name, position, overall, age, potential, player_attributes(*))'
-            )
-            .eq('save_id', save.id)
-            .eq('club_id', match.away_team_id),
-          supabase
-            .from('save_tactics')
-            .select('formation, mentality, play_style, pressing, defensive_line')
-            .eq('save_id', save.id)
-            .eq('club_id', match.home_team_id)
-            .maybeSingle(),
-          supabase
-            .from('save_tactics')
-            .select('formation, mentality, play_style, pressing, defensive_line')
-            .eq('save_id', save.id)
-            .eq('club_id', match.away_team_id)
-            .maybeSingle(),
-        ])
-
-      const processSquad = (squad: any[] | null) => {
-        if (!squad) return []
-        const mapped = squad.map((p: any) => {
-          const rawAttrs = p.players?.player_attributes
-          const attributes = Array.isArray(rawAttrs) ? rawAttrs[0] || null : rawAttrs || null
-          return {
-            id: p.player_id,
-            squad_status: p.squad_status,
-            current_overall: p.current_overall ?? p.players.overall,
-            morale: p.morale ?? 80,
-            fitness: p.fitness ?? 100,
-            ...p.players,
-            overall: p.current_overall ?? p.players.overall,
-            attributes,
-          }
-        })
-        const starters = mapped.filter((p: any) => p.squad_status === 'STARTING')
-        if (starters.length >= 11) return starters.slice(0, 11)
-        const remaining = mapped
-          .filter((p: any) => p.squad_status !== 'STARTING')
-          .sort((a: any, b: any) => b.overall - a.overall)
-        return [...starters, ...remaining].slice(0, 11)
-      }
-
-      const matchAny = match as any
-      const homeTeam = {
-        id: matchAny.home_team.id,
-        name: matchAny.home_team.name,
-        players: processSquad(homePlayers),
-        isHome: true,
-        tactics: homeTac || null,
-      }
-      const awayTeam = {
-        id: matchAny.away_team.id,
-        name: matchAny.away_team.name,
-        players: processSquad(awayPlayers),
-        isHome: false,
-        tactics: awayTac || null,
-      }
-
-      const result = simulateMatch(homeTeam, awayTeam)
-
-      // 2. Persiste resultado, eventos e relatório estatístico
-      await supabase
-        .from('save_matches')
-        .update({
-          home_score: result.homeScore,
-          away_score: result.awayScore,
-          played: true,
-          events: result.events,
-          match_report: result.report,
-        })
-        .eq('id', match.id)
-        .eq('save_id', save.id)
-
-      // 3. Atualiza evolução, fadiga e moral pós-jogo
-      const homeOutcome =
-        result.homeScore > result.awayScore ? 4 : result.homeScore === result.awayScore ? 1 : -3
-      const awayOutcome =
-        result.awayScore > result.homeScore ? 4 : result.awayScore === result.homeScore ? 1 : -3
-
-      const updatePostMatchPlayers = async (teamPlayers: any[], moraleDelta: number) => {
-        for (const player of teamPlayers) {
-          const age = player.age
-          const currentOverall = player.current_overall
-          const potential = player.potential ?? currentOverall
-          let newOverall = currentOverall
-
-          if (age <= 23 && currentOverall < potential && Math.random() < 0.05) {
-            newOverall = Math.min(potential, currentOverall + 1)
-          } else if (age >= 33 && Math.random() < 0.03) {
-            newOverall = Math.max(30, currentOverall - 1)
-          }
-
-          const newFitness = Math.max(55, (player.fitness ?? 100) - (6 + Math.floor(Math.random() * 6)))
-          const newMorale = Math.max(10, Math.min(100, (player.morale ?? 80) + moraleDelta))
-
-          await supabase
-            .from('save_players')
-            .update({
-              current_overall: newOverall,
-              fitness: newFitness,
-              morale: newMorale,
-            })
-            .eq('save_id', save.id)
-            .eq('player_id', player.id)
-        }
-      }
-
-      await Promise.all([
-        updatePostMatchPlayers(homeTeam.players, homeOutcome),
-        updatePostMatchPlayers(awayTeam.players, awayOutcome),
-      ])
-
-      // 4. Atualiza classificação (com filtro explícito de season_year)
-      let homePoints = 0
-      let awayPoints = 0
-      let homeWon = 0, homeDrawn = 0, homeLost = 0
-      let awayWon = 0, awayDrawn = 0, awayLost = 0
-
-      if (result.homeScore > result.awayScore) {
-        homePoints = 3; homeWon = 1; awayLost = 1
-      } else if (result.awayScore > result.homeScore) {
-        awayPoints = 3; awayWon = 1; homeLost = 1
-      } else {
-        homePoints = 1; awayPoints = 1; homeDrawn = 1; awayDrawn = 1
-      }
-
-      const [{ data: homeStanding }, { data: awayStanding }] = await Promise.all([
-        supabase
-          .from('save_competition_teams')
-          .select('*')
-          .eq('save_id', save.id)
-          .eq('competition_id', match.competition_id)
-          .eq('club_id', homeTeam.id)
-          .eq('season_year', match.season_year)
-          .single(),
-        supabase
-          .from('save_competition_teams')
-          .select('*')
-          .eq('save_id', save.id)
-          .eq('competition_id', match.competition_id)
-          .eq('club_id', awayTeam.id)
-          .eq('season_year', match.season_year)
-          .single(),
-      ])
-
-      if (homeStanding) {
-        await supabase
-          .from('save_competition_teams')
-          .update({
-            played: homeStanding.played + 1,
-            points: homeStanding.points + homePoints,
-            won: homeStanding.won + homeWon,
-            drawn: homeStanding.drawn + homeDrawn,
-            lost: homeStanding.lost + homeLost,
-            goals_for: homeStanding.goals_for + result.homeScore,
-            goals_against: homeStanding.goals_against + result.awayScore,
-          })
-          .eq('save_id', save.id)
-          .eq('competition_id', match.competition_id)
-          .eq('club_id', homeTeam.id)
-          .eq('season_year', match.season_year)
-      }
-
-      if (awayStanding) {
-        await supabase
-          .from('save_competition_teams')
-          .update({
-            played: awayStanding.played + 1,
-            points: awayStanding.points + awayPoints,
-            won: awayStanding.won + awayWon,
-            drawn: awayStanding.drawn + awayDrawn,
-            lost: awayStanding.lost + awayLost,
-            goals_for: awayStanding.goals_for + result.awayScore,
-            goals_against: awayStanding.goals_against + result.homeScore,
-          })
-          .eq('save_id', save.id)
-          .eq('competition_id', match.competition_id)
-          .eq('club_id', awayTeam.id)
-          .eq('season_year', match.season_year)
-      }
-
-      // 5. Bilheteria usando stadium_capacity DINÂMICO de save_clubs + lançamento no extrato
-      const { data: homeClubState } = await supabase
-        .from('save_clubs')
-        .select('finance_balance, stadium_capacity')
-        .eq('save_id', save.id)
-        .eq('club_id', homeTeam.id)
-        .single()
-
-      if (homeClubState) {
-        const baseReputation = matchAny.home_team.reputation || 50
-        const capacity = homeClubState.stadium_capacity || 10000
-        const attendance = Math.floor(capacity * (Math.max(20, baseReputation) / 100))
-        const ticketRevenue = attendance * 20
-
-        await Promise.all([
-          supabase
-            .from('save_clubs')
-            .update({ finance_balance: Number(homeClubState.finance_balance) + ticketRevenue })
-            .eq('save_id', save.id)
-            .eq('club_id', homeTeam.id),
-          supabase.from('save_finances_ledger').insert({
-            save_id: save.id,
-            club_id: homeTeam.id,
-            entry_date: currentDate,
-            category: 'TICKETS',
-            amount: ticketRevenue,
-            description: `Bilheteria: ${homeTeam.name} x ${awayTeam.name} (${attendance.toLocaleString('pt-BR')} torcedores)`,
-          }),
-        ])
-      }
-    }
-  }
-
-  // 6. IA ativa no mercado: pequena chance diária de clube da IA fazer proposta por um atleta seu
-  if (Math.random() < 0.08) {
-    const { data: manager } = await supabase
-      .from('managers')
-      .select('club_id')
-      .eq('save_id', save.id)
-      .single()
-
-    if (manager?.club_id) {
-      const [{ data: userPlayers }, { data: richClubs }] = await Promise.all([
-        supabase
-          .from('save_players')
-          .select('player_id, players(first_name, last_name, value)')
-          .eq('save_id', save.id)
-          .eq('club_id', manager.club_id)
-          .limit(20),
-        supabase
-          .from('save_clubs')
-          .select('club_id, finance_balance, clubs(name)')
-          .eq('save_id', save.id)
-          .neq('club_id', manager.club_id)
-          .gt('finance_balance', 5000000)
-          .limit(15),
-      ])
-
-      if (userPlayers && userPlayers.length > 0 && richClubs && richClubs.length > 0) {
-        const targetPlayer: any = userPlayers[Math.floor(Math.random() * userPlayers.length)]
-        const buyerClub: any = richClubs[Math.floor(Math.random() * richClubs.length)]
-        const baseVal = Number(targetPlayer.players?.value || 1000000)
-        const offerAmount = Math.round(baseVal * (0.9 + Math.random() * 0.35))
-
-        if (Number(buyerClub.finance_balance) >= offerAmount) {
-          await Promise.all([
-            supabase.from('save_transfer_offers').insert({
-              save_id: save.id,
-              player_id: targetPlayer.player_id,
-              buyer_club_id: buyerClub.club_id,
-              seller_club_id: manager.club_id,
-              offer_amount: offerAmount,
-              offer_date: currentDate,
-            }),
-            supabase.from('save_news_events').insert({
-              save_id: save.id,
-              event_date: currentDate,
-              category: 'TRANSFER',
-              title: `Proposta por ${targetPlayer.players?.first_name} ${targetPlayer.players?.last_name}`,
-              body: `${buyerClub.clubs?.name || 'Um clube'} enviou uma proposta oficial pelo atleta. Confira na aba Mercado.`,
-            }),
-          ])
-        }
-      }
-    }
-  }
-
-  // 7. Avança data sem deslocamento de timezone + autosave automático pós-partida
-  const nextDateStr = addDaysISO(currentDate, 1)
-  const nowIso = new Date().toISOString()
-  await supabase
-    .from('saves')
-    .update({ current_date: nextDateStr, updated_at: nowIso, last_event_at: nowIso })
-    .eq('id', save.id)
-
-  if (matches && matches.length > 0) {
-    await supabase.from('save_snapshots').insert({
-      save_id: save.id,
-      label: `Autosave pós-rodada (${currentDate})`,
-      game_date: nextDateStr,
-      season_year: save.current_season || 2026,
-      snapshot_meta: { trigger: 'post_match', matches_played: matches.length },
-    })
-  }
-
-  revalidatePath(`/play/${save.id}`)
-  revalidatePath(`/play/${save.id}/finances`)
-  revalidatePath(`/play/${save.id}/squad`)
-  revalidatePath(`/play/${save.id}/calendar`)
-  revalidatePath(`/play/${save.id}/competitions`)
+  await simulateDateWindow(
+    supabase,
+    save.id,
+    save.current_date,
+    save.current_date,
+    save.current_season || 2026,
+    manager?.club_id || null
+  )
 }
 
 export async function startNextSeason(saveId: string) {
@@ -355,14 +499,12 @@ export async function startNextSeason(saveId: string) {
     throw new Error('Não foi possível iniciar a próxima temporada.')
   }
 
-  revalidatePath(`/play/${parsedSaveId.data}`)
-  revalidatePath(`/play/${parsedSaveId.data}/calendar`)
-  revalidatePath(`/play/${parsedSaveId.data}/competitions`)
+  revalidatePath(`/play/${parsedSaveId.data}`, 'layout')
 }
 
 /**
  * Avança o calendário diretamente até a próxima partida do clube do usuário
- * (simulando no máximo 14 dias de jogos intermediários por chamada).
+ * em UMA única passagem em lote (dezenas de vezes mais rápido!).
  */
 export async function advanceToNextMatch(saveId: string) {
   const parsedSaveId = uuidSchema.safeParse(saveId)
@@ -371,16 +513,21 @@ export async function advanceToNextMatch(saveId: string) {
   }
 
   const { supabase, user } = await requireAuthenticatedUser()
-  const save = await assertSaveOwnership(supabase, parsedSaveId.data, user.id)
+  const [save, { data: manager }] = await Promise.all([
+    assertSaveOwnership(supabase, parsedSaveId.data, user.id),
+    supabase.from('managers').select('club_id').eq('save_id', parsedSaveId.data).maybeSingle(),
+  ])
 
-  const { data: manager } = await supabase
-    .from('managers')
-    .select('club_id')
-    .eq('save_id', save.id)
-    .single()
-
-  if (!manager?.club_id) {
-    await advanceCalendar(save.id)
+  const userClubId = manager?.club_id || null
+  if (!userClubId) {
+    await simulateDateWindow(
+      supabase,
+      save.id,
+      save.current_date,
+      save.current_date,
+      save.current_season || 2026,
+      null
+    )
     return
   }
 
@@ -388,25 +535,19 @@ export async function advanceToNextMatch(saveId: string) {
     .from('save_matches')
     .select('match_date')
     .eq('save_id', save.id)
-    .or(`home_team_id.eq.${manager.club_id},away_team_id.eq.${manager.club_id}`)
+    .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`)
     .eq('played', false)
     .order('match_date', { ascending: true })
     .limit(1)
     .maybeSingle()
 
-  if (!nextMatch?.match_date) {
-    await advanceCalendar(save.id)
-    return
-  }
-
-  const [y1, m1, d1] = save.current_date.split('-').map(Number)
-  const [y2, m2, d2] = nextMatch.match_date.split('-').map(Number)
-  const diffDays = Math.round(
-    (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / (1000 * 60 * 60 * 24)
+  const endDate = nextMatch?.match_date || save.current_date
+  await simulateDateWindow(
+    supabase,
+    save.id,
+    save.current_date,
+    endDate,
+    save.current_season || 2026,
+    userClubId
   )
-  const steps = Math.max(1, Math.min(14, diffDays + 1))
-
-  for (let i = 0; i < steps; i++) {
-    await advanceCalendar(save.id)
-  }
 }

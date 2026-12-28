@@ -1,15 +1,11 @@
-import { createClient } from '@/lib/supabase/server'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import { MarketBrowser } from './MarketBrowser'
 import { IncomingOffers } from './IncomingOffers'
 
 export default async function MarketPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   // Load Save & Manager (ownership verified)

@@ -1,21 +1,15 @@
+import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 
-export async function getAuthenticatedUser(): Promise<User | null> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || !user) return null
-  return user
-}
-
-export async function requireAuthenticatedUser(): Promise<{
+/**
+ * Cacheado por request (React cache): evita múltiplas chamadas remotas
+ * a `supabase.auth.getUser()` entre `layout.tsx` e `page.tsx`.
+ */
+export const getCachedClientAndUser = cache(async (): Promise<{
   supabase: SupabaseClient
-  user: User
-}> {
+  user: User | null
+}> => {
   const supabase = await createClient()
   const {
     data: { user },
@@ -23,6 +17,24 @@ export async function requireAuthenticatedUser(): Promise<{
   } = await supabase.auth.getUser()
 
   if (error || !user) {
+    return { supabase, user: null }
+  }
+
+  return { supabase, user }
+})
+
+export async function getAuthenticatedUser(): Promise<User | null> {
+  const { user } = await getCachedClientAndUser()
+  return user
+}
+
+export async function requireAuthenticatedUser(): Promise<{
+  supabase: SupabaseClient
+  user: User
+}> {
+  const { supabase, user } = await getCachedClientAndUser()
+
+  if (!user) {
     throw new Error('Sessão expirada ou não autenticada. Recarregue a página e tente novamente.')
   }
 
@@ -31,17 +43,13 @@ export async function requireAuthenticatedUser(): Promise<{
 
 /**
  * Garante uma sessão autenticada sem exigir cadastro prévio (Supabase Anonymous Auth).
- * Deve ser chamado apenas em Server Actions ou Route Handlers (nunca em Server Components puros).
- * O usuário poderá vincular e-mail/senha posteriormente para manter o progresso em outros dispositivos.
+ * Deve ser chamado apenas em Server Actions ou Route Handlers.
  */
 export async function ensureSessionUser(): Promise<{
   supabase: SupabaseClient
   user: User
 }> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
 
   if (user) {
     return { supabase, user }

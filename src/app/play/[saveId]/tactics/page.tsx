@@ -1,14 +1,10 @@
-import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { TacticsBoard } from './TacticsBoard'
 
 export default async function TacticsPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   const { data: save } = await supabase
@@ -27,7 +23,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
   const [{ data: tactics }, { data: squad }] = await Promise.all([
     supabase
       .from('save_tactics')
-      .select('*')
+      .select('formation, mentality, play_style, pressing, defensive_line, captain_player_id, penalty_taker_id, free_kick_taker_id, corner_taker_id')
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .maybeSingle(),

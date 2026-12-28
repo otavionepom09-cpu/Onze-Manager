@@ -260,7 +260,61 @@ export async function advanceCalendar(saveId: string) {
     }
   }
 
-  // 6. Avança data sem deslocamento de timezone
+  // 6. IA ativa no mercado: pequena chance diária de clube da IA fazer proposta por um atleta seu
+  if (Math.random() < 0.08) {
+    const { data: manager } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', save.id)
+      .single()
+
+    if (manager?.club_id) {
+      const [{ data: userPlayers }, { data: richClubs }] = await Promise.all([
+        supabase
+          .from('save_players')
+          .select('player_id, players(first_name, last_name, value)')
+          .eq('save_id', save.id)
+          .eq('club_id', manager.club_id)
+          .limit(20),
+        supabase
+          .from('save_clubs')
+          .select('club_id, finance_balance, clubs(name)')
+          .eq('save_id', save.id)
+          .neq('club_id', manager.club_id)
+          .gt('finance_balance', 5000000)
+          .limit(15),
+      ])
+
+      if (userPlayers && userPlayers.length > 0 && richClubs && richClubs.length > 0) {
+        const targetPlayer: any = userPlayers[Math.floor(Math.random() * userPlayers.length)]
+        const buyerClub: any = richClubs[Math.floor(Math.random() * richClubs.length)]
+        const baseVal = Number(targetPlayer.players?.value || 1000000)
+        const offerAmount = Math.round(baseVal * (0.9 + Math.random() * 0.35))
+
+        if (Number(buyerClub.finance_balance) >= offerAmount) {
+          await Promise.all([
+            supabase.from('save_transfer_offers').insert({
+              save_id: save.id,
+              player_id: targetPlayer.player_id,
+              buyer_club_id: buyerClub.club_id,
+              seller_club_id: manager.club_id,
+              offer_amount: offerAmount,
+              offer_date: currentDate,
+            }),
+            supabase.from('save_news_events').insert({
+              save_id: save.id,
+              event_date: currentDate,
+              category: 'TRANSFER',
+              title: `Proposta por ${targetPlayer.players?.first_name} ${targetPlayer.players?.last_name}`,
+              body: `${buyerClub.clubs?.name || 'Um clube'} enviou uma proposta oficial pelo atleta. Confira na aba Mercado.`,
+            }),
+          ])
+        }
+      }
+    }
+  }
+
+  // 7. Avança data sem deslocamento de timezone
   const nextDateStr = addDaysISO(currentDate, 1)
   await supabase
     .from('saves')

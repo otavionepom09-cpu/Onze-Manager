@@ -1,19 +1,17 @@
-import { createClient } from '@/lib/supabase/server'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Calendar as CalendarIcon, Forward } from 'lucide-react'
+import { Calendar as CalendarIcon, Forward, Play } from 'lucide-react'
 import { formatDateBR } from '@/lib/formatters'
+import { ClubCrest } from '@/components/domain/ClubCrest'
 import { advanceCalendar, startNextSeason } from '../actions'
 
 export default async function CalendarPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   const { data: save } = await supabase
@@ -97,17 +95,19 @@ export default async function CalendarPage({ params }: { params: Promise<{ saveI
                 Todos os jogos da temporada foram concluídos. Você já pode iniciar a próxima temporada!
               </p>
             ) : (
-              upcoming.map((m: any) => (
+              upcoming.map((m: any, idx: number) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between p-3 rounded-lg border border-border bg-background/40 text-sm"
+                  className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border bg-background/40 text-sm"
                 >
-                  <div className="space-y-0.5">
-                    <div className="font-semibold">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-semibold flex items-center gap-1.5 flex-wrap">
+                      <ClubCrest name={m.home_team?.name || 'Casa'} size={20} />
                       <span className={m.home_team_id === userClubId ? 'text-primary' : ''}>
                         {m.home_team?.name}
-                      </span>{' '}
-                      <span className="text-muted-foreground text-xs">vs</span>{' '}
+                      </span>
+                      <span className="text-muted-foreground text-xs">vs</span>
+                      <ClubCrest name={m.away_team?.name || 'Fora'} size={20} />
                       <span className={m.away_team_id === userClubId ? 'text-primary' : ''}>
                         {m.away_team?.name}
                       </span>
@@ -116,7 +116,16 @@ export default async function CalendarPage({ params }: { params: Promise<{ saveI
                       {m.competitions?.name || 'Liga'}
                     </div>
                   </div>
-                  <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {idx === 0 && (
+                      <Link href={`/play/${saveId}/match/${m.id}`}>
+                        <Button size="sm" className="h-7 gap-1 text-xs font-bold">
+                          <Play className="h-3 w-3" /> Jogar
+                        </Button>
+                      </Link>
+                    )}
+                    <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                  </div>
                 </div>
               ))
             )}

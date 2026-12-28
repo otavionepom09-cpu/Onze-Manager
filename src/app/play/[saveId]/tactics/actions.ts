@@ -16,6 +16,7 @@ const tacticsSchema = z.object({
   penalty_taker_id: uuidSchema.nullable().optional(),
   free_kick_taker_id: uuidSchema.nullable().optional(),
   corner_taker_id: uuidSchema.nullable().optional(),
+  lineup_slots: z.record(z.string(), uuidSchema).optional(),
 })
 
 export async function saveTactics(input: z.infer<typeof tacticsSchema>) {
@@ -50,6 +51,7 @@ export async function saveTactics(input: z.infer<typeof tacticsSchema>) {
       penalty_taker_id: parsed.data.penalty_taker_id || null,
       free_kick_taker_id: parsed.data.free_kick_taker_id || null,
       corner_taker_id: parsed.data.corner_taker_id || null,
+      lineup_slots: parsed.data.lineup_slots || {},
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'save_id,club_id' }
@@ -60,6 +62,52 @@ export async function saveTactics(input: z.infer<typeof tacticsSchema>) {
     return { error: 'Erro ao salvar táticas.' }
   }
 
-  revalidatePath(`/play/${parsed.data.saveId}/tactics`)
+  // Sincroniza os 11 escolhidos no campo com save_players.squad_status para o Dia de Jogo
+  if (parsed.data.lineup_slots) {
+    const starterIds = Object.values(parsed.data.lineup_slots)
+    const uniqueStarters = Array.from(new Set(starterIds))
+    if (uniqueStarters.length === 11) {
+      const { data: allClubPlayers } = await supabase
+        .from('save_players')
+        .select('player_id, current_overall')
+        .eq('save_id', parsed.data.saveId)
+        .eq('club_id', manager.club_id)
+        .order('current_overall', { ascending: false })
+
+      const starterSet = new Set(uniqueStarters)
+      const nonStarters = (allClubPlayers || [])
+        .map((p) => p.player_id)
+        .filter((id) => !starterSet.has(id))
+      const benchIds = nonStarters.slice(0, 7)
+      const reserveIds = nonStarters.slice(7)
+
+      await Promise.all([
+        supabase
+          .from('save_players')
+          .update({ squad_status: 'STARTING' })
+          .eq('save_id', parsed.data.saveId)
+          .eq('club_id', manager.club_id)
+          .in('player_id', uniqueStarters),
+        benchIds.length > 0
+          ? supabase
+              .from('save_players')
+              .update({ squad_status: 'BENCH' })
+              .eq('save_id', parsed.data.saveId)
+              .eq('club_id', manager.club_id)
+              .in('player_id', benchIds)
+          : Promise.resolve(),
+        reserveIds.length > 0
+          ? supabase
+              .from('save_players')
+              .update({ squad_status: 'RESERVE' })
+              .eq('save_id', parsed.data.saveId)
+              .eq('club_id', manager.club_id)
+              .in('player_id', reserveIds)
+          : Promise.resolve(),
+      ])
+    }
+  }
+
+  revalidatePath(`/play/${parsed.data.saveId}`, 'layout')
   return { success: true }
 }

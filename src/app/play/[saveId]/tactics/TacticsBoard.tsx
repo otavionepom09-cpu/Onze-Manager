@@ -1,21 +1,23 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { Save, Shield } from 'lucide-react'
+import { ArrowLeftRight, Save, Shield, Sparkles, Wand2 } from 'lucide-react'
 import { saveTactics } from './actions'
 
 interface Player {
   player_id: string
   squad_status: string
   current_overall?: number
+  fitness?: number
   players: {
     first_name: string
     last_name: string
     position: string
+    secondary_positions?: string[]
     overall: number
   }
 }
@@ -30,6 +32,7 @@ interface TacticsData {
   penalty_taker_id?: string | null
   free_kick_taker_id?: string | null
   corner_taker_id?: string | null
+  lineup_slots?: Record<string, string>
 }
 
 const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: number; y: number }[]> = {
@@ -40,10 +43,10 @@ const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: num
     { label: 'CB', x: 62, y: 75 },
     { label: 'RB', x: 85, y: 72 },
     { label: 'CM', x: 28, y: 48 },
-    { label: 'DM', x: 50, y: 55 },
+    { label: 'DM', x: 50, y: 56 },
     { label: 'CM', x: 72, y: 48 },
     { label: 'LW', x: 18, y: 22 },
-    { label: 'ST', x: 50, y: 16 },
+    { label: 'ST', x: 50, y: 15 },
     { label: 'RW', x: 82, y: 22 },
   ],
   '4-4-2': [
@@ -100,6 +103,78 @@ const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: num
   ],
 }
 
+const COMPATIBLE_POSITIONS: Record<string, string[]> = {
+  GK: ['GK'],
+  CB: ['CB', 'DM'],
+  LB: ['LB', 'LWB', 'CB', 'LM'],
+  RB: ['RB', 'RWB', 'CB', 'RM'],
+  LWB: ['LWB', 'LB', 'LM', 'LW'],
+  RWB: ['RWB', 'RB', 'RM', 'RW'],
+  DM: ['DM', 'CM', 'CB'],
+  CM: ['CM', 'DM', 'AM', 'LM', 'RM'],
+  AM: ['AM', 'CM', 'LW', 'RW', 'CF'],
+  LM: ['LM', 'LW', 'LB', 'CM'],
+  RM: ['RM', 'RW', 'RB', 'CM'],
+  LW: ['LW', 'RW', 'LM', 'AM', 'ST'],
+  RW: ['RW', 'LW', 'RM', 'AM', 'ST'],
+  ST: ['ST', 'CF', 'LW', 'RW', 'AM'],
+}
+
+function getPositionFit(player: Player, slotLabel: string): 'NATURAL' | 'COMPATIBLE' | 'OUT' {
+  if (player.players.position === slotLabel) return 'NATURAL'
+  if (player.players.secondary_positions?.includes(slotLabel)) return 'COMPATIBLE'
+  if (COMPATIBLE_POSITIONS[slotLabel]?.includes(player.players.position)) return 'COMPATIBLE'
+  return 'OUT'
+}
+
+function autoPickLineup(
+  players: Player[],
+  formation: TacticsData['formation']
+): Record<string, string> {
+  const slots = FORMATION_COORDS[formation]
+  const used = new Set<string>()
+  const result: Record<string, string> = {}
+
+  const sorted = [...players].sort(
+    (a, b) => (b.current_overall ?? b.players.overall) - (a.current_overall ?? a.players.overall)
+  )
+
+  // Passo 1: encaixa naturais primeiro
+  slots.forEach((slot, idx) => {
+    const match = sorted.find(
+      (p) => !used.has(p.player_id) && p.players.position === slot.label
+    )
+    if (match) {
+      result[String(idx)] = match.player_id
+      used.add(match.player_id)
+    }
+  })
+
+  // Passo 2: compatíveis
+  slots.forEach((slot, idx) => {
+    if (result[String(idx)]) return
+    const match = sorted.find(
+      (p) => !used.has(p.player_id) && getPositionFit(p, slot.label) === 'COMPATIBLE'
+    )
+    if (match) {
+      result[String(idx)] = match.player_id
+      used.add(match.player_id)
+    }
+  })
+
+  // Passo 3: melhor restante
+  slots.forEach((_, idx) => {
+    if (result[String(idx)]) return
+    const match = sorted.find((p) => !used.has(p.player_id))
+    if (match) {
+      result[String(idx)] = match.player_id
+      used.add(match.player_id)
+    }
+  })
+
+  return result
+}
+
 export function TacticsBoard({
   saveId,
   initialTactics,
@@ -109,27 +184,104 @@ export function TacticsBoard({
   initialTactics: TacticsData
   players: Player[]
 }) {
-  const [tactics, setTactics] = useState<TacticsData>(initialTactics)
-  const [isSaving, setIsSaving] = useState(false)
+  const playerMap = useMemo(
+    () => new Map(players.map((p) => [p.player_id, p])),
+    [players]
+  )
 
-  const starters = players
-    .filter((p) => p.squad_status === 'STARTING')
-    .sort((a, b) => (b.current_overall ?? b.players.overall) - (a.current_overall ?? a.players.overall))
-  const displayEleven =
-    starters.length >= 11
-      ? starters.slice(0, 11)
-      : [...players]
-          .sort((a, b) => (b.current_overall ?? b.players.overall) - (a.current_overall ?? a.players.overall))
-          .slice(0, 11)
+  const [tactics, setTactics] = useState<TacticsData>(() => {
+    const existing = initialTactics.lineup_slots || {}
+    const validIds = Object.values(existing).filter((id) => playerMap.has(id))
+    const initialSlots =
+      validIds.length === 11
+        ? existing
+        : autoPickLineup(players, initialTactics.formation)
+    return { ...initialTactics, lineup_slots: initialSlots }
+  })
+
+  const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [feedback, setFeedback] = useState<string | null>(null)
 
   const coords = FORMATION_COORDS[tactics.formation]
+  const slots = tactics.lineup_slots || {}
+  const onPitchIds = useMemo(() => new Set(Object.values(slots)), [slots])
+
+  const benchAndReserves = useMemo(
+    () =>
+      players
+        .filter((p) => !onPitchIds.has(p.player_id))
+        .sort(
+          (a, b) =>
+            (b.current_overall ?? b.players.overall) -
+            (a.current_overall ?? a.players.overall)
+        ),
+    [players, onPitchIds]
+  )
+
+  // Calcula entrosamento e força média dos 11 em campo
+  const { chemistry, avgOvr } = useMemo(() => {
+    let fitSum = 0
+    let ovrSum = 0
+    let count = 0
+    coords.forEach((slot, idx) => {
+      const p = playerMap.get(slots[String(idx)])
+      if (!p) return
+      count++
+      ovrSum += p.current_overall ?? p.players.overall
+      const fit = getPositionFit(p, slot.label)
+      fitSum += fit === 'NATURAL' ? 100 : fit === 'COMPATIBLE' ? 80 : 45
+    })
+    return {
+      chemistry: count > 0 ? Math.round(fitSum / count) : 0,
+      avgOvr: count > 0 ? Math.round(ovrSum / count) : 0,
+    }
+  }, [coords, slots, playerMap])
+
+  const handleSlotClick = (idx: number) => {
+    setFeedback(null)
+    if (selectedSlotIdx === null) {
+      setSelectedSlotIdx(idx)
+      return
+    }
+    if (selectedSlotIdx === idx) {
+      setSelectedSlotIdx(null)
+      return
+    }
+    // Troca dois jogadores de posição no campo
+    const nextSlots = { ...slots }
+    const a = nextSlots[String(selectedSlotIdx)]
+    const b = nextSlots[String(idx)]
+    if (a) nextSlots[String(idx)] = a
+    if (b) nextSlots[String(selectedSlotIdx)] = b
+    setTactics({ ...tactics, lineup_slots: nextSlots })
+    setSelectedSlotIdx(null)
+  }
+
+  const handleAssignFromBench = (playerId: string) => {
+    if (selectedSlotIdx === null) return
+    setFeedback(null)
+    const nextSlots = { ...slots, [String(selectedSlotIdx)]: playerId }
+    setTactics({ ...tactics, lineup_slots: nextSlots })
+    setSelectedSlotIdx(null)
+  }
+
+  const handleAutoPick = () => {
+    setFeedback(null)
+    setSelectedSlotIdx(null)
+    setTactics((prev) => ({
+      ...prev,
+      lineup_slots: autoPickLineup(players, prev.formation),
+    }))
+  }
 
   const handleSave = async () => {
     setIsSaving(true)
+    setFeedback(null)
     const res = await saveTactics({ saveId, ...tactics })
     setIsSaving(false)
-    if (res?.error) alert(res.error)
-    else alert('Táticas salvas com sucesso!')
+    if (res?.error) setFeedback(`Erro: ${res.error}`)
+    else setFeedback('Táticas e 11 titulares salvos e sincronizados com o Dia de Jogo!')
   }
 
   return (
@@ -138,29 +290,54 @@ export function TacticsBoard({
         <div>
           <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
             <Shield className="h-7 w-7 text-primary" />
-            Táticas & Instruções
+            Táticas Interativas
           </h2>
           <p className="text-muted-foreground mt-1">
-            Configure formação, estilo de jogo, pressão e cobradores oficiais.
+            Clique em um jogador no campo para trocar de posição ou substituir pelo banco.
           </p>
         </div>
-        <Button onClick={handleSave} disabled={isSaving} size="lg" className="gap-2 font-bold">
-          <Save className="h-4 w-4" />
-          {isSaving ? 'Salvando...' : 'Salvar Táticas'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={handleAutoPick} className="gap-2">
+            <Wand2 className="h-4 w-4" />
+            Auto-Escalar Melhor 11
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving} size="lg" className="gap-2 font-bold">
+            <Save className="h-4 w-4" />
+            {isSaving ? 'Salvando...' : 'Salvar Táticas'}
+          </Button>
+        </div>
       </div>
 
+      {feedback && (
+        <div className="p-3 rounded-lg bg-primary/15 border border-primary/30 text-sm font-medium text-primary">
+          {feedback}
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Campo visual */}
+        {/* Campo interativo */}
         <Card className="lg:col-span-7 bg-card/50 border-border">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
             <div>
-              <CardTitle>Esquema Tático</CardTitle>
-              <CardDescription>Visualização em campo dos 11 titulares</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                Campo Tático
+                <Badge variant="outline" className="text-primary font-bold">
+                  {tactics.formation}
+                </Badge>
+              </CardTitle>
+              <CardDescription>
+                {selectedSlotIdx !== null
+                  ? `Posição ${coords[selectedSlotIdx].label} selecionada — clique em outro titular ou em um reserva.`
+                  : 'Verde = posição natural • Amarelo = adaptado • Vermelho = improvisado'}
+              </CardDescription>
             </div>
-            <Badge variant="outline" className="text-base px-3 py-1 font-bold text-primary">
-              {tactics.formation}
-            </Badge>
+            <div className="flex items-center gap-2 shrink-0">
+              <Badge variant="secondary" className="gap-1">
+                <Sparkles className="h-3 w-3 text-primary" />
+                Entros. {chemistry}%
+              </Badge>
+              <Badge variant="outline">OVR {avgOvr}</Badge>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="relative w-full aspect-[4/5] max-h-[540px] rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-gradient-to-b from-emerald-950/90 via-emerald-900/80 to-emerald-950/90 shadow-inner">
@@ -172,137 +349,206 @@ export function TacticsBoard({
               <div className="absolute left-1/2 top-4 -translate-x-1/2 w-44 h-16 border border-t-0 border-white/20 pointer-events-none" />
 
               {coords.map((slot, idx) => {
-                const player = displayEleven[idx]
+                const player = playerMap.get(slots[String(idx)])
+                const isSelected = selectedSlotIdx === idx
+                const fit = player ? getPositionFit(player, slot.label) : 'OUT'
+                const fitRing =
+                  fit === 'NATURAL'
+                    ? 'border-emerald-400 bg-emerald-600'
+                    : fit === 'COMPATIBLE'
+                    ? 'border-amber-300 bg-amber-600'
+                    : 'border-red-400 bg-red-600'
+
                 return (
-                  <div
+                  <button
                     key={`${slot.label}-${idx}`}
+                    type="button"
+                    onClick={() => handleSlotClick(idx)}
                     style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1"
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 transition-transform hover:scale-110 ${
+                      isSelected ? 'scale-115 z-20' : 'z-10'
+                    }`}
                   >
-                    <div className="w-9 h-9 rounded-full bg-primary text-primary-foreground font-black text-xs flex items-center justify-center shadow-lg border-2 border-white/80">
+                    <div
+                      className={`w-10 h-10 rounded-full text-white font-black text-xs flex items-center justify-center shadow-lg border-2 ${fitRing} ${
+                        isSelected ? 'ring-4 ring-white/80' : ''
+                      }`}
+                    >
                       {player ? (player.current_overall ?? player.players.overall) : slot.label}
                     </div>
-                    <div className="px-2 py-0.5 rounded bg-black/75 text-white text-[10px] font-semibold whitespace-nowrap max-w-[96px] truncate">
-                      {player ? `${player.players.last_name}` : slot.label}
+                    <div className="px-2 py-0.5 rounded bg-black/80 text-white text-[10px] font-semibold whitespace-nowrap max-w-[100px] truncate border border-white/10">
+                      <span className="text-primary mr-1">{slot.label}</span>
+                      {player ? player.players.last_name : 'Vazio'}
                     </div>
-                  </div>
+                  </button>
                 )
               })}
             </div>
           </CardContent>
         </Card>
 
-        {/* Instruções & Batedores */}
-        <Card className="lg:col-span-5 bg-card/50 border-border">
-          <CardHeader>
-            <CardTitle>Instruções Coletivas</CardTitle>
-            <CardDescription>Influenciam o comportamento da equipe</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>Formação</Label>
-              <select
-                value={tactics.formation}
-                onChange={(e) => setTactics({ ...tactics, formation: e.target.value as any })}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="4-3-3">4-3-3</option>
-                <option value="4-4-2">4-4-2</option>
-                <option value="4-2-3-1">4-2-3-1</option>
-                <option value="3-5-2">3-5-2</option>
-                <option value="5-3-2">5-3-2</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Mentalidade</Label>
-              <select
-                value={tactics.mentality}
-                onChange={(e) => setTactics({ ...tactics, mentality: e.target.value as any })}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="VERY_DEFENSIVE">Muito Defensiva</option>
-                <option value="DEFENSIVE">Defensiva</option>
-                <option value="BALANCED">Equilibrada</option>
-                <option value="ATTACKING">Ofensiva</option>
-                <option value="VERY_ATTACKING">Muito Ofensiva</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Estilo de Jogo</Label>
-              <select
-                value={tactics.play_style}
-                onChange={(e) => setTactics({ ...tactics, play_style: e.target.value as any })}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="BALANCED">Equilibrado</option>
-                <option value="POSSESSION">Posse de Bola</option>
-                <option value="COUNTER">Contra-ataque</option>
-                <option value="DIRECT">Jogo Direto</option>
-                <option value="WING_PLAY">Pelos Lados</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Pressão</Label>
-                <select
-                  value={tactics.pressing}
-                  onChange={(e) => setTactics({ ...tactics, pressing: e.target.value as any })}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  <option value="LOW">Baixa</option>
-                  <option value="MEDIUM">Média</option>
-                  <option value="HIGH">Alta</option>
-                  <option value="GEGENPRESS">Gegenpress</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Linha Defensiva</Label>
-                <select
-                  value={tactics.defensive_line}
-                  onChange={(e) => setTactics({ ...tactics, defensive_line: e.target.value as any })}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  <option value="DEEP">Recuada</option>
-                  <option value="NORMAL">Normal</option>
-                  <option value="HIGH">Adiantada</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-border space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Liderança & Bolas Paradas
-              </div>
-              {[
-                { key: 'captain_player_id', label: 'Capitão' },
-                { key: 'penalty_taker_id', label: 'Batedor de Pênaltis' },
-                { key: 'free_kick_taker_id', label: 'Batedor de Faltas' },
-                { key: 'corner_taker_id', label: 'Batedor de Escanteios' },
-              ].map((field) => (
-                <div key={field.key} className="space-y-1">
-                  <Label className="text-xs">{field.label}</Label>
-                  <select
-                    value={(tactics as any)[field.key] || ''}
-                    onChange={(e) =>
-                      setTactics({ ...tactics, [field.key]: e.target.value || null })
-                    }
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs"
+        {/* Coluna Direita: Banco + Instruções */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Banco / Reservas para troca rápida */}
+          <Card className="bg-card/50 border-border">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <ArrowLeftRight className="h-4 w-4 text-primary" />
+                Banco & Reservas ({benchAndReserves.length})
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {selectedSlotIdx !== null
+                  ? `Clique em um jogador abaixo para assumir a vaga de ${coords[selectedSlotIdx].label}.`
+                  : 'Selecione um titular no campo para trocá-lo por alguém do banco.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-1.5 max-h-[220px] overflow-y-auto">
+              {benchAndReserves.map((p) => {
+                const fit =
+                  selectedSlotIdx !== null
+                    ? getPositionFit(p, coords[selectedSlotIdx].label)
+                    : null
+                return (
+                  <button
+                    key={p.player_id}
+                    type="button"
+                    disabled={selectedSlotIdx === null}
+                    onClick={() => handleAssignFromBench(p.player_id)}
+                    className={`w-full flex items-center justify-between p-2 rounded-lg border text-xs transition-all ${
+                      selectedSlotIdx !== null
+                        ? 'border-border bg-background/60 hover:border-primary hover:bg-primary/10 cursor-pointer'
+                        : 'border-border/50 bg-background/30 opacity-75 cursor-default'
+                    }`}
                   >
-                    <option value="">Automático</option>
-                    {players.map((p) => (
-                      <option key={p.player_id} value={p.player_id}>
-                        {p.players.first_name} {p.players.last_name} ({p.players.position})
-                      </option>
-                    ))}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Badge variant="outline" className="w-10 justify-center text-[10px]">
+                        {p.players.position}
+                      </Badge>
+                      <span className="font-medium truncate">
+                        {p.players.first_name} {p.players.last_name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {fit === 'NATURAL' && (
+                        <span className="text-[10px] text-emerald-400 font-bold">Natural</span>
+                      )}
+                      {fit === 'COMPATIBLE' && (
+                        <span className="text-[10px] text-amber-400 font-bold">Adapt.</span>
+                      )}
+                      <span className="font-bold text-primary">
+                        {p.current_overall ?? p.players.overall}
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </CardContent>
+          </Card>
+
+          {/* Instruções Coletivas */}
+          <Card className="bg-card/50 border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Instruções Coletivas</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Formação</Label>
+                  <select
+                    value={tactics.formation}
+                    onChange={(e) => {
+                      const nextForm = e.target.value as TacticsData['formation']
+                      setTactics({
+                        ...tactics,
+                        formation: nextForm,
+                        lineup_slots: autoPickLineup(players, nextForm),
+                      })
+                      setSelectedSlotIdx(null)
+                    }}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                  >
+                    <option value="4-3-3">4-3-3</option>
+                    <option value="4-4-2">4-4-2</option>
+                    <option value="4-2-3-1">4-2-3-1</option>
+                    <option value="3-5-2">3-5-2</option>
+                    <option value="5-3-2">5-3-2</option>
                   </select>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">Mentalidade</Label>
+                  <select
+                    value={tactics.mentality}
+                    onChange={(e) => setTactics({ ...tactics, mentality: e.target.value as any })}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                  >
+                    <option value="VERY_DEFENSIVE">Muito Defensiva</option>
+                    <option value="DEFENSIVE">Defensiva</option>
+                    <option value="BALANCED">Equilibrada</option>
+                    <option value="ATTACKING">Ofensiva</option>
+                    <option value="VERY_ATTACKING">Muito Ofensiva</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">Estilo de Jogo</Label>
+                  <select
+                    value={tactics.play_style}
+                    onChange={(e) => setTactics({ ...tactics, play_style: e.target.value as any })}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                  >
+                    <option value="BALANCED">Equilibrado</option>
+                    <option value="POSSESSION">Posse de Bola</option>
+                    <option value="COUNTER">Contra-ataque</option>
+                    <option value="DIRECT">Jogo Direto</option>
+                    <option value="WING_PLAY">Pelos Lados</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">Pressão</Label>
+                  <select
+                    value={tactics.pressing}
+                    onChange={(e) => setTactics({ ...tactics, pressing: e.target.value as any })}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                  >
+                    <option value="LOW">Baixa</option>
+                    <option value="MEDIUM">Média</option>
+                    <option value="HIGH">Alta</option>
+                    <option value="GEGENPRESS">Gegenpress</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-border grid grid-cols-2 gap-2">
+                {[
+                  { key: 'captain_player_id', label: 'Capitão' },
+                  { key: 'penalty_taker_id', label: 'Pênaltis' },
+                  { key: 'free_kick_taker_id', label: 'Faltas' },
+                  { key: 'corner_taker_id', label: 'Escanteios' },
+                ].map((field) => (
+                  <div key={field.key} className="space-y-1">
+                    <Label className="text-[11px]">{field.label}</Label>
+                    <select
+                      value={(tactics as any)[field.key] || ''}
+                      onChange={(e) =>
+                        setTactics({ ...tactics, [field.key]: e.target.value || null })
+                      }
+                      className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-[11px]"
+                    >
+                      <option value="">Automático</option>
+                      {players.map((p) => (
+                        <option key={p.player_id} value={p.player_id}>
+                          {p.players.last_name} ({p.players.position})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   )

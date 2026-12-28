@@ -1,8 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Trophy } from 'lucide-react'
+import { ClubCrest } from '@/components/domain/ClubCrest'
 
 export default async function CompetitionsPage({
   params,
@@ -13,11 +14,7 @@ export default async function CompetitionsPage({
 }) {
   const { saveId } = await params
   const { comp } = await searchParams
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   const { data: save } = await supabase
@@ -115,7 +112,12 @@ export default async function CompetitionsPage({
                     }`}
                   >
                     <td className="p-3">{idx + 1}</td>
-                    <td className="p-3">{team.clubs?.name}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2.5">
+                        <ClubCrest name={team.clubs?.name || 'Clube'} size={22} />
+                        <span>{team.clubs?.name}</span>
+                      </div>
+                    </td>
                     <td className="p-3 text-center font-bold text-primary">{team.points}</td>
                     <td className="p-3 text-center">{team.played}</td>
                     <td className="p-3 text-center">{team.won}</td>

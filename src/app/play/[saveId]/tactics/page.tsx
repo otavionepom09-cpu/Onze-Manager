@@ -23,13 +23,17 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
   const [{ data: tactics }, { data: squad }] = await Promise.all([
     supabase
       .from('save_tactics')
-      .select('formation, mentality, play_style, pressing, defensive_line, captain_player_id, penalty_taker_id, free_kick_taker_id, corner_taker_id')
+      .select(
+        'formation, mentality, play_style, pressing, defensive_line, captain_player_id, penalty_taker_id, free_kick_taker_id, corner_taker_id, lineup_slots'
+      )
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .maybeSingle(),
     supabase
       .from('save_players')
-      .select('player_id, squad_status, current_overall, players(first_name, last_name, position, overall)')
+      .select(
+        'player_id, squad_status, current_overall, fitness, players(first_name, last_name, position, secondary_positions, overall)'
+      )
       .eq('save_id', saveId)
       .eq('club_id', userClubId),
   ])
@@ -44,6 +48,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
     penalty_taker_id: tactics?.penalty_taker_id || null,
     free_kick_taker_id: tactics?.free_kick_taker_id || null,
     corner_taker_id: tactics?.corner_taker_id || null,
+    lineup_slots: (tactics?.lineup_slots as Record<string, string>) || {},
   }
 
   return (

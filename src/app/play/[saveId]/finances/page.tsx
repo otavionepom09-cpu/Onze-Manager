@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Building2, Landmark, Users, Wallet } from 'lucide-react'
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency, EUR_TO_BRL_RATE } from '@/lib/formatters'
+import { FinancesChart } from './FinancesChart'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -114,6 +115,8 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
           </CardContent>
         </Card>
       </div>
+
+      <FinancesChart ledger={(ledger || []) as any} currency={userCurrency} />
 
       <Card className="bg-card/40 border-border">
         <CardHeader>

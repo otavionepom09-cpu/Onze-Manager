@@ -1,12 +1,12 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { requireAuthenticatedUser } from '@/lib/supabase/session'
-import { buyPlayerSchema } from '@/lib/validation/schemas'
+import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
+import { buyPlayerSchema, uuidSchema } from '@/lib/validation/schemas'
+import { z } from 'zod'
 
 /**
- * Executa a compra do jogador de forma atômica via RPC `transfer_player`.
- * O preço é sempre consultado no servidor — nunca aceito do cliente.
+ * Executa a compra direta do jogador via RPC atômica `transfer_player`.
  */
 export async function buyPlayer(saveId: string, playerId: string) {
   const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
@@ -30,11 +30,249 @@ export async function buyPlayer(saveId: string, playerId: string) {
     return { error: data.error as string }
   }
 
-  revalidatePath(`/play/${parsed.data.saveId}/market`)
-  revalidatePath(`/play/${parsed.data.saveId}/squad`)
-  revalidatePath(`/play/${parsed.data.saveId}`)
-
+  revalidatePath(`/play/${parsed.data.saveId}`, 'layout')
   return { success: true, price: data?.price as number | undefined }
+}
+
+const negotiateSchema = z.object({
+  saveId: uuidSchema,
+  playerId: uuidSchema,
+  offerEur: z.number().int().positive(),
+})
+
+export type NegotiateResult =
+  | { status: 'ACCEPTED'; finalPriceEur: number; message: string }
+  | { status: 'COUNTER'; counterOfferEur: number; message: string }
+  | { status: 'REJECTED'; message: string }
+  | { status: 'ERROR'; message: string }
+
+/**
+ * Negociação interativa com avaliação da IA (clube vendedor + modo realista/facilitado).
+ */
+export async function negotiateTransfer(
+  saveId: string,
+  playerId: string,
+  offerEur: number
+): Promise<NegotiateResult> {
+  const parsed = negotiateSchema.safeParse({ saveId, playerId, offerEur })
+  if (!parsed.success) {
+    return { status: 'ERROR', message: 'Proposta inválida.' }
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id')
+    .eq('save_id', save.id)
+    .single()
+
+  if (!manager?.club_id) {
+    return { status: 'ERROR', message: 'Clube do treinador não encontrado.' }
+  }
+
+  const [{ data: sp }, { data: buyerClub }] = await Promise.all([
+    supabase
+      .from('save_players')
+      .select('club_id, current_overall, players(first_name, last_name, age, potential, value)')
+      .eq('save_id', save.id)
+      .eq('player_id', parsed.data.playerId)
+      .single(),
+    supabase
+      .from('save_clubs')
+      .select('finance_balance')
+      .eq('save_id', save.id)
+      .eq('club_id', manager.club_id)
+      .single(),
+  ])
+
+  if (!sp || !buyerClub) {
+    return { status: 'ERROR', message: 'Atleta ou clube não encontrado.' }
+  }
+
+  if (sp.club_id === manager.club_id) {
+    return { status: 'ERROR', message: 'Este jogador já pertence ao seu clube.' }
+  }
+
+  const pInfo: any = Array.isArray(sp.players) ? sp.players[0] : sp.players
+  const baseValue = Number(pInfo?.value || 1000000)
+  const isAccessible = save.market_mode === 'ACCESSIBLE'
+  const age = Number(pInfo?.age || 25)
+  const potential = Number(pInfo?.potential || sp.current_overall || 70)
+  const youthPremium = age <= 22 && potential >= 80 ? 1.12 : 1.0
+
+  // Valor mínimo aceitável pela IA
+  const minAcceptable = Math.round(baseValue * youthPremium * (isAccessible ? 0.78 : 0.96))
+  const counterTarget = Math.round(baseValue * youthPremium * (isAccessible ? 0.85 : 1.06))
+
+  if (Number(buyerClub.finance_balance) < parsed.data.offerEur) {
+    return { status: 'ERROR', message: 'Saldo insuficiente em caixa para esta proposta.' }
+  }
+
+  if (parsed.data.offerEur < Math.round(minAcceptable * 0.72)) {
+    return {
+      status: 'REJECTED',
+      message: 'A diretoria adversária considerou a proposta muito abaixo do valor de mercado e encerrou a conversa.',
+    }
+  }
+
+  if (parsed.data.offerEur < minAcceptable) {
+    return {
+      status: 'COUNTER',
+      counterOfferEur: counterTarget,
+      message: `O clube recusou sua oferta inicial, mas aceita liberar ${pInfo?.first_name} ${pInfo?.last_name} mediante contraproposta.`,
+    }
+  }
+
+  // Proposta aceita! Efetiva transferência + finanças + extrato
+  const finalPrice = parsed.data.offerEur
+  const sellerClubId = sp.club_id
+  const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
+
+  const ops: PromiseLike<unknown>[] = [
+    supabase
+      .from('save_clubs')
+      .update({ finance_balance: Number(buyerClub.finance_balance) - finalPrice })
+      .eq('save_id', save.id)
+      .eq('club_id', manager.club_id),
+    supabase
+      .from('save_players')
+      .update({ club_id: manager.club_id, squad_status: 'RESERVE' })
+      .eq('save_id', save.id)
+      .eq('player_id', parsed.data.playerId),
+    supabase.from('save_finances_ledger').insert({
+      save_id: save.id,
+      club_id: manager.club_id,
+      entry_date: save.current_date,
+      category: 'TRANSFERS',
+      amount: -finalPrice,
+      description: `Contratação negociada: ${playerName}`,
+    }),
+    supabase.from('save_news_events').insert({
+      save_id: save.id,
+      event_date: save.current_date,
+      category: 'TRANSFER',
+      title: `Reforço anunciado: ${playerName}`,
+      body: `Negociação concluída com sucesso! ${playerName} agora integra o seu elenco.`,
+    }),
+  ]
+
+  if (sellerClubId) {
+    const { data: sellerClub } = await supabase
+      .from('save_clubs')
+      .select('finance_balance')
+      .eq('save_id', save.id)
+      .eq('club_id', sellerClubId)
+      .maybeSingle()
+
+    if (sellerClub) {
+      ops.push(
+        supabase
+          .from('save_clubs')
+          .update({ finance_balance: Number(sellerClub.finance_balance) + finalPrice })
+          .eq('save_id', save.id)
+          .eq('club_id', sellerClubId)
+      )
+    }
+  }
+
+  await Promise.all(ops)
+  revalidatePath(`/play/${save.id}`, 'layout')
+
+  return {
+    status: 'ACCEPTED',
+    finalPriceEur: finalPrice,
+    message: `Acordo fechado! ${playerName} foi contratado com sucesso.`,
+  }
+}
+
+/**
+ * Vende um jogador do seu elenco para um clube da IA interessado (85% do valor de mercado).
+ */
+export async function sellPlayer(saveId: string, playerId: string) {
+  const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
+  if (!parsed.success) {
+    return { error: 'Dados inválidos.' }
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id')
+    .eq('save_id', save.id)
+    .single()
+
+  if (!manager?.club_id) return { error: 'Clube não encontrado.' }
+
+  const [{ data: squadCountRows }, { data: sp }, { data: clubState }, { data: buyers }] =
+    await Promise.all([
+      supabase
+        .from('save_players')
+        .select('player_id')
+        .eq('save_id', save.id)
+        .eq('club_id', manager.club_id),
+      supabase
+        .from('save_players')
+        .select('player_id, players(first_name, last_name, value)')
+        .eq('save_id', save.id)
+        .eq('club_id', manager.club_id)
+        .eq('player_id', parsed.data.playerId)
+        .single(),
+      supabase
+        .from('save_clubs')
+        .select('finance_balance')
+        .eq('save_id', save.id)
+        .eq('club_id', manager.club_id)
+        .single(),
+      supabase
+        .from('save_clubs')
+        .select('club_id, finance_balance, clubs(name)')
+        .eq('save_id', save.id)
+        .neq('club_id', manager.club_id)
+        .order('finance_balance', { ascending: false })
+        .limit(15),
+    ])
+
+  if ((squadCountRows?.length || 0) <= 14) {
+    return { error: 'Você precisa manter pelo menos 14 jogadores no elenco.' }
+  }
+
+  if (!sp || !clubState || !buyers || buyers.length === 0) {
+    return { error: 'Não há clubes interessados disponíveis no momento.' }
+  }
+
+  const pInfo: any = Array.isArray(sp.players) ? sp.players[0] : sp.players
+  const salePrice = Math.max(50000, Math.round(Number(pInfo?.value || 500000) * 0.85))
+  const buyer: any = buyers[Math.floor(Math.random() * buyers.length)]
+  const buyerMeta = Array.isArray(buyer.clubs) ? buyer.clubs[0] : buyer.clubs
+  const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
+
+  await Promise.all([
+    supabase
+      .from('save_clubs')
+      .update({ finance_balance: Number(clubState.finance_balance) + salePrice })
+      .eq('save_id', save.id)
+      .eq('club_id', manager.club_id),
+    supabase
+      .from('save_players')
+      .update({ club_id: buyer.club_id, squad_status: 'RESERVE' })
+      .eq('save_id', save.id)
+      .eq('player_id', parsed.data.playerId),
+    supabase.from('save_finances_ledger').insert({
+      save_id: save.id,
+      club_id: manager.club_id,
+      entry_date: save.current_date,
+      category: 'TRANSFERS',
+      amount: salePrice,
+      description: `Venda para ${buyerMeta?.name || 'Clube IA'}: ${playerName}`,
+    }),
+  ])
+
+  revalidatePath(`/play/${save.id}`, 'layout')
+  return { success: true, buyerName: buyerMeta?.name || 'Clube IA', salePrice }
 }
 
 export async function respondOffer(saveId: string, offerId: string, accept: boolean) {
@@ -60,10 +298,6 @@ export async function respondOffer(saveId: string, offerId: string, accept: bool
     return { error: data.error as string }
   }
 
-  revalidatePath(`/play/${parsedSave.data}/market`)
-  revalidatePath(`/play/${parsedSave.data}/squad`)
-  revalidatePath(`/play/${parsedSave.data}/finances`)
-  revalidatePath(`/play/${parsedSave.data}`)
-
+  revalidatePath(`/play/${parsedSave.data}`, 'layout')
   return { success: true }
 }

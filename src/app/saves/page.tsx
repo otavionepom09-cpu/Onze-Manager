@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { PlusCircle, Play, Calendar as CalendarIcon, Trophy } from 'lucide-react'
 import Link from 'next/link'
 import { formatDateBR } from '@/lib/formatters'
+import { CloudAccountCard } from './CloudAccountCard'
 
 export default async function SavesPage() {
   const supabase = await createClient()
@@ -46,6 +47,11 @@ export default async function SavesPage() {
           </Button>
         </Link>
       </div>
+
+      <CloudAccountCard
+        email={user?.email || null}
+        isAnonymous={Boolean(user?.is_anonymous)}
+      />
 
       {saves.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center border rounded-xl bg-card/50 border-dashed px-4">

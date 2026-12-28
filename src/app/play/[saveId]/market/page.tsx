@@ -9,12 +9,35 @@ function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   return Array.isArray(val) ? val[0] || null : val
 }
 
-export default async function MarketPage({ params }: { params: Promise<{ saveId: string }> }) {
+const PAGE_SIZE = 40
+
+export default async function MarketPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ saveId: string }>
+  searchParams: Promise<{
+    q?: string
+    pos?: string
+    minOvr?: string
+    maxAge?: string
+    page?: string
+  }>
+}) {
   const { saveId } = await params
+  const sp = await searchParams
+
+  const q = (sp.q || '').trim()
+  const pos = (sp.pos || 'ALL').trim()
+  const minOvr = Math.max(35, Math.min(99, Number(sp.minOvr) || 40))
+  const maxAge = Math.max(17, Math.min(45, Number(sp.maxAge) || 45))
+  const page = Math.max(1, Number(sp.page) || 1)
+  const from = (page - 1) * PAGE_SIZE
+  const to = from + PAGE_SIZE - 1
+
   const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
-  // Load Save & Manager (ownership verified) + country code for currency
   const { data: save } = await supabase
     .from('saves')
     .select('id, market_mode, managers!inner(club_id, clubs(countries(code)))')
@@ -31,26 +54,46 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
   const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
   const userCurrency = getClubCurrency(userCountryCode)
 
-  const [{ data: clubState }, { data: availablePlayers }, { data: incomingOffers }] = await Promise.all([
+  // Query paginada server-side em todos os 5.852 jogadores do universo!
+  let marketQuery = supabase
+    .from('save_players')
+    .select(
+      `
+      player_id,
+      club_id,
+      current_overall,
+      players!inner (first_name, last_name, position, age, overall, potential, value),
+      clubs (name, countries(code, name))
+    `,
+      { count: 'exact' }
+    )
+    .eq('save_id', saveId)
+    .neq('club_id', userClubId)
+    .gte('current_overall', minOvr)
+    .lte('players.age', maxAge)
+
+  if (pos !== 'ALL') {
+    marketQuery = marketQuery.eq('players.position', pos)
+  }
+  if (q) {
+    marketQuery = marketQuery.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%`, {
+      referencedTable: 'players',
+    })
+  }
+
+  const [
+    { data: clubState },
+    { data: availablePlayers, count: totalCount },
+    { data: incomingOffers },
+    { data: mySquad },
+  ] = await Promise.all([
     supabase
       .from('save_clubs')
       .select('finance_balance')
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .single(),
-    supabase
-      .from('save_players')
-      .select(`
-        player_id,
-        club_id,
-        current_overall,
-        players!inner (first_name, last_name, position, age, overall, potential, value),
-        clubs (name, countries(code, name))
-      `)
-      .eq('save_id', saveId)
-      .neq('club_id', userClubId)
-      .order('current_overall', { ascending: false })
-      .limit(100),
+    marketQuery.order('current_overall', { ascending: false }).range(from, to),
     supabase
       .from('save_transfer_offers')
       .select(`
@@ -64,6 +107,12 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
       .eq('seller_club_id', userClubId)
       .eq('status', 'PENDING')
       .order('created_at', { ascending: false }),
+    supabase
+      .from('save_players')
+      .select('player_id, current_overall, squad_status, players(first_name, last_name, position, age, overall, value)')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .order('current_overall', { ascending: false }),
   ])
 
   const financeBalance = Number(clubState?.finance_balance || 0)
@@ -77,10 +126,14 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
       />
       <MarketBrowser
         availablePlayers={(availablePlayers || []) as any}
+        mySquad={(mySquad || []) as any}
         saveId={saveId}
         financeBalance={financeBalance}
         marketMode={(save as any).market_mode || 'REALISTIC'}
         userCurrency={userCurrency}
+        filters={{ q, pos, minOvr, maxAge, page }}
+        totalCount={totalCount || 0}
+        pageSize={PAGE_SIZE}
       />
     </main>
   )

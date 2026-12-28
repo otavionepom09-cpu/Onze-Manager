@@ -1,17 +1,36 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Landmark, Search, TrendingUp } from 'lucide-react'
-import { buyPlayer } from './actions'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Handshake,
+  Landmark,
+  Loader2,
+  Search,
+  Tag,
+  TrendingUp,
+} from 'lucide-react'
+import { negotiateTransfer, sellPlayer, type NegotiateResult } from './actions'
+import {
+  EUR_TO_BRL_RATE,
   formatMoneyFromEUR,
   getClubCurrency,
   getDualCurrencyDisplay,
-  EUR_TO_BRL_RATE,
   type CurrencyCode,
 } from '@/lib/formatters'
 
@@ -29,12 +48,27 @@ interface Player {
     last_name: string
     position: string
     overall: number
+    potential?: number
     age: number
     value: number
   }
   clubs?: {
     name: string
     countries?: CountryInfo | CountryInfo[] | null
+  }
+}
+
+interface MySquadPlayer {
+  player_id: string
+  current_overall?: number
+  squad_status: string
+  players: {
+    first_name: string
+    last_name: string
+    position: string
+    age: number
+    overall: number
+    value: number
   }
 }
 
@@ -45,86 +79,122 @@ function unwrapCountry(c?: CountryInfo | CountryInfo[] | null): CountryInfo | nu
 
 export function MarketBrowser({
   availablePlayers,
+  mySquad,
   saveId,
   financeBalance,
   marketMode = 'REALISTIC',
   userCurrency = 'EUR',
+  filters,
+  totalCount,
+  pageSize,
 }: {
   availablePlayers: Player[]
+  mySquad: MySquadPlayer[]
   saveId: string
   financeBalance: number
   marketMode?: string
   userCurrency?: CurrencyCode
+  filters: { q: string; pos: string; minOvr: number; maxAge: number; page: number }
+  totalCount: number
+  pageSize: number
 }) {
-  const [searchTerm, setSearchTerm] = useState('')
-  const [posFilter, setPosFilter] = useState('ALL')
-  const [maxAge, setMaxAge] = useState(45)
-  const [minOvr, setMinOvr] = useState(40)
-  const [isBuying, setIsBuying] = useState<string | null>(null)
+  const router = useRouter()
+  const [q, setQ] = useState(filters.q)
+  const [pos, setPos] = useState(filters.pos)
+  const [minOvr, setMinOvr] = useState(filters.minOvr)
+  const [maxAge, setMaxAge] = useState(filters.maxAge)
 
-  const handleBuy = async (player: Player, eurPrice: number) => {
-    const sellerCountry = unwrapCountry(player.clubs?.countries)
-    const sellerCurrency = getClubCurrency(sellerCountry?.code)
-    const money = getDualCurrencyDisplay(eurPrice, sellerCurrency, userCurrency)
+  // Negociação interativa
+  const [negPlayer, setNegPlayer] = useState<Player | null>(null)
+  const [offerEur, setOfferEur] = useState<number>(0)
+  const [negBusy, setNegBusy] = useState(false)
+  const [negResult, setNegResult] = useState<NegotiateResult | null>(null)
 
-    const confirmText = money.converted
-      ? `Deseja contratar ${player.players.first_name} ${player.players.last_name} por ${money.primary} (≈ ${money.converted})?`
-      : `Deseja contratar ${player.players.first_name} ${player.players.last_name} por ${money.primary}?`
+  // Venda
+  const [sellingId, setSellingId] = useState<string | null>(null)
 
-    if (confirm(confirmText)) {
-      setIsBuying(player.player_id)
-      try {
-        const res = await buyPlayer(saveId, player.player_id)
-        if (res.error) {
-          alert(res.error)
-        } else {
-          alert('Jogador contratado com sucesso!')
-        }
-      } catch {
-        alert('Erro na negociação.')
-      }
-      setIsBuying(null)
-    }
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+
+  const pushFilters = (nextPage = 1) => {
+    const params = new URLSearchParams()
+    if (q.trim()) params.set('q', q.trim())
+    if (pos !== 'ALL') params.set('pos', pos)
+    if (minOvr !== 40) params.set('minOvr', String(minOvr))
+    if (maxAge !== 45) params.set('maxAge', String(maxAge))
+    if (nextPage > 1) params.set('page', String(nextPage))
+    const qs = params.toString()
+    router.push(`/play/${saveId}/market${qs ? `?${qs}` : ''}`)
   }
 
   const getEffectivePrice = (baseValue: number) =>
     marketMode === 'ACCESSIBLE' ? Math.max(50000, Math.round(baseValue * 0.8)) : baseValue
 
-  const filtered = availablePlayers.filter((p) => {
-    const fullName = `${p.players.first_name} ${p.players.last_name}`.toLowerCase()
-    const matchesText =
-      fullName.includes(searchTerm.toLowerCase()) ||
-      p.players.position.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesPos = posFilter === 'ALL' || p.players.position === posFilter
-    const matchesAge = p.players.age <= maxAge
-    const matchesOvr = (p.current_overall || p.players.overall) >= minOvr
-    return matchesText && matchesPos && matchesAge && matchesOvr
-  })
+  const openNegotiation = (player: Player) => {
+    const suggested = getEffectivePrice(player.players.value)
+    setNegPlayer(player)
+    setOfferEur(suggested)
+    setNegResult(null)
+  }
 
-  const getPositionColor = (pos: string) => {
-    if (pos === 'GK') return 'bg-yellow-500/20 text-yellow-500 border-yellow-500/50'
-    if (['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(pos))
+  const handleSubmitOffer = async (amountToSend?: number) => {
+    if (!negPlayer) return
+    const finalOffer = amountToSend ?? offerEur
+    setNegBusy(true)
+    const res = await negotiateTransfer(saveId, negPlayer.player_id, finalOffer)
+    setNegBusy(false)
+    setNegResult(res)
+    if (res.status === 'ACCEPTED') {
+      router.refresh()
+    }
+  }
+
+  const handleSell = async (p: MySquadPlayer) => {
+    const estPrice = Math.max(50000, Math.round(p.players.value * 0.85))
+    const label = formatMoneyFromEUR(estPrice, userCurrency)
+    if (!confirm(`Vender ${p.players.first_name} ${p.players.last_name} por aproximadamente ${label}?`)) {
+      return
+    }
+    setSellingId(p.player_id)
+    const res = await sellPlayer(saveId, p.player_id)
+    setSellingId(null)
+    if (res?.error) {
+      alert(res.error)
+    } else {
+      alert(`Vendido para ${res.buyerName}!`)
+      router.refresh()
+    }
+  }
+
+  const getPositionColor = (p: string) => {
+    if (p === 'GK') return 'bg-yellow-500/20 text-yellow-500 border-yellow-500/50'
+    if (['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(p))
       return 'bg-blue-500/20 text-blue-500 border-blue-500/50'
-    if (['DM', 'CM', 'RM', 'LM', 'AM'].includes(pos))
+    if (['DM', 'CM', 'RM', 'LM', 'AM'].includes(p))
       return 'bg-green-500/20 text-green-500 border-green-500/50'
-    if (['ST', 'CF', 'RW', 'LW'].includes(pos))
+    if (['ST', 'CF', 'RW', 'LW'].includes(p))
       return 'bg-red-500/20 text-red-500 border-red-500/50'
     return 'bg-secondary text-secondary-foreground'
   }
+
+  const negSellerCountry = negPlayer ? unwrapCountry(negPlayer.clubs?.countries) : null
+  const negSellerCurrency = getClubCurrency(negSellerCountry?.code)
+  const negMoney = negPlayer
+    ? getDualCurrencyDisplay(offerEur, negSellerCurrency, userCurrency)
+    : null
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
-            Mercado de Transferências
+            Mercado Global
             <TrendingUp className="h-6 w-6 text-primary" />
           </h2>
           <p className="text-muted-foreground mt-1">
-            Encontre novos talentos para reforçar seu elenco.
+            {totalCount.toLocaleString('pt-BR')} jogadores encontrados no universo.
             {userCurrency === 'BRL' && (
               <span className="ml-2 text-xs text-primary">
-                Câmbio atual: € 1 = R$ {EUR_TO_BRL_RATE.toFixed(2).replace('.', ',')}
+                Câmbio: € 1 = R$ {EUR_TO_BRL_RATE.toFixed(2).replace('.', ',')}
               </span>
             )}
           </p>
@@ -145,148 +215,364 @@ export function MarketBrowser({
         </div>
       </div>
 
-      <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
-        <CardHeader className="border-b border-white/5 pb-4 space-y-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por nome ou posição (ex: ST)..."
-              className="pl-10 h-12 bg-background/50 border-white/10 text-base shadow-inner"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <select
-              value={posFilter}
-              onChange={(e) => setPosFilter(e.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-3"
-            >
-              <option value="ALL">Todas posições</option>
-              <option value="GK">GK</option>
-              <option value="CB">CB</option>
-              <option value="LB">LB</option>
-              <option value="RB">RB</option>
-              <option value="DM">DM</option>
-              <option value="CM">CM</option>
-              <option value="AM">AM</option>
-              <option value="LW">LW</option>
-              <option value="RW">RW</option>
-              <option value="ST">ST</option>
-            </select>
-            <label className="flex items-center gap-2">
-              <span className="text-muted-foreground">OVR mín:</span>
-              <input
-                type="number"
-                min={35}
-                max={95}
-                value={minOvr}
-                onChange={(e) => setMinOvr(Number(e.target.value) || 35)}
-                className="w-16 h-9 rounded-md border border-input bg-background px-2"
-              />
-            </label>
-            <label className="flex items-center gap-2">
-              <span className="text-muted-foreground">Idade máx:</span>
-              <input
-                type="number"
-                min={17}
-                max={45}
-                value={maxAge}
-                onChange={(e) => setMaxAge(Number(e.target.value) || 45)}
-                className="w-16 h-9 rounded-md border border-input bg-background px-2"
-              />
-            </label>
-            <Badge variant="outline">
-              {marketMode === 'ACCESSIBLE' ? 'Mercado Facilitado (-20%)' : 'Mercado Realista'}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="relative w-full overflow-auto max-h-[65vh]">
-            <table className="w-full caption-bottom text-sm">
-              <thead className="[&_tr]:border-b bg-muted/20 sticky top-0 z-10 backdrop-blur-xl">
-                <tr className="border-b border-white/5 transition-colors">
-                  <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Nome</th>
-                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Pos</th>
-                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Idade</th>
-                  <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[100px]">Overall</th>
-                  <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Clube Atual</th>
-                  <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground">Valor (Passe)</th>
-                  <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground w-[120px]">Ação</th>
-                </tr>
-              </thead>
-              <tbody className="[&_tr:last-child]:border-0">
-                {filtered
-                  .sort(
-                    (a, b) =>
-                      (b.current_overall || b.players.overall) -
-                      (a.current_overall || a.players.overall)
-                  )
-                  .map((player) => {
-                    const eurPrice = getEffectivePrice(player.players.value)
-                    const sellerCountry = unwrapCountry(player.clubs?.countries)
-                    const sellerCurrency = getClubCurrency(sellerCountry?.code)
-                    const money = getDualCurrencyDisplay(eurPrice, sellerCurrency, userCurrency)
+      <Tabs defaultValue="buy" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="buy" className="gap-1.5">
+            <Handshake className="h-4 w-4" /> Contratar ({totalCount})
+          </TabsTrigger>
+          <TabsTrigger value="sell" className="gap-1.5">
+            <Tag className="h-4 w-4" /> Vender do Meu Elenco ({mySquad.length})
+          </TabsTrigger>
+        </TabsList>
 
-                    return (
-                      <tr
-                        key={player.player_id}
-                        className="border-b border-white/5 transition-colors hover:bg-white/5"
-                      >
-                        <td className="p-4 align-middle font-medium text-foreground">
-                          {player.players.first_name} {player.players.last_name}
-                        </td>
-                        <td className="p-4 align-middle text-center font-bold">
-                          <Badge
-                            variant="outline"
-                            className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}
-                          >
-                            {player.players.position}
-                          </Badge>
-                        </td>
-                        <td className="p-4 align-middle text-center">{player.players.age}</td>
-                        <td className="p-4 align-middle text-center">
-                          <span className="font-bold text-primary text-lg">
+        <TabsContent value="buy">
+          <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
+            <CardHeader className="border-b border-white/5 pb-4 space-y-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  pushFilters(1)
+                }}
+                className="space-y-3"
+              >
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      placeholder="Buscar em todos os 5.852 jogadores por nome..."
+                      className="pl-10 h-11 bg-background/50 border-white/10"
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" className="h-11 px-6 font-bold">
+                    Filtrar
+                  </Button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <select
+                    value={pos}
+                    onChange={(e) => setPos(e.target.value)}
+                    className="h-9 rounded-md border border-input bg-background px-3"
+                  >
+                    <option value="ALL">Todas posições</option>
+                    <option value="GK">GK</option>
+                    <option value="CB">CB</option>
+                    <option value="LB">LB</option>
+                    <option value="RB">RB</option>
+                    <option value="DM">DM</option>
+                    <option value="CM">CM</option>
+                    <option value="AM">AM</option>
+                    <option value="LW">LW</option>
+                    <option value="RW">RW</option>
+                    <option value="ST">ST</option>
+                  </select>
+                  <label className="flex items-center gap-2">
+                    <span className="text-muted-foreground">OVR mín:</span>
+                    <input
+                      type="number"
+                      min={35}
+                      max={95}
+                      value={minOvr}
+                      onChange={(e) => setMinOvr(Number(e.target.value) || 35)}
+                      className="w-16 h-9 rounded-md border border-input bg-background px-2"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <span className="text-muted-foreground">Idade máx:</span>
+                    <input
+                      type="number"
+                      min={17}
+                      max={45}
+                      value={maxAge}
+                      onChange={(e) => setMaxAge(Number(e.target.value) || 45)}
+                      className="w-16 h-9 rounded-md border border-input bg-background px-2"
+                    />
+                  </label>
+                  <Badge variant="outline">
+                    {marketMode === 'ACCESSIBLE' ? 'Mercado Facilitado' : 'Mercado Realista'}
+                  </Badge>
+                </div>
+              </form>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              <div className="relative w-full overflow-auto max-h-[60vh]">
+                <table className="w-full caption-bottom text-sm">
+                  <thead className="[&_tr]:border-b bg-muted/20 sticky top-0 z-10 backdrop-blur-xl">
+                    <tr className="border-b border-white/5">
+                      <th className="h-12 px-4 text-left font-medium text-muted-foreground">Nome</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground w-[80px]">Pos</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground w-[70px]">Idade</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground w-[90px]">OVR</th>
+                      <th className="h-12 px-4 text-left font-medium text-muted-foreground">Clube</th>
+                      <th className="h-12 px-4 text-right font-medium text-muted-foreground">Valor</th>
+                      <th className="h-12 px-4 text-right font-medium text-muted-foreground w-[130px]">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {availablePlayers.map((player) => {
+                      const eurPrice = getEffectivePrice(player.players.value)
+                      const sellerCountry = unwrapCountry(player.clubs?.countries)
+                      const sellerCurrency = getClubCurrency(sellerCountry?.code)
+                      const money = getDualCurrencyDisplay(eurPrice, sellerCurrency, userCurrency)
+
+                      return (
+                        <tr
+                          key={player.player_id}
+                          className="border-b border-white/5 transition-colors hover:bg-white/5"
+                        >
+                          <td className="p-3.5 font-medium text-foreground">
+                            {player.players.first_name} {player.players.last_name}
+                          </td>
+                          <td className="p-3.5 text-center">
+                            <Badge
+                              variant="outline"
+                              className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}
+                            >
+                              {player.players.position}
+                            </Badge>
+                          </td>
+                          <td className="p-3.5 text-center">{player.players.age}</td>
+                          <td className="p-3.5 text-center font-bold text-primary text-base">
                             {player.current_overall || player.players.overall}
-                          </span>
-                        </td>
-                        <td className="p-4 align-middle text-muted-foreground">
-                          <div>{player.clubs?.name || 'Sem Clube'}</div>
-                          {sellerCountry?.name && (
-                            <div className="text-[11px] opacity-75">{sellerCountry.name}</div>
-                          )}
-                        </td>
-                        <td className="p-4 align-middle text-right">
-                          <div className="font-bold text-foreground">{money.primary}</div>
-                          {money.converted && (
-                            <div className="text-[11px] text-muted-foreground">
-                              ≈ {money.converted}
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-4 align-middle text-right">
-                          <Button
-                            size="sm"
-                            className={
-                              financeBalance >= eurPrice
-                                ? 'bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-md shadow-primary/20'
-                                : 'font-bold'
-                            }
-                            variant={financeBalance >= eurPrice ? 'default' : 'secondary'}
-                            disabled={financeBalance < eurPrice || isBuying === player.player_id}
-                            onClick={() => handleBuy(player, eurPrice)}
-                          >
-                            {isBuying === player.player_id ? 'Comprando...' : 'Comprar'}
-                          </Button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                          </td>
+                          <td className="p-3.5 text-muted-foreground">
+                            <div>{player.clubs?.name || 'Sem Clube'}</div>
+                            {sellerCountry?.name && (
+                              <div className="text-[11px] opacity-75">{sellerCountry.name}</div>
+                            )}
+                          </td>
+                          <td className="p-3.5 text-right">
+                            <div className="font-bold text-foreground">{money.primary}</div>
+                            {money.converted && (
+                              <div className="text-[11px] text-muted-foreground">
+                                ≈ {money.converted}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3.5 text-right">
+                            <Button
+                              size="sm"
+                              onClick={() => openNegotiation(player)}
+                              className="gap-1.5 font-bold"
+                            >
+                              <Handshake className="h-3.5 w-3.5" />
+                              Negociar
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Paginação */}
+              <div className="flex items-center justify-between p-4 border-t border-white/5 text-xs text-muted-foreground">
+                <span>
+                  Página <strong className="text-foreground">{filters.page}</strong> de{' '}
+                  <strong className="text-foreground">{totalPages}</strong>
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={filters.page <= 1}
+                    onClick={() => pushFilters(filters.page - 1)}
+                    className="gap-1"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" /> Anterior
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={filters.page >= totalPages}
+                    onClick={() => pushFilters(filters.page + 1)}
+                    className="gap-1"
+                  >
+                    Próxima <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="sell">
+          <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
+            <CardContent className="p-0">
+              <div className="relative w-full overflow-auto max-h-[60vh]">
+                <table className="w-full caption-bottom text-sm">
+                  <thead className="[&_tr]:border-b bg-muted/20 sticky top-0 z-10 backdrop-blur-xl">
+                    <tr className="border-b border-white/5">
+                      <th className="h-12 px-4 text-left font-medium text-muted-foreground">Atleta</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground">Pos</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground">Idade</th>
+                      <th className="h-12 px-4 text-center font-medium text-muted-foreground">OVR</th>
+                      <th className="h-12 px-4 text-right font-medium text-muted-foreground">Venda Estimada (85%)</th>
+                      <th className="h-12 px-4 text-right font-medium text-muted-foreground">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {mySquad.map((p) => {
+                      const saleVal = Math.max(50000, Math.round(p.players.value * 0.85))
+                      return (
+                        <tr key={p.player_id} className="border-b border-white/5 hover:bg-white/5">
+                          <td className="p-3.5 font-medium">
+                            {p.players.first_name} {p.players.last_name}
+                          </td>
+                          <td className="p-3.5 text-center">
+                            <Badge variant="outline" className={getPositionColor(p.players.position)}>
+                              {p.players.position}
+                            </Badge>
+                          </td>
+                          <td className="p-3.5 text-center">{p.players.age}</td>
+                          <td className="p-3.5 text-center font-bold text-primary">
+                            {p.current_overall || p.players.overall}
+                          </td>
+                          <td className="p-3.5 text-right font-bold text-emerald-400">
+                            {formatMoneyFromEUR(saleVal, userCurrency)}
+                          </td>
+                          <td className="p-3.5 text-right">
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              disabled={sellingId === p.player_id}
+                              onClick={() => handleSell(p)}
+                            >
+                              {sellingId === p.player_id ? 'Vendendo...' : 'Vender'}
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Dialog de Negociação Interativa */}
+      <Dialog open={!!negPlayer} onOpenChange={(open) => !open && setNegPlayer(null)}>
+        <DialogContent className="max-w-lg">
+          {negPlayer && negMoney && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Handshake className="h-5 w-5 text-primary" />
+                  Negociar {negPlayer.players.first_name} {negPlayer.players.last_name}
+                </DialogTitle>
+                <DialogDescription>
+                  {negPlayer.clubs?.name || 'Sem Clube'}
+                  {negSellerCountry?.name ? ` (${negSellerCountry.name})` : ''} • {negPlayer.players.position} • OVR{' '}
+                  {negPlayer.current_overall || negPlayer.players.overall} • {negPlayer.players.age} anos
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-2">
+                <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-2">
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Sua proposta atual</span>
+                    <span>
+                      Caixa: <strong className="text-primary">{formatMoneyFromEUR(financeBalance, userCurrency)}</strong>
+                    </span>
+                  </div>
+                  <div className="text-2xl font-black text-foreground">{negMoney.primary}</div>
+                  {negMoney.converted && (
+                    <div className="text-xs text-muted-foreground">
+                      ≈ {negMoney.converted} (conversão automática)
+                    </div>
+                  )}
+
+                  <input
+                    type="range"
+                    min={Math.max(50000, Math.round(negPlayer.players.value * 0.65))}
+                    max={Math.round(negPlayer.players.value * 1.4)}
+                    step={50000}
+                    value={offerEur}
+                    onChange={(e) => {
+                      setOfferEur(Number(e.target.value))
+                      setNegResult(null)
+                    }}
+                    className="w-full accent-emerald-500 mt-2"
+                  />
+                  <div className="flex justify-between text-[10px] text-muted-foreground">
+                    <span>-35%</span>
+                    <span>Valor de mercado</span>
+                    <span>+40%</span>
+                  </div>
+                </div>
+
+                {negResult && (
+                  <div
+                    className={`p-3 rounded-lg border text-sm space-y-2 ${
+                      negResult.status === 'ACCEPTED'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : negResult.status === 'COUNTER'
+                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                        : 'bg-destructive/15 border-destructive/40 text-destructive'
+                    }`}
+                  >
+                    <p>{negResult.message}</p>
+                    {negResult.status === 'COUNTER' && (
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="font-bold">
+                          Contraproposta:{' '}
+                          {
+                            getDualCurrencyDisplay(
+                              negResult.counterOfferEur,
+                              negSellerCurrency,
+                              userCurrency
+                            ).primary
+                          }
+                        </span>
+                        <Button
+                          size="sm"
+                          disabled={negBusy || financeBalance < negResult.counterOfferEur}
+                          onClick={() => {
+                            setOfferEur(negResult.counterOfferEur)
+                            handleSubmitOffer(negResult.counterOfferEur)
+                          }}
+                        >
+                          Aceitar Contraproposta
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setNegPlayer(null)}>
+                  Fechar
+                </Button>
+                {negResult?.status !== 'ACCEPTED' && (
+                  <Button
+                    type="button"
+                    disabled={negBusy || financeBalance < offerEur}
+                    onClick={() => handleSubmitOffer()}
+                    className="gap-2 font-bold"
+                  >
+                    {negBusy ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" /> Negociando...
+                      </>
+                    ) : (
+                      'Enviar Proposta'
+                    )}
+                  </Button>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

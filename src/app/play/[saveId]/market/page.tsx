@@ -5,14 +5,15 @@ import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { MarketBrowser } from './MarketBrowser'
 
-export default async function MarketPage({ params }: { params: { saveId: string } }) {
+export default async function MarketPage({ params }: { params: Promise<{ saveId: string }> }) {
+  const { saveId } = await params
   const supabase = await createClient()
 
   // Load Save & Manager
   const { data: save } = await supabase
     .from('saves')
     .select('*, managers!inner(*)')
-    .eq('id', params.saveId)
+    .eq('id', saveId)
     .single()
 
   if (!save || !save.managers || save.managers.length === 0) {
@@ -25,7 +26,7 @@ export default async function MarketPage({ params }: { params: { saveId: string 
   const { data: clubState } = await supabase
     .from('save_clubs')
     .select('finance_balance')
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .eq('club_id', userClubId)
     .single()
 
@@ -41,7 +42,7 @@ export default async function MarketPage({ params }: { params: { saveId: string 
       players!inner (first_name, last_name, position, age, overall, potential, value),
       clubs (name)
     `)
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .neq('club_id', userClubId)
     .limit(100) // Limit to top 100 for MVP performance
 
@@ -54,19 +55,19 @@ export default async function MarketPage({ params }: { params: { saveId: string 
           <span className="font-bold text-lg">Onze Manager</span>
         </div>
         <nav className="flex-1 p-4 space-y-2">
-          <Link href={`/play/${params.saveId}`}>
+          <Link href={`/play/${saveId}`}>
             <Button variant="ghost" className="w-full justify-start">
               <Activity className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
           </Link>
-          <Link href={`/play/${params.saveId}/squad`}>
+          <Link href={`/play/${saveId}/squad`}>
             <Button variant="ghost" className="w-full justify-start">
               <Users className="mr-2 h-4 w-4" />
               Táticas & Escalação
             </Button>
           </Link>
-          <Link href={`/play/${params.saveId}/market`}>
+          <Link href={`/play/${saveId}/market`}>
             <Button variant="secondary" className="w-full justify-start">
               <Euro className="mr-2 h-4 w-4" />
               Mercado
@@ -83,7 +84,7 @@ export default async function MarketPage({ params }: { params: { saveId: string 
       <main className="flex-1 overflow-auto flex flex-col p-6">
         <MarketBrowser 
           availablePlayers={availablePlayers as any} 
-          saveId={params.saveId}
+          saveId={saveId}
           financeBalance={financeBalance}
         />
       </main>

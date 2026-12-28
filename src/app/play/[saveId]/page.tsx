@@ -8,34 +8,22 @@ import Link from 'next/link'
 
 import { StadiumCard } from './StadiumCard'
 
-export default async function DashboardPage({ params }: { params: { saveId: string } }) {
+export default async function DashboardPage({ params }: { params: Promise<{ saveId: string }> }) {
+  const { saveId } = await params
   const supabase = await createClient()
 
   // Fetch save info & Manager
-  const { data: save, error: saveError } = await supabase
+  const { data: save } = await supabase
     .from('saves')
     .select(`
       *,
       managers(*)
     `)
-    .eq('id', params.saveId)
+    .eq('id', saveId)
     .single()
 
-  const { data: directManagers, error: managerError } = await supabase.from('managers').select('*').eq('save_id', params.saveId)
-
   if (!save || !save.managers || save.managers.length === 0) {
-    return (
-      <div className="p-8 text-white bg-red-900/20 h-screen flex flex-col items-center justify-center">
-        <h1 className="text-2xl font-bold mb-4">Erro Crítico de Leitura</h1>
-        <p>O jogo não conseguiu carregar os dados deste Save.</p>
-        <p className="mt-4 text-sm text-red-300">Detalhes do objeto retornado pelo banco (LEFT JOIN):</p>
-        <pre className="bg-black/50 p-4 rounded mt-2 max-w-2xl overflow-auto text-xs">
-          {JSON.stringify({ saveId: params.saveId, save, saveError, directManagers, managerError }, null, 2)}
-        </pre>
-        <p className="mt-4 text-sm text-yellow-300">Você DEVE rodar o último script SQL que enviei no Supabase. Se 'managers' estiver vazio, o RLS ainda está ativo ou o treinador não foi salvo.</p>
-        <Link href="/saves" className="mt-6 text-primary hover:underline">Voltar</Link>
-      </div>
-    )
+    redirect('/saves')
   }
 
   const manager = save.managers[0]
@@ -48,7 +36,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
       *,
       clubs (name, stadium_name)
     `)
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .eq('club_id', userClubId)
     .single()
 
@@ -59,7 +47,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
       *,
       players (first_name, last_name, position, age, overall, potential)
     `)
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .eq('club_id', userClubId)
 
   // Load Standings (For Campeonato Brasileiro MVP)
@@ -69,7 +57,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
       *,
       clubs(name)
     `)
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .eq('season_year', 2024)
     .order('points', { ascending: false })
     .order('won', { ascending: false })
@@ -83,7 +71,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
       home_team:clubs!home_team_id(name),
       away_team:clubs!away_team_id(name)
     `)
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`)
     .eq('played', false)
     .order('match_date', { ascending: true })
@@ -98,7 +86,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
       home_team:clubs!home_team_id(name),
       away_team:clubs!away_team_id(name)
     `)
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`)
     .eq('played', true)
     .order('match_date', { ascending: false })
@@ -130,19 +118,19 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
           <span className="font-bold text-lg">Onze Manager</span>
         </div>
         <nav className="flex-1 p-4 space-y-2">
-          <Link href={`/play/${params.saveId}`}>
+          <Link href={`/play/${saveId}`}>
             <Button variant="secondary" className="w-full justify-start">
               <Activity className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
           </Link>
-          <Link href={`/play/${params.saveId}/squad`}>
+          <Link href={`/play/${saveId}/squad`}>
             <Button variant="ghost" className="w-full justify-start">
               <Users className="mr-2 h-4 w-4" />
               Táticas & Escalação
             </Button>
           </Link>
-          <Link href={`/play/${params.saveId}/market`}>
+          <Link href={`/play/${saveId}/market`}>
             <Button variant="ghost" className="w-full justify-start">
               <Euro className="mr-2 h-4 w-4" />
               Mercado
@@ -223,7 +211,7 @@ export default async function DashboardPage({ params }: { params: { saveId: stri
 
             <div className="hover:-translate-y-1 transition-all duration-300">
               <StadiumCard 
-                saveId={params.saveId} 
+                saveId={saveId} 
                 capacity={stadiumCapacity} 
                 stadiumName={stadiumName} 
               />

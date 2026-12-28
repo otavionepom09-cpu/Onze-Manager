@@ -5,14 +5,15 @@ import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { SquadManager } from './SquadManager'
 
-export default async function SquadPage({ params }: { params: { saveId: string } }) {
+export default async function SquadPage({ params }: { params: Promise<{ saveId: string }> }) {
+  const { saveId } = await params
   const supabase = await createClient()
 
   // Load Save & Manager
   const { data: save } = await supabase
     .from('saves')
     .select('*, managers!inner(*)')
-    .eq('id', params.saveId)
+    .eq('id', saveId)
     .single()
 
   if (!save || !save.managers || save.managers.length === 0) {
@@ -30,7 +31,7 @@ export default async function SquadPage({ params }: { params: { saveId: string }
       current_overall,
       players (first_name, last_name, position, age, overall, potential)
     `)
-    .eq('save_id', params.saveId)
+    .eq('save_id', saveId)
     .eq('club_id', userClubId)
 
   return (
@@ -42,19 +43,19 @@ export default async function SquadPage({ params }: { params: { saveId: string }
           <span className="font-bold text-lg">Onze Manager</span>
         </div>
         <nav className="flex-1 p-4 space-y-2">
-          <Link href={`/play/${params.saveId}`}>
+          <Link href={`/play/${saveId}`}>
             <Button variant="ghost" className="w-full justify-start">
               <Activity className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
           </Link>
-          <Link href={`/play/${params.saveId}/squad`}>
+          <Link href={`/play/${saveId}/squad`}>
             <Button variant="secondary" className="w-full justify-start">
               <Users className="mr-2 h-4 w-4" />
               Táticas & Escalação
             </Button>
           </Link>
-          <Link href={`/play/${params.saveId}/market`}>
+          <Link href={`/play/${saveId}/market`}>
             <Button variant="ghost" className="w-full justify-start">
               <Euro className="mr-2 h-4 w-4" />
               Mercado
@@ -69,7 +70,7 @@ export default async function SquadPage({ params }: { params: { saveId: string }
 
       {/* Main Content */}
       <main className="flex-1 overflow-auto flex flex-col p-6">
-        <SquadManager initialPlayers={squad as any} saveId={params.saveId} />
+        <SquadManager initialPlayers={squad as any} saveId={saveId} />
       </main>
     </div>
   )

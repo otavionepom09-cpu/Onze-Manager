@@ -14,7 +14,7 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
   // Load Save & Manager (ownership verified)
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id)')
+    .select('id, market_mode, managers!inner(club_id)')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -55,6 +55,7 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
         availablePlayers={(availablePlayers || []) as any}
         saveId={saveId}
         financeBalance={financeBalance}
+        marketMode={(save as any).market_mode || 'REALISTIC'}
       />
     </main>
   )

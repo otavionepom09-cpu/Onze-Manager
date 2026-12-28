@@ -28,13 +28,18 @@ interface Player {
 export function MarketBrowser({ 
   availablePlayers, 
   saveId, 
-  financeBalance 
+  financeBalance,
+  marketMode = 'REALISTIC'
 }: { 
   availablePlayers: Player[], 
   saveId: string,
-  financeBalance: number
+  financeBalance: number,
+  marketMode?: string
 }) {
   const [searchTerm, setSearchTerm] = useState('')
+  const [posFilter, setPosFilter] = useState('ALL')
+  const [maxAge, setMaxAge] = useState(45)
+  const [minOvr, setMinOvr] = useState(40)
   const [isBuying, setIsBuying] = useState<string | null>(null)
 
   const handleBuy = async (playerId: string, price: number) => {
@@ -58,9 +63,16 @@ export function MarketBrowser({
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value)
   }
 
+  const getEffectivePrice = (baseValue: number) =>
+    marketMode === 'ACCESSIBLE' ? Math.max(50000, Math.round(baseValue * 0.8)) : baseValue
+
   const filtered = availablePlayers.filter(p => {
     const fullName = `${p.players.first_name} ${p.players.last_name}`.toLowerCase()
-    return fullName.includes(searchTerm.toLowerCase()) || p.players.position.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesText = fullName.includes(searchTerm.toLowerCase()) || p.players.position.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesPos = posFilter === 'ALL' || p.players.position === posFilter
+    const matchesAge = p.players.age <= maxAge
+    const matchesOvr = (p.current_overall || p.players.overall) >= minOvr
+    return matchesText && matchesPos && matchesAge && matchesOvr
   })
 
   const getPositionColor = (pos: string) => {
@@ -94,7 +106,7 @@ export function MarketBrowser({
       </div>
 
       <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
-        <CardHeader className="border-b border-white/5 pb-4">
+        <CardHeader className="border-b border-white/5 pb-4 space-y-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input 
@@ -103,6 +115,50 @@ export function MarketBrowser({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <select
+              value={posFilter}
+              onChange={(e) => setPosFilter(e.target.value)}
+              className="h-9 rounded-md border border-input bg-background px-3"
+            >
+              <option value="ALL">Todas posições</option>
+              <option value="GK">GK</option>
+              <option value="CB">CB</option>
+              <option value="LB">LB</option>
+              <option value="RB">RB</option>
+              <option value="DM">DM</option>
+              <option value="CM">CM</option>
+              <option value="AM">AM</option>
+              <option value="LW">LW</option>
+              <option value="RW">RW</option>
+              <option value="ST">ST</option>
+            </select>
+            <label className="flex items-center gap-2">
+              <span className="text-muted-foreground">OVR mín:</span>
+              <input
+                type="number"
+                min={35}
+                max={95}
+                value={minOvr}
+                onChange={(e) => setMinOvr(Number(e.target.value) || 35)}
+                className="w-16 h-9 rounded-md border border-input bg-background px-2"
+              />
+            </label>
+            <label className="flex items-center gap-2">
+              <span className="text-muted-foreground">Idade máx:</span>
+              <input
+                type="number"
+                min={17}
+                max={45}
+                value={maxAge}
+                onChange={(e) => setMaxAge(Number(e.target.value) || 45)}
+                className="w-16 h-9 rounded-md border border-input bg-background px-2"
+              />
+            </label>
+            <Badge variant="outline">
+              {marketMode === 'ACCESSIBLE' ? 'Mercado Facilitado (-20%)' : 'Mercado Realista'}
+            </Badge>
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -148,15 +204,15 @@ export function MarketBrowser({
                       {player.clubs?.name || 'Sem Clube'}
                     </td>
                     <td className="p-4 align-middle text-right font-bold text-foreground">
-                      {formatCurrency(player.players.value)}
+                      {formatCurrency(getEffectivePrice(player.players.value))}
                     </td>
                     <td className="p-4 align-middle text-right">
                       <Button 
                         size="sm" 
-                        className={financeBalance >= player.players.value ? "bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-md shadow-primary/20" : "font-bold"}
-                        variant={financeBalance >= player.players.value ? "default" : "secondary"}
-                        disabled={financeBalance < player.players.value || isBuying === player.player_id}
-                        onClick={() => handleBuy(player.player_id, player.players.value)}
+                        className={financeBalance >= getEffectivePrice(player.players.value) ? "bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-md shadow-primary/20" : "font-bold"}
+                        variant={financeBalance >= getEffectivePrice(player.players.value) ? "default" : "secondary"}
+                        disabled={financeBalance < getEffectivePrice(player.players.value) || isBuying === player.player_id}
+                        onClick={() => handleBuy(player.player_id, getEffectivePrice(player.players.value))}
                       >
                         {isBuying === player.player_id ? 'Comprando...' : 'Comprar'}
                       </Button>

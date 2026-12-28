@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   ArrowLeft,
@@ -181,6 +182,7 @@ function getFormatLabel(formatType: string | undefined): string {
 }
 
 export function NewSaveForm({ countries, divisions, cups, clubs }: Props) {
+  const router = useRouter()
   const [step, setStep] = useState(1)
   const [isPending, startTransition] = useTransition()
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -280,11 +282,18 @@ export function NewSaveForm({ countries, divisions, cups, clubs }: Props) {
 
     startTransition(async () => {
       try {
-        await createSave(fd)
-      } catch (err: any) {
-        // Ignora erro interno de redirect do Next.js
-        if (err?.digest?.startsWith('NEXT_REDIRECT')) throw err
-        setErrorMsg(err?.message || 'Erro ao criar carreira. Tente novamente.')
+        const result = await createSave(fd)
+        if (!result.success) {
+          setErrorMsg(result.error)
+          return
+        }
+        router.push(`/play/${result.saveId}`)
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'Erro ao criar carreira. Tente novamente.'
+        )
       }
     })
   }
@@ -792,7 +801,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs }: Props) {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Temporada inicial: </span>
-                  <span className="font-semibold">2024</span>
+                  <span className="font-semibold">2026</span>
                 </div>
               </div>
 

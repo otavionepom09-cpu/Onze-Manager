@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Dumbbell, Euro, Home, Landmark, Shield, Trophy, Users } from 'lucide-react'
+import { Activity, Calendar, Dumbbell, Euro, Home, Landmark, Shield, Trophy, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface GameShellProps {
@@ -48,6 +48,18 @@ export function GameShell({
       label: 'Treinamento',
       icon: Dumbbell,
       active: pathname.startsWith(`/play/${saveId}/training`),
+    },
+    {
+      href: `/play/${saveId}/calendar`,
+      label: 'Calendário',
+      icon: Calendar,
+      active: pathname.startsWith(`/play/${saveId}/calendar`),
+    },
+    {
+      href: `/play/${saveId}/competitions`,
+      label: 'Competições',
+      icon: Trophy,
+      active: pathname.startsWith(`/play/${saveId}/competitions`),
     },
     {
       href: `/play/${saveId}/market`,

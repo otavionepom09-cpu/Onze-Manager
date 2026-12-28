@@ -270,4 +270,27 @@ export async function advanceCalendar(saveId: string) {
   revalidatePath(`/play/${save.id}`)
   revalidatePath(`/play/${save.id}/finances`)
   revalidatePath(`/play/${save.id}/squad`)
+  revalidatePath(`/play/${save.id}/calendar`)
+  revalidatePath(`/play/${save.id}/competitions`)
+}
+
+export async function startNextSeason(saveId: string) {
+  const parsedSaveId = uuidSchema.safeParse(saveId)
+  if (!parsedSaveId.success) {
+    throw new Error('Identificador de carreira inválido.')
+  }
+
+  const { supabase } = await requireAuthenticatedUser()
+  const { error } = await supabase.rpc('advance_season', {
+    p_save_id: parsedSaveId.data,
+  })
+
+  if (error) {
+    console.error('advance_season RPC error:', error)
+    throw new Error('Não foi possível iniciar a próxima temporada.')
+  }
+
+  revalidatePath(`/play/${parsedSaveId.data}`)
+  revalidatePath(`/play/${parsedSaveId.data}/calendar`)
+  revalidatePath(`/play/${parsedSaveId.data}/competitions`)
 }

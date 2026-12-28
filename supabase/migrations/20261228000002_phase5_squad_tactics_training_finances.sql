@@ -62,16 +62,19 @@ ALTER TABLE public.save_tactics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.save_training_plans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.save_finances_ledger ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Manage save_tactics" ON public.save_tactics;
 CREATE POLICY "Manage save_tactics"
   ON public.save_tactics FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.saves s WHERE s.id = save_id AND s.user_id = (SELECT auth.uid())))
   WITH CHECK (EXISTS (SELECT 1 FROM public.saves s WHERE s.id = save_id AND s.user_id = (SELECT auth.uid())));
 
+DROP POLICY IF EXISTS "Manage save_training_plans" ON public.save_training_plans;
 CREATE POLICY "Manage save_training_plans"
   ON public.save_training_plans FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.saves s WHERE s.id = save_id AND s.user_id = (SELECT auth.uid())))
   WITH CHECK (EXISTS (SELECT 1 FROM public.saves s WHERE s.id = save_id AND s.user_id = (SELECT auth.uid())));
 
+DROP POLICY IF EXISTS "Manage save_finances_ledger" ON public.save_finances_ledger;
 CREATE POLICY "Manage save_finances_ledger"
   ON public.save_finances_ledger FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.saves s WHERE s.id = save_id AND s.user_id = (SELECT auth.uid())))

@@ -1,6 +1,12 @@
 import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
+import { getClubCurrency } from '@/lib/formatters'
 import { SquadManager } from './SquadManager'
+
+function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
+  if (!val) return null
+  return Array.isArray(val) ? val[0] || null : val
+}
 
 export default async function SquadPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
@@ -9,7 +15,7 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id)')
+    .select('id, managers!inner(club_id, clubs(countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -18,7 +24,10 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
     redirect('/saves')
   }
 
-  const userClubId = save.managers[0].club_id
+  const manager: any = save.managers[0]
+  const userClubId = manager.club_id
+  const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
+  const userCurrency = getClubCurrency(userCountryCode)
 
   const { data: squad } = await supabase
     .from('save_players')
@@ -50,7 +59,11 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6">
-      <SquadManager initialPlayers={(squad || []) as any} saveId={saveId} />
+      <SquadManager
+        initialPlayers={(squad || []) as any}
+        saveId={saveId}
+        currency={userCurrency}
+      />
     </main>
   )
 }

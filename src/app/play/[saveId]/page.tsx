@@ -7,7 +7,7 @@ import { advanceCalendar, advanceToNextMatch } from './actions'
 import { ActionSubmitButton } from '@/components/layout/ActionSubmitButton'
 import Link from 'next/link'
 
-import { formatCurrencyEUR, formatDateBR } from '@/lib/formatters'
+import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatters'
 import { StadiumCard } from './StadiumCard'
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
@@ -28,7 +28,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
       name,
       current_date,
       current_season,
-      managers(id, name, club_id, clubs(default_competition_id))
+      managers(id, name, club_id, clubs(default_competition_id, countries(code)))
     `)
     .eq('id', saveId)
     .eq('user_id', user.id)
@@ -41,6 +41,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
   const manager: any = save.managers[0]
   const userClubId = manager.club_id
   const userCompId = manager.clubs?.default_competition_id
+  const userCountryCode = unwrap(unwrap(manager.clubs)?.countries)?.code
+  const userCurrency = getClubCurrency(userCountryCode)
   const currentSeason = save.current_season || 2026
 
   // Executa todas as consultas do dashboard em PARALELO e filtra a tabela pela liga do clube!
@@ -179,7 +181,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-black tracking-tight text-primary">{formatCurrencyEUR(financeBalance)}</div>
+                <div className="text-3xl font-black tracking-tight text-primary">{formatMoneyFromEUR(financeBalance, userCurrency)}</div>
                 <p className="text-xs text-muted-foreground mt-1">Orçamento disponível para mercado</p>
               </CardContent>
             </Card>
@@ -188,7 +190,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
               <StadiumCard 
                 saveId={saveId} 
                 capacity={stadiumCapacity} 
-                stadiumName={stadiumName} 
+                stadiumName={stadiumName}
+                currency={userCurrency}
               />
             </div>
           </div>

@@ -1,22 +1,23 @@
-import { createClient } from '@/lib/supabase/server'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Building2, Euro, Landmark, Users } from 'lucide-react'
-import { formatCurrencyEUR, formatDateBR } from '@/lib/formatters'
+import { Building2, Landmark, Users, Wallet } from 'lucide-react'
+import { formatDateBR, formatMoneyFromEUR, getClubCurrency, EUR_TO_BRL_RATE } from '@/lib/formatters'
+
+function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
+  if (!val) return null
+  return Array.isArray(val) ? val[0] || null : val
+}
 
 export default async function FinancesPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id)')
+    .select('id, managers!inner(club_id, clubs(countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -25,7 +26,10 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
     redirect('/saves')
   }
 
-  const userClubId = save.managers[0].club_id
+  const manager: any = save.managers[0]
+  const userClubId = manager.club_id
+  const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
+  const userCurrency = getClubCurrency(userCountryCode)
 
   const [{ data: clubState }, { data: squadWages }, { data: ledger }] = await Promise.all([
     supabase
@@ -64,6 +68,11 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
         </h2>
         <p className="text-muted-foreground mt-1">
           Acompanhe saldo em caixa, folha salarial e movimentações da carreira.
+          {userCurrency === 'BRL' && (
+            <span className="ml-2 text-xs text-primary">
+              Moeda: Real (BRL) • Câmbio: € 1 = R$ {EUR_TO_BRL_RATE.toFixed(2).replace('.', ',')}
+            </span>
+          )}
         </p>
       </div>
 
@@ -71,10 +80,10 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
         <Card className="bg-card/40 border-border">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm text-muted-foreground">Saldo em Caixa</CardTitle>
-            <Euro className="h-4 w-4 text-primary" />
+            <Wallet className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black text-primary">{formatCurrencyEUR(balance)}</div>
+            <div className="text-3xl font-black text-primary">{formatMoneyFromEUR(balance, userCurrency)}</div>
             <p className="text-xs text-muted-foreground mt-1">Disponível para transferências e obras</p>
           </CardContent>
         </Card>
@@ -85,7 +94,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
             <Users className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black">{formatCurrencyEUR(monthlyWageBill)}</div>
+            <div className="text-3xl font-black">{formatMoneyFromEUR(monthlyWageBill, userCurrency)}</div>
             <p className="text-xs text-muted-foreground mt-1">
               {(squadWages || []).length} jogadores no elenco
             </p>
@@ -134,7 +143,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
                   </div>
                   <div className={`font-bold ${entry.amount >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                     {entry.amount >= 0 ? '+' : ''}
-                    {formatCurrencyEUR(entry.amount)}
+                    {formatMoneyFromEUR(entry.amount, userCurrency)}
                   </div>
                 </div>
               ))}

@@ -15,7 +15,7 @@ import {
 import { Eye, Save } from 'lucide-react'
 import { updateSquadStatus } from './actions'
 import { ATTRIBUTE_GROUPS, ATTRIBUTE_LABELS_PT, type PlayerAttributesFM } from '@/lib/constants/football'
-import { formatCurrencyEUR, formatDateBR } from '@/lib/formatters'
+import { formatDateBR, formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
 
 interface Player {
   player_id: string
@@ -48,7 +48,15 @@ function getAttrColor(val: number) {
   return 'text-muted-foreground'
 }
 
-export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Player[]; saveId: string }) {
+export function SquadManager({
+  initialPlayers,
+  saveId,
+  currency = 'EUR',
+}: {
+  initialPlayers: Player[]
+  saveId: string
+  currency?: CurrencyCode
+}) {
   const [players, setPlayers] = useState(initialPlayers)
   const [isSaving, setIsSaving] = useState(false)
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null)
@@ -227,11 +235,11 @@ export function SquadManager({ initialPlayers, saveId }: { initialPlayers: Playe
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-lg bg-muted/30 text-xs">
                 <div>
                   <span className="text-muted-foreground block">Valor</span>
-                  <span className="font-bold">{formatCurrencyEUR(selectedPlayer.players.value)}</span>
+                  <span className="font-bold">{formatMoneyFromEUR(selectedPlayer.players.value, currency)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block">Salário/mês</span>
-                  <span className="font-bold">{formatCurrencyEUR(selectedPlayer.players.wage)}</span>
+                  <span className="font-bold">{formatMoneyFromEUR(selectedPlayer.players.wage, currency)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block">Contrato até</span>

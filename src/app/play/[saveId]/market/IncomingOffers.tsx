@@ -6,17 +6,40 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Check, Inbox, X } from 'lucide-react'
 import { respondOffer } from './actions'
-import { formatCurrencyEUR, formatDateBR } from '@/lib/formatters'
+import {
+  formatDateBR,
+  getClubCurrency,
+  getDualCurrencyDisplay,
+  type CurrencyCode,
+} from '@/lib/formatters'
+
+interface CountryInfo {
+  code?: string | null
+  name?: string | null
+}
 
 interface Offer {
   id: string
   offer_amount: number
   offer_date: string
   players: { first_name: string; last_name: string; position: string; overall: number }
-  buyer_club: { name: string }
+  buyer_club: { name: string; countries?: CountryInfo | CountryInfo[] | null }
 }
 
-export function IncomingOffers({ saveId, offers }: { saveId: string; offers: Offer[] }) {
+function unwrapCountry(c?: CountryInfo | CountryInfo[] | null): CountryInfo | null {
+  if (!c) return null
+  return Array.isArray(c) ? c[0] || null : c
+}
+
+export function IncomingOffers({
+  saveId,
+  offers,
+  userCurrency = 'EUR',
+}: {
+  saveId: string
+  offers: Offer[]
+  userCurrency?: CurrencyCode
+}) {
   const [busyId, setBusyId] = useState<string | null>(null)
 
   if (!offers || offers.length === 0) return null
@@ -35,47 +58,64 @@ export function IncomingOffers({ saveId, offers }: { saveId: string; offers: Off
           <Inbox className="h-5 w-5 text-primary" />
           Propostas Recebidas ({offers.length})
         </CardTitle>
-        <CardDescription>Clubes interessados em contratar jogadores do seu elenco</CardDescription>
+        <CardDescription>
+          Clubes interessados em contratar jogadores do seu elenco
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
-        {offers.map((offer) => (
-          <div
-            key={offer.id}
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-border bg-background/60"
-          >
-            <div className="space-y-0.5 text-sm">
-              <div className="font-bold flex items-center gap-2">
-                <Badge variant="outline">{offer.players.position}</Badge>
-                {offer.players.first_name} {offer.players.last_name}
-                <span className="text-xs text-muted-foreground">(OVR {offer.players.overall})</span>
+        {offers.map((offer) => {
+          const buyerCountry = unwrapCountry(offer.buyer_club?.countries)
+          const buyerCurrency = getClubCurrency(buyerCountry?.code)
+          const money = getDualCurrencyDisplay(offer.offer_amount, buyerCurrency, userCurrency)
+
+          return (
+            <div
+              key={offer.id}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-border bg-background/60"
+            >
+              <div className="space-y-0.5 text-sm">
+                <div className="font-bold flex items-center gap-2 flex-wrap">
+                  <Badge variant="outline">{offer.players.position}</Badge>
+                  {offer.players.first_name} {offer.players.last_name}
+                  <span className="text-xs text-muted-foreground">(OVR {offer.players.overall})</span>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Oferta de{' '}
+                  <span className="text-foreground font-semibold">{offer.buyer_club?.name}</span>
+                  {buyerCountry?.name ? ` (${buyerCountry.name})` : ''} em{' '}
+                  {formatDateBR(offer.offer_date)}
+                </div>
+                <div className="pt-0.5">
+                  <span className="text-primary font-bold text-sm">{money.primary}</span>
+                  {money.converted && (
+                    <div className="text-[11px] text-muted-foreground">
+                      ≈ {money.converted} (conversão automática)
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="text-xs text-muted-foreground">
-                Oferta de <span className="text-foreground font-semibold">{offer.buyer_club?.name}</span> em{' '}
-                {formatDateBR(offer.offer_date)} •{' '}
-                <span className="text-primary font-bold">{formatCurrencyEUR(offer.offer_amount)}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busyId === offer.id}
+                  onClick={() => handleRespond(offer.id, false)}
+                  className="gap-1"
+                >
+                  <X className="h-3.5 w-3.5" /> Recusar
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={busyId === offer.id}
+                  onClick={() => handleRespond(offer.id, true)}
+                  className="gap-1"
+                >
+                  <Check className="h-3.5 w-3.5" /> Aceitar
+                </Button>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busyId === offer.id}
-                onClick={() => handleRespond(offer.id, false)}
-                className="gap-1"
-              >
-                <X className="h-3.5 w-3.5" /> Recusar
-              </Button>
-              <Button
-                size="sm"
-                disabled={busyId === offer.id}
-                onClick={() => handleRespond(offer.id, true)}
-                className="gap-1"
-              >
-                <Check className="h-3.5 w-3.5" /> Aceitar
-              </Button>
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </CardContent>
     </Card>
   )

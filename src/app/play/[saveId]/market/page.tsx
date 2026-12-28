@@ -1,17 +1,23 @@
 import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
+import { getClubCurrency } from '@/lib/formatters'
 import { MarketBrowser } from './MarketBrowser'
 import { IncomingOffers } from './IncomingOffers'
+
+function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
+  if (!val) return null
+  return Array.isArray(val) ? val[0] || null : val
+}
 
 export default async function MarketPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
   const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
-  // Load Save & Manager (ownership verified)
+  // Load Save & Manager (ownership verified) + country code for currency
   const { data: save } = await supabase
     .from('saves')
-    .select('id, market_mode, managers!inner(club_id)')
+    .select('id, market_mode, managers!inner(club_id, clubs(countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -20,7 +26,10 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
     redirect('/saves')
   }
 
-  const userClubId = save.managers[0].club_id
+  const manager: any = save.managers[0]
+  const userClubId = manager.club_id
+  const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
+  const userCurrency = getClubCurrency(userCountryCode)
 
   const [{ data: clubState }, { data: availablePlayers }, { data: incomingOffers }] = await Promise.all([
     supabase
@@ -36,7 +45,7 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
         club_id,
         current_overall,
         players!inner (first_name, last_name, position, age, overall, potential, value),
-        clubs (name)
+        clubs (name, countries(code, name))
       `)
       .eq('save_id', saveId)
       .neq('club_id', userClubId)
@@ -49,7 +58,7 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
         offer_amount,
         offer_date,
         players(first_name, last_name, position, overall),
-        buyer_club:clubs!buyer_club_id(name)
+        buyer_club:clubs!buyer_club_id(name, countries(code, name))
       `)
       .eq('save_id', saveId)
       .eq('seller_club_id', userClubId)
@@ -57,16 +66,21 @@ export default async function MarketPage({ params }: { params: Promise<{ saveId:
       .order('created_at', { ascending: false }),
   ])
 
-  const financeBalance = clubState?.finance_balance || 0
+  const financeBalance = Number(clubState?.finance_balance || 0)
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
-      <IncomingOffers saveId={saveId} offers={(incomingOffers || []) as any} />
+      <IncomingOffers
+        saveId={saveId}
+        offers={(incomingOffers || []) as any}
+        userCurrency={userCurrency}
+      />
       <MarketBrowser
         availablePlayers={(availablePlayers || []) as any}
         saveId={saveId}
         financeBalance={financeBalance}
         marketMode={(save as any).market_mode || 'REALISTIC'}
+        userCurrency={userCurrency}
       />
     </main>
   )

@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-export const uuidSchema = z.string().uuid('Identificador inválido.')
+// Compatível com qualquer UUID aceito pelo Postgres (inclusive IDs de seed fixos)
+const POSTGRES_UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const uuidSchema = z
+  .string()
+  .regex(POSTGRES_UUID_REGEX, 'Identificador inválido.')
 
 export const experienceLevelSchema = z.enum([
   'AMATEUR',
@@ -19,7 +25,9 @@ export const createSaveSchema = z.object({
     .trim()
     .min(3, 'O nome do treinador deve ter pelo menos 3 caracteres.')
     .max(60, 'O nome do treinador deve ter no máximo 60 caracteres.'),
-  nationalityCountryId: z.string().uuid('Selecione uma nacionalidade válida.'),
+  nationalityCountryId: z
+    .string()
+    .regex(POSTGRES_UUID_REGEX, 'Selecione uma nacionalidade válida.'),
   age: z.coerce
     .number()
     .int()
@@ -27,7 +35,9 @@ export const createSaveSchema = z.object({
     .max(80, 'A idade máxima é 80 anos.'),
   experienceLevel: experienceLevelSchema,
   avatarKey: z.string().trim().min(1).max(32).default('tactical-1'),
-  clubId: z.string().uuid('Selecione um clube válido.'),
+  clubId: z
+    .string()
+    .regex(POSTGRES_UUID_REGEX, 'Selecione um clube válido.'),
   difficulty: difficultySchema.default('NORMAL'),
   marketMode: marketModeSchema.default('REALISTIC'),
 })

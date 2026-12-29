@@ -8,13 +8,17 @@ import {
   ArrowRight,
   Building2,
   Calendar,
+  Camera,
   CheckCircle2,
   Globe2,
+  Images,
   Loader2,
   Search,
   Settings2,
   Shield,
+  Shuffle,
   Sliders,
+  Sparkles,
   Trophy,
   Upload,
   User,
@@ -31,10 +35,26 @@ import { ClubCrest } from '@/components/domain/ClubCrest'
 import { ManagerAvatar, ManagerLicenseCard3D } from '@/components/domain/ManagerAvatar'
 import {
   CUSTOM_AVATAR_STORAGE_KEY,
+  DEFAULT_STUDIO_CONFIG,
   encodeProAvatarKey,
+  encodeStudioConfig,
+  generateStudioAvatarDataUri,
   LICENSE_FRAMES,
+  MANAGER_ARCHETYPES,
   MANAGER_PORTRAITS,
+  randomizeStudioConfig,
+  STUDIO_BEARDS,
+  STUDIO_EYES,
+  STUDIO_HAIR_COLORS,
+  STUDIO_HAIRS,
+  STUDIO_MOUTHS,
+  STUDIO_OUTFIT_COLORS,
+  STUDIO_OUTFITS,
+  STUDIO_QUICK_PRESETS,
+  STUDIO_SKIN_TONES,
+  STUDIO_STYLES,
   type LicenseFrame,
+  type StudioCharacterConfig,
 } from '@/lib/avatar/managerAvatar'
 import { createSave } from './actions'
 
@@ -252,11 +272,39 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [experienceLevel, setExperienceLevel] = useState<(typeof EXPERIENCE_OPTIONS)[number]['value']>(
     activeChallenge?.exp || 'SEMI_PRO'
   )
+  const [avatarMode, setAvatarMode] = useState<'studio' | 'portrait' | 'custom'>('studio')
+  const [studioConfig, setStudioConfig] = useState<StudioCharacterConfig>(DEFAULT_STUDIO_CONFIG)
   const [portraitId, setPortraitId] = useState<string>('3')
   const [frameId, setFrameId] = useState<LicenseFrame['id']>('emerald')
+  const [archetypeId, setArchetypeId] = useState<number>(0)
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const avatarKey = encodeProAvatarKey(portraitId, frameId)
+
+  const syncedStudioConfig: StudioCharacterConfig = useMemo(
+    () => ({ ...studioConfig, frame: frameId, archetype: archetypeId }),
+    [studioConfig, frameId, archetypeId]
+  )
+
+  const studioPreviewUri = useMemo(
+    () => generateStudioAvatarDataUri(syncedStudioConfig),
+    [syncedStudioConfig]
+  )
+
+  const activeArchetype = MANAGER_ARCHETYPES[archetypeId] || MANAGER_ARCHETYPES[0]
+
+  const avatarKey =
+    avatarMode === 'studio'
+      ? encodeStudioConfig(syncedStudioConfig)
+      : avatarMode === 'custom' && customPhotoUrl
+      ? encodeProAvatarKey('custom', frameId)
+      : encodeProAvatarKey(portraitId, frameId)
+
+  const activeCardImageSrc =
+    avatarMode === 'studio'
+      ? studioPreviewUri
+      : avatarMode === 'custom' && customPhotoUrl
+      ? customPhotoUrl
+      : (MANAGER_PORTRAITS.find((p) => p.id === portraitId) || MANAGER_PORTRAITS[2]).imageUrl
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -282,7 +330,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
           // ignore storage quota errors
         }
         setCustomPhotoUrl(dataUrl)
-        setPortraitId('custom')
+        setAvatarMode('custom')
       }
       if (typeof reader.result === 'string') {
         img.src = reader.result
@@ -470,13 +518,13 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
               <CardDescription>Defina quem vai comandar a área técnica na sua carreira.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Onze Pro License — Cartão 3D Fotorealista */}
+              {/* Onze Pro Studio — Criador Interativo + Retratos + Minha Foto */}
               <div className="grid gap-6 lg:grid-cols-12 p-4 sm:p-5 rounded-2xl border border-border bg-background/40">
-                <div className="lg:col-span-5 flex flex-col justify-center">
+                <div className="lg:col-span-5 flex flex-col justify-center gap-3">
                   <ManagerLicenseCard3D
-                    portraitId={portraitId}
+                    imageSrc={activeCardImageSrc}
                     frameId={frameId}
-                    customPhotoUrl={customPhotoUrl}
+                    archetype={activeArchetype}
                     managerName={managerName}
                     nationality={selectedNationality?.name}
                     age={age}
@@ -485,32 +533,238 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                   />
                 </div>
 
-                <div className="lg:col-span-7 flex flex-col justify-between space-y-5">
-                  {/* Galeria Fotorealista */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-                        Retrato Oficial de Estúdio
-                      </Label>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoUpload}
-                        className="hidden"
-                      />
-                      <Button
-                        type="button"
-                        variant={portraitId === 'custom' ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="h-7 gap-1.5 text-[11px] font-bold"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        {portraitId === 'custom' ? 'Trocar Minha Foto' : 'Enviar Minha Foto'}
-                      </Button>
-                    </div>
+                <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                  {/* Abas do Estúdio */}
+                  <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-muted/40 border border-border/70">
+                    <button
+                      type="button"
+                      onClick={() => setAvatarMode('studio')}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all ${
+                        avatarMode === 'studio'
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Criar Manager</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAvatarMode('portrait')}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all ${
+                        avatarMode === 'portrait'
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Images className="h-3.5 w-3.5" />
+                      <span>Retratos Pro</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAvatarMode('custom')}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all ${
+                        avatarMode === 'custom'
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>Minha Foto</span>
+                    </button>
+                  </div>
 
+                  {/* ABA 1: CRIAR PERSONAGEM (ESTÚDIO INTERATIVO) */}
+                  {avatarMode === 'studio' && (
+                    <div className="space-y-4">
+                      {/* Estilo Artístico + Aleatorizar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          {STUDIO_STYLES.map((st) => (
+                            <Button
+                              key={st.id}
+                              type="button"
+                              size="sm"
+                              variant={studioConfig.style === st.id ? 'default' : 'outline'}
+                              onClick={() => setStudioConfig((p) => ({ ...p, style: st.id }))}
+                              className="h-7 text-[11px] font-bold"
+                            >
+                              {st.label}
+                            </Button>
+                          ))}
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setStudioConfig((p) => randomizeStudioConfig(p))}
+                          className="h-7 gap-1.5 text-[11px] font-bold"
+                        >
+                          <Shuffle className="h-3.5 w-3.5 text-primary" />
+                          Aleatorizar
+                        </Button>
+                      </div>
+
+                      {/* Presets rápidos de ponto de partida */}
+                      <div className="flex flex-wrap gap-1.5">
+                        {STUDIO_QUICK_PRESETS.map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => setStudioConfig((p) => ({ ...p, ...preset.config }))}
+                            className="text-[10px] font-semibold px-2.5 py-1 rounded-full border border-border bg-card/60 hover:border-primary/60 hover:text-primary transition-colors"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Paletas de Cores: Pele, Cabelo e Traje */}
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Tom de Pele
+                          </Label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {STUDIO_SKIN_TONES.map((tone, idx) => (
+                              <button
+                                key={tone.label}
+                                type="button"
+                                title={tone.label}
+                                onClick={() => setStudioConfig((p) => ({ ...p, skin: idx }))}
+                                style={{ backgroundColor: `#${tone.hex}` }}
+                                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                                  studioConfig.skin === idx
+                                    ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
+                                    : 'border-white/25'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Cor do Cabelo
+                          </Label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {STUDIO_HAIR_COLORS.map((hc, idx) => (
+                              <button
+                                key={hc.label}
+                                type="button"
+                                title={hc.label}
+                                onClick={() => setStudioConfig((p) => ({ ...p, hairColor: idx }))}
+                                style={{ backgroundColor: `#${hc.hex}` }}
+                                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                                  studioConfig.hairColor === idx
+                                    ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
+                                    : 'border-white/25'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Cor do Traje
+                          </Label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {STUDIO_OUTFIT_COLORS.map((oc, idx) => (
+                              <button
+                                key={oc.label}
+                                type="button"
+                                title={oc.label}
+                                onClick={() => setStudioConfig((p) => ({ ...p, outfitColor: idx }))}
+                                style={{ backgroundColor: `#${oc.hex}` }}
+                                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                                  studioConfig.outfitColor === idx
+                                    ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
+                                    : 'border-white/25'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Seletores de Traços */}
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Cabelo</Label>
+                          <select
+                            value={studioConfig.hair}
+                            onChange={(e) => setStudioConfig((p) => ({ ...p, hair: Number(e.target.value) }))}
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                          >
+                            {STUDIO_HAIRS.map((h, idx) => (
+                              <option key={h.label} value={idx}>{h.label}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Barba / Bigode</Label>
+                          <select
+                            value={studioConfig.beard}
+                            onChange={(e) => setStudioConfig((p) => ({ ...p, beard: Number(e.target.value) }))}
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                          >
+                            {STUDIO_BEARDS.map((b, idx) => (
+                              <option key={b.label} value={idx}>{b.label}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Olhos &amp; Óculos</Label>
+                          <select
+                            value={studioConfig.eyes}
+                            onChange={(e) => setStudioConfig((p) => ({ ...p, eyes: Number(e.target.value) }))}
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                          >
+                            {STUDIO_EYES.map((ey, idx) => (
+                              <option key={ey.label} value={idx}>{ey.label}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Expressão</Label>
+                          <select
+                            value={studioConfig.mouth}
+                            onChange={(e) => setStudioConfig((p) => ({ ...p, mouth: Number(e.target.value) }))}
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                          >
+                            {STUDIO_MOUTHS.map((m, idx) => (
+                              <option key={m.label} value={idx}>{m.label}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-2">
+                          <Label className="text-[11px] text-muted-foreground">Traje de Beira de Campo</Label>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            {STUDIO_OUTFITS.map((o, idx) => (
+                              <Button
+                                key={o.label}
+                                type="button"
+                                size="sm"
+                                variant={studioConfig.outfit === idx ? 'default' : 'outline'}
+                                onClick={() => setStudioConfig((p) => ({ ...p, outfit: idx }))}
+                                className="text-[11px] h-8"
+                              >
+                                {o.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ABA 2: RETRATOS FOTOREALISTAS PRONTOS */}
+                  {avatarMode === 'portrait' && (
                     <div className="grid grid-cols-4 gap-2.5">
                       {MANAGER_PORTRAITS.map((preset) => {
                         const active = portraitId === preset.id
@@ -544,11 +798,43 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         )
                       })}
                     </div>
-                  </div>
+                  )}
 
-                  {/* Moldura Metálica da Licença Pro */}
-                  <div className="space-y-2">
-                    <Label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                  {/* ABA 3: UPLOAD DA PRÓPRIA FOTO */}
+                  {avatarMode === 'custom' && (
+                    <div className="flex flex-col items-center justify-center text-center gap-3 p-6 rounded-xl border-2 border-dashed border-border bg-card/40">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="hidden"
+                      />
+                      <div className="w-12 h-12 rounded-full bg-primary/15 text-primary flex items-center justify-center">
+                        <Upload className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-sm">
+                          {customPhotoUrl ? 'Foto carregada na sua Licença Pro!' : 'Use sua própria foto como Manager'}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                          Recorte automático em alta definição. Sua foto aparece no Cartão 3D, no topo do jogo e na lista de carreiras.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="gap-2 font-bold"
+                      >
+                        <Upload className="h-4 w-4" />
+                        {customPhotoUrl ? 'Trocar Minha Foto' : 'Selecionar Foto do Dispositivo'}
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Moldura Metálica da Licença Pro (sempre disponível) */}
+                  <div className="space-y-1.5 pt-2 border-t border-border/60">
+                    <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
                       Acabamento da Licença Pro
                     </Label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -575,6 +861,31 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                       })}
                     </div>
                   </div>
+                </div>
+              </div>
+
+              {/* Filosofia & DNA do Treinador */}
+              <div className="space-y-2">
+                <Label>Filosofia &amp; DNA de Comando (exibido na sua Licença Pro)</Label>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {MANAGER_ARCHETYPES.map((arch) => {
+                    const active = archetypeId === arch.id
+                    return (
+                      <button
+                        key={arch.id}
+                        type="button"
+                        onClick={() => setArchetypeId(arch.id)}
+                        className={`p-3.5 rounded-xl border text-left transition-all ${
+                          active
+                            ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                            : 'border-border bg-background/40 hover:border-primary/40'
+                        }`}
+                      >
+                        <div className="font-bold text-xs">{arch.label}</div>
+                        <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{arch.desc}</p>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
 

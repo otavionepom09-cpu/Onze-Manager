@@ -1,17 +1,19 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   CUSTOM_AVATAR_STORAGE_KEY,
   decodeProAvatarKey,
   LICENSE_FRAMES,
+  MANAGER_ARCHETYPES,
   MANAGER_PORTRAITS,
   type LicenseFrame,
+  type ManagerArchetype,
 } from '@/lib/avatar/managerAvatar'
 
 /**
- * Retrato fotorealista em alta definição do Treinador com acabamento editorial
- * de estádio + moldura metálica da Licença Pro.
+ * Retrato em alta definição do Treinador (Personagem do Estúdio Pro,
+ * Retrato Fotorealista ou Foto Própria) com moldura metálica da Licença Pro.
  */
 export function ManagerAvatar({
   avatarKey,
@@ -24,7 +26,7 @@ export function ManagerAvatar({
   size?: number
   className?: string
 }) {
-  const decoded = decodeProAvatarKey(avatarKey)
+  const decoded = useMemo(() => decodeProAvatarKey(avatarKey), [avatarKey])
   const [storedCustom, setStoredCustom] = useState<string | null>(null)
 
   useEffect(() => {
@@ -52,31 +54,31 @@ export function ManagerAvatar({
         alt="Retrato do Treinador"
         width={size}
         height={size}
-        className="w-full h-full object-cover object-top contrast-[1.06] saturate-[0.95]"
+        className="w-full h-full object-cover object-top contrast-[1.04]"
       />
       {/* Rim-light sutil de estádio */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-emerald-400/10" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-emerald-400/10" />
     </div>
   )
 }
 
 /**
  * Cartão Oficial 3D de Licença Pro do Treinador (estilo FIFA / FM Pro)
- * com inclinação 3D interativa e reflexo holográfico seguindo o mouse.
+ * com inclinação 3D interativa, reflexo holográfico e DNA Técnico ao vivo.
  */
 export function ManagerLicenseCard3D({
-  portraitId,
+  imageSrc,
   frameId,
-  customPhotoUrl,
+  archetype,
   managerName,
   nationality,
   age,
   reputation,
   experienceLabel,
 }: {
-  portraitId: string
+  imageSrc: string
   frameId: LicenseFrame['id']
-  customPhotoUrl?: string | null
+  archetype?: ManagerArchetype
   managerName?: string
   nationality?: string
   age?: string
@@ -85,30 +87,36 @@ export function ManagerLicenseCard3D({
 }) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 30 })
   const frame = LICENSE_FRAMES.find((f) => f.id === frameId) || LICENSE_FRAMES[0]
-  const preset = MANAGER_PORTRAITS.find((p) => p.id === portraitId) || MANAGER_PORTRAITS[2]
-  const src = portraitId === 'custom' && customPhotoUrl ? customPhotoUrl : preset.imageUrl
+  const arch = archetype || MANAGER_ARCHETYPES[0]
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const x = (e.clientX - rect.left) / rect.width
     const y = (e.clientY - rect.top) / rect.height
     setTilt({
-      rx: -(y - 0.5) * 18,
-      ry: (x - 0.5) * 20,
+      rx: -(y - 0.5) * 16,
+      ry: (x - 0.5) * 18,
       gx: Math.round(x * 100),
       gy: Math.round(y * 100),
     })
   }
 
+  const statItems = [
+    { label: 'TAT', val: arch.stats.tat },
+    { label: 'GES', val: arch.stats.ges },
+    { label: 'BAS', val: arch.stats.bas },
+    { label: 'NEG', val: arch.stats.neg },
+  ]
+
   return (
     <div
       onMouseMove={handleMove}
       onMouseLeave={() => setTilt({ rx: 0, ry: 0, gx: 50, gy: 30 })}
-      className="flex flex-col items-center justify-center py-2 select-none"
-      style={{ perspective: '900px' }}
+      className="flex flex-col items-center justify-center py-1 select-none"
+      style={{ perspective: '950px' }}
     >
       <div
-        className={`relative w-full max-w-[270px] rounded-2xl border-2 bg-gradient-to-b ${frame.cardGradient} p-4 shadow-[0_24px_48px_rgba(0,0,0,0.65)] transition-transform duration-150 ease-out overflow-hidden`}
+        className={`relative w-full max-w-[285px] rounded-2xl border-2 bg-gradient-to-b ${frame.cardGradient} p-4 shadow-[0_24px_48px_rgba(0,0,0,0.65)] transition-transform duration-150 ease-out overflow-hidden`}
         style={{
           transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
           transformStyle: 'preserve-3d',
@@ -130,19 +138,24 @@ export function ManagerLicenseCard3D({
               ONZE PRO LICENSE
             </span>
           </div>
-          <span className="text-[10px] font-black px-2 py-0.5 rounded bg-black/50 text-white border border-white/15">
+          <span className="text-[10px] font-black px-2 py-0.5 rounded bg-black/55 text-white border border-white/15">
             REP {reputation ?? 30}
           </span>
         </div>
 
-        {/* Retrato Fotorealista */}
-        <div className={`relative aspect-square w-full rounded-xl overflow-hidden ring-2 ${frame.ringClass} bg-black shadow-inner`}>
+        {/* Retrato / Personagem */}
+        <div className={`relative aspect-square w-full rounded-xl overflow-hidden ring-2 ${frame.ringClass} bg-[#060B12] shadow-inner`}>
           <img
-            src={src}
+            src={imageSrc}
             alt={managerName || 'Treinador'}
-            className="w-full h-full object-cover object-top contrast-[1.06] saturate-[0.95]"
+            className="w-full h-full object-cover object-top contrast-[1.04]"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+          <div className="absolute top-2 right-2">
+            <span className="text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/65 text-white/95 border border-white/15 backdrop-blur-sm">
+              {arch.shortLabel}
+            </span>
+          </div>
           <div className="absolute bottom-2.5 left-3 right-3">
             <div className="font-black text-lg text-white leading-tight truncate drop-shadow">
               {managerName?.trim() || 'Seu Nome Aqui'}
@@ -153,8 +166,24 @@ export function ManagerLicenseCard3D({
           </div>
         </div>
 
+        {/* DNA Técnico do Manager */}
+        <div className="relative mt-3 grid grid-cols-4 gap-1.5 bg-black/35 rounded-xl p-2 border border-white/10">
+          {statItems.map((s) => (
+            <div key={s.label} className="text-center">
+              <div className="text-[9px] font-bold tracking-wider text-slate-400">{s.label}</div>
+              <div className={`text-xs font-black ${frame.accentText}`}>{s.val}</div>
+              <div className="mt-1 h-1 w-full rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${s.val}%`, backgroundColor: frame.swatch }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Rodapé da Carta */}
-        <div className="relative mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[10px]">
+        <div className="relative mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px]">
           <span className="text-slate-400 uppercase tracking-wider font-semibold truncate">
             {experienceLabel || 'Semiprofissional'}
           </span>

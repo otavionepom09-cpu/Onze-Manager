@@ -1,9 +1,8 @@
 /**
- * Onze Manager 3D Studio — Identidade Visual 3D de Corpo Completo + Foto Própria.
+ * Onze Manager 3D Studio — Identidade Visual 3D Realista (Malhas CC0 GLB) + Foto Própria.
  * Codificação compacta em `managers.avatar_key` (máx. 32 chars, ZERO migração SQL):
  *  1) Manager 3D Customizado: "m3:<G><skin><hair><hcol><beard><gl><top><tcol><bot><bcol><shoe><scol>:<frame>:<arch>" (19 chars)
  *  2) Foto Própria do Usuário: "pro:custom:<frame>"
- *  (Mantém retrocompatibilidade com saves antigos "st:..." e "pro:<1..8>:...")
  */
 
 import { createAvatar } from '@dicebear/core'
@@ -32,15 +31,15 @@ export interface ManagerArchetype {
 export interface Manager3DConfig {
   gender: ManagerGender
   skin: number // 0..5
-  hair: number // 0..7 (índice específico do gênero!)
+  hair: number // índice específico do gênero
   hairColor: number // 0..7
-  beard: number // 0..5 (somente masculino; 0 quando feminino)
+  beard: number // 0..4 (somente masculino; 0 quando feminino)
   glasses: number // 0..2
-  top: number // 0..4 (índice específico do gênero!)
+  top: number // índice específico do gênero
   topColor: number // 0..5
-  bottom: number // 0..3 (índice específico do gênero!)
+  bottom: number // índice específico do gênero
   bottomColor: number // 0..4
-  shoes: number // 0..3 (índice específico do gênero!)
+  shoes: number // índice específico do gênero
   shoesColor: number // 0..3
   frame: LicenseFrame['id']
   archetype: number // 0..3
@@ -51,7 +50,7 @@ export const DEFAULT_MANAGER_3D_CONFIG: Manager3DConfig = {
   skin: 2,
   hair: 0,
   hairColor: 0,
-  beard: 1,
+  beard: 0,
   glasses: 0,
   top: 0,
   topColor: 0,
@@ -64,12 +63,12 @@ export const DEFAULT_MANAGER_3D_CONFIG: Manager3DConfig = {
 }
 
 export const SKIN_TONES = [
-  { label: 'Claro', hex: 'f3d2bc' },
-  { label: 'Pêssego', hex: 'e5b694' },
-  { label: 'Moreno Claro', hex: 'd0966b' },
-  { label: 'Moreno', hex: 'b27248' },
-  { label: 'Pardo Escuro', hex: '874e2d' },
-  { label: 'Retinto', hex: '58321e' },
+  { label: 'Claro', hex: 'f3d4be' },
+  { label: 'Pêssego', hex: 'e6b896' },
+  { label: 'Moreno Claro', hex: 'cf956a' },
+  { label: 'Moreno', hex: 'af6f45' },
+  { label: 'Pardo Escuro', hex: '844c2c' },
+  { label: 'Retinto', hex: '56311d' },
 ]
 
 export const HAIR_COLORS = [
@@ -84,24 +83,24 @@ export const HAIR_COLORS = [
 ]
 
 export const TOP_COLORS = [
-  { label: 'Preto Ônix', hex: '141821' },
-  { label: 'Azul Marinho', hex: '1b3152' },
-  { label: 'Grafite', hex: '374151' },
+  { label: 'Preto Ônix', hex: '181d27' },
+  { label: 'Azul Marinho', hex: '1d3557' },
+  { label: 'Grafite', hex: '3f4a59' },
   { label: 'Verde Onze', hex: '065f46' },
   { label: 'Bordô', hex: '701a2a' },
   { label: 'Branco Neve', hex: 'e5e7eb' },
 ]
 
 export const BOTTOM_COLORS = [
-  { label: 'Preto', hex: '12151c' },
-  { label: 'Azul Marinho', hex: '182945' },
-  { label: 'Grafite', hex: '2e3744' },
+  { label: 'Preto', hex: '141820' },
+  { label: 'Azul Marinho', hex: '1a2d4a' },
+  { label: 'Grafite', hex: '333d4b' },
   { label: 'Cáqui / Bege', hex: 'a69076' },
   { label: 'Cinza Claro', hex: '6b7280' },
 ]
 
 export const SHOES_COLORS = [
-  { label: 'Preto', hex: '141418' },
+  { label: 'Preto', hex: '16171d' },
   { label: 'Marrom Couro', hex: '5c341f' },
   { label: 'Branco Pro', hex: 'e5e7eb' },
   { label: 'Esmeralda Sport', hex: '047857' },
@@ -109,39 +108,45 @@ export const SHOES_COLORS = [
 
 export interface HairOption {
   label: string
-  meshType: 'short' | 'fade' | 'buzz' | 'bald' | 'receding' | 'curly' | 'slick' | 'medium' | 'long' | 'bob' | 'bun' | 'ponytail' | 'wavy' | 'pixie'
-  personasHair: 'shortCombover' | 'fade' | 'buzzcut' | 'bald' | 'balding' | 'curlyHighTop' | 'curly' | 'long' | 'bobCut' | 'bobBangs' | 'straightBun' | 'extraLong' | 'sideShave'
+  glbPath: string | null
+  personasHair:
+    | 'shortCombover'
+    | 'fade'
+    | 'buzzcut'
+    | 'bald'
+    | 'curlyHighTop'
+    | 'curly'
+    | 'long'
+    | 'bobCut'
+    | 'bobBangs'
+    | 'straightBun'
+    | 'extraLong'
 }
 
 export const MALE_HAIRS: HairOption[] = [
-  { label: 'Social Clássico', meshType: 'short', personasHair: 'shortCombover' },
-  { label: 'Degradê Moderno', meshType: 'fade', personasHair: 'fade' },
-  { label: 'Penteado p/ Trás', meshType: 'slick', personasHair: 'shortCombover' },
-  { label: 'Raspado Militar', meshType: 'buzz', personasHair: 'buzzcut' },
-  { label: 'Careca', meshType: 'bald', personasHair: 'bald' },
-  { label: 'Entradas Clássicas', meshType: 'receding', personasHair: 'balding' },
-  { label: 'Cacheado Curto', meshType: 'curly', personasHair: 'curlyHighTop' },
-  { label: 'Médio Solto', meshType: 'medium', personasHair: 'curly' },
+  { label: 'Social Curto', glbPath: '/models/hair_short02.glb', personasHair: 'shortCombover' },
+  { label: 'Curto Alinhado', glbPath: '/models/hair_short04.glb', personasHair: 'fade' },
+  { label: 'Careca', glbPath: null, personasHair: 'bald' },
+  { label: 'Afro / Cacheado', glbPath: '/models/hair_afro01.glb', personasHair: 'curlyHighTop' },
+  { label: 'Médio Solto', glbPath: '/models/hair_bob02.glb', personasHair: 'curly' },
 ]
 
 export const FEMALE_HAIRS: HairOption[] = [
-  { label: 'Longo Liso', meshType: 'long', personasHair: 'long' },
-  { label: 'Chanel Moderno', meshType: 'bob', personasHair: 'bobCut' },
-  { label: 'Coque Executivo', meshType: 'bun', personasHair: 'straightBun' },
-  { label: 'Rabo de Cavalo', meshType: 'ponytail', personasHair: 'straightBun' },
-  { label: 'Ondulado nos Ombros', meshType: 'wavy', personasHair: 'extraLong' },
-  { label: 'Cacheado Volumoso', meshType: 'curly', personasHair: 'curly' },
-  { label: 'Curto Pixie', meshType: 'pixie', personasHair: 'bobBangs' },
-  { label: 'Lateral Estilizada', meshType: 'fade', personasHair: 'sideShave' },
+  { label: 'Longo Liso', glbPath: '/models/hair_long01.glb', personasHair: 'long' },
+  { label: 'Chanel Moderno', glbPath: '/models/hair_bob02.glb', personasHair: 'bobCut' },
+  { label: 'Chanel Longo', glbPath: '/models/hair_bob01.glb', personasHair: 'extraLong' },
+  { label: 'Rabo de Cavalo', glbPath: '/models/hair_ponytail01.glb', personasHair: 'straightBun' },
+  { label: 'Trança Elegante', glbPath: '/models/hair_braid01.glb', personasHair: 'straightBun' },
+  { label: 'Afro Volumoso', glbPath: '/models/hair_afro01.glb', personasHair: 'curly' },
+  { label: 'Curto Pixie', glbPath: '/models/hair_short04.glb', personasHair: 'bobBangs' },
 ]
 
 export const MALE_BEARDS = [
   { label: 'Sem Barba', meshType: 'none' as const, personasBeard: null },
+  { label: 'Barba Aparada', meshType: 'short' as const, personasBeard: 'pyramid' as const },
   { label: 'Barba Cheia', meshType: 'full' as const, personasBeard: 'beardMustache' as const },
-  { label: 'Por Fazer', meshType: 'stubble' as const, personasBeard: 'shadow' as const },
   { label: 'Cavanhaque', meshType: 'goatee' as const, personasBeard: 'goatee' as const },
   { label: 'Bigode Clássico', meshType: 'mustache' as const, personasBeard: 'walrus' as const },
-  { label: 'Barba Aparada', meshType: 'short' as const, personasBeard: 'pyramid' as const },
 ]
 
 export const GLASSES_OPTIONS = [
@@ -152,51 +157,45 @@ export const GLASSES_OPTIONS = [
 
 export interface ClothingOption {
   label: string
-  styleType: string
+  glbPath: string
+  underLayerGlb?: string
 }
 
 export const MALE_TOPS: ClothingOption[] = [
-  { label: 'Terno & Gravata', styleType: 'suit' },
-  { label: 'Blazer & Camisa', styleType: 'blazer' },
-  { label: 'Agasalho Técnico', styleType: 'tracksuit' },
-  { label: 'Polo de Treino', styleType: 'polo' },
-  { label: 'Suéter Gola Alta', styleType: 'turtleneck' },
+  { label: 'Blazer Executivo', glbPath: '/models/clothing_jacket.glb', underLayerGlb: '/models/clothing_shirt.glb' },
+  { label: 'Camisa Social', glbPath: '/models/clothing_shirt.glb' },
+  { label: 'Sobretudo Técnico', glbPath: '/models/clothing_trenchcoat.glb', underLayerGlb: '/models/clothing_shirt.glb' },
+  { label: 'Agasalho / Moletom', glbPath: '/models/clothing_hoodie.glb' },
+  { label: 'Camiseta de Treino', glbPath: '/models/clothing_tshirt.glb' },
 ]
 
 export const FEMALE_TOPS: ClothingOption[] = [
-  { label: 'Blazer Alfaiataria', styleType: 'blazer' },
-  { label: 'Terno Feminino', styleType: 'suit' },
-  { label: 'Jaqueta Técnica Pro', styleType: 'tracksuit' },
-  { label: 'Polo Esportiva', styleType: 'polo' },
-  { label: 'Tricô Gola Alta', styleType: 'turtleneck' },
+  { label: 'Blazer Alfaiataria', glbPath: '/models/clothing_jacket.glb', underLayerGlb: '/models/clothing_shirt.glb' },
+  { label: 'Camisa Executiva', glbPath: '/models/clothing_shirt.glb' },
+  { label: 'Sobretudo Elegante', glbPath: '/models/clothing_trenchcoat.glb', underLayerGlb: '/models/clothing_shirt.glb' },
+  { label: 'Moletom Técnico', glbPath: '/models/clothing_hoodie.glb' },
+  { label: 'Blusa Esportiva', glbPath: '/models/clothing_tshirt.glb' },
 ]
 
 export const MALE_BOTTOMS: ClothingOption[] = [
-  { label: 'Calça Social', styleType: 'trousers' },
-  { label: 'Calça Chino', styleType: 'chino' },
-  { label: 'Calça de Agasalho', styleType: 'trackpants' },
-  { label: 'Bermuda de Treino', styleType: 'shorts' },
+  { label: 'Calça Social', glbPath: '/models/clothing_jeans.glb' },
+  { label: 'Bermuda de Treino', glbPath: '/models/clothing_shorts.glb' },
 ]
 
 export const FEMALE_BOTTOMS: ClothingOption[] = [
-  { label: 'Calça Alfaiataria', styleType: 'trousers' },
-  { label: 'Saia Lápis Executiva', styleType: 'skirt' },
-  { label: 'Calça Jogger Pro', styleType: 'trackpants' },
-  { label: 'Calça Slim Social', styleType: 'chino' },
+  { label: 'Calça Alfaiataria', glbPath: '/models/clothing_jeans.glb' },
+  { label: 'Saia Executiva', glbPath: '/models/clothing_skirt.glb' },
+  { label: 'Bermuda Esportiva', glbPath: '/models/clothing_shorts.glb' },
 ]
 
 export const MALE_SHOES: ClothingOption[] = [
-  { label: 'Sapato Social Oxford', styleType: 'dress' },
-  { label: 'Tênis Esportivo Pro', styleType: 'sneaker' },
-  { label: 'Sapatênis Executivo', styleType: 'loafer' },
-  { label: 'Chuteira Society', styleType: 'cleat' },
+  { label: 'Sapato / Tênis Pro', glbPath: '/models/clothing_shoes.glb' },
+  { label: 'Bota Executiva', glbPath: '/models/clothing_boots.glb' },
 ]
 
 export const FEMALE_SHOES: ClothingOption[] = [
-  { label: 'Scarpin / Salto Baixo', styleType: 'heel' },
-  { label: 'Tênis Esportivo Pro', styleType: 'sneaker' },
-  { label: 'Mocassim Executivo', styleType: 'loafer' },
-  { label: 'Bota Curta Social', styleType: 'boot' },
+  { label: 'Sapato / Tênis Pro', glbPath: '/models/clothing_shoes.glb' },
+  { label: 'Bota Curta Social', glbPath: '/models/clothing_boots.glb' },
 ]
 
 export function getGenderOptions(gender: ManagerGender) {
@@ -288,8 +287,8 @@ export const LICENSE_FRAMES: LicenseFrame[] = [
 export const CUSTOM_AVATAR_STORAGE_KEY = 'onze_manager_custom_photo'
 
 /**
- * Perfil físico e visual derivado dinamicamente da idade (20 a 80 anos).
- * Altera postura, porte do tronco, maturidade e grisalho natural no modelo 3D.
+ * Perfil físico e de morph targets derivado dinamicamente da idade (20 a 80 anos).
+ * Controla diretamente `age_old`, `muscle_max`, `weight_max` e grisalho natural no GLB real.
  */
 export function getAgeVisualProfile(rawAge: number) {
   const age = Math.max(20, Math.min(80, Number.isFinite(rawAge) ? rawAge : 35))
@@ -300,22 +299,17 @@ export function getAgeVisualProfile(rawAge: number) {
   else if (age >= 48) stageLabel = 'Porte Experiente'
   else if (age >= 33) stageLabel = 'Auge Profissional'
 
-  // Transformação anatômica progressiva e realista
-  const torsoWidth = 0.94 + t * 0.16 // mais esguio aos 20, mais robusto aos 60-80
-  const bellyDepth = 0.92 + Math.pow(t, 1.35) * 0.34 // abdômen atlético aos 20, mais maduro aos 65+
-  const shoulderScale = 1.02 - Math.max(0, t - 0.55) * 0.12 // ombros firmes até ~53, leve relaxamento na velhice
-  const postureLean = Math.max(0, t - 0.45) * 0.085 // postura ereta jovem -> leve inclinação veterana
-  const heightScale = 1.01 - Math.max(0, t - 0.6) * 0.045
+  const ageOldMorph = Math.max(0, Math.min(0.95, (age - 28) / 50))
+  const muscleMorph = Math.max(0, 0.42 * (1 - t * 1.35))
+  const weightMorph = Math.max(0, Math.min(0.38, (age - 34) / 110))
   const grayBlend = age <= 45 ? 0 : Math.min(0.88, ((age - 45) / 30) * 0.88)
 
   return {
     age,
     stageLabel,
-    torsoWidth,
-    bellyDepth,
-    shoulderScale,
-    postureLean,
-    heightScale,
+    ageOldMorph,
+    muscleMorph,
+    weightMorph,
     grayBlend,
   }
 }
@@ -449,7 +443,7 @@ export function generate2DAvatarFrom3D(config: Manager3DConfig, age = 35): strin
     mouth: [config.gender === 'F' ? 'smile' : 'smirk'],
     facialHair: beard.personasBeard ? [beard.personasBeard] : undefined,
     facialHairProbability: beard.personasBeard ? 100 : 0,
-    body: [config.top === 2 ? 'checkered' : config.gender === 'F' ? 'rounded' : 'squared'],
+    body: [config.top === 3 ? 'checkered' : config.gender === 'F' ? 'rounded' : 'squared'],
     clothingColor: [topColor.hex],
     nose: ['mediumRound'],
   }).toDataUri()

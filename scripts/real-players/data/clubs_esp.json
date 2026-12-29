@@ -1,0 +1,1502 @@
+[
+  {
+    "id": "2ac537e5-208f-4d82-8298-6321fcbb9c13",
+    "name": "Real Madrid",
+    "short_name": "RMA",
+    "reputation": 95,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "0b274cea-f444-4905-856f-72575fce3d5f",
+    "name": "Barcelona",
+    "short_name": "FCB",
+    "reputation": 93,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "c7ca3f51-a6a2-4d3c-9d66-d2c4d957c577",
+    "name": "Atlético de Madrid",
+    "short_name": "ATM",
+    "reputation": 88,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "cef6a847-52e4-44be-a0f1-bc75f4504e9c",
+    "name": "Athletic Club",
+    "short_name": "ATH",
+    "reputation": 81,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "ec16dad3-00ed-41e1-a016-dd95501e98c1",
+    "name": "Real Sociedad",
+    "short_name": "RSO",
+    "reputation": 80,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "51429c07-155d-4715-94b4-32e73e611c0f",
+    "name": "Villarreal",
+    "short_name": "VIL",
+    "reputation": 79,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "abe97203-eb60-40e2-bac6-b5a9072e2e74",
+    "name": "Real Betis",
+    "short_name": "BET",
+    "reputation": 79,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "ac91471e-1591-4040-9b7c-4bd4f30780c5",
+    "name": "Sevilla",
+    "short_name": "SEV",
+    "reputation": 78,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "8d2bba11-3949-4de8-bbdf-9db26de10f40",
+    "name": "Girona",
+    "short_name": "GIR",
+    "reputation": 78,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "1133554b-8845-4934-8433-f68d0d454686",
+    "name": "Valencia",
+    "short_name": "VAL",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "06676533-6081-454c-bc63-d3dd716518ce",
+    "name": "Celta de Vigo",
+    "short_name": "CEL",
+    "reputation": 73,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "c22062e9-1c3b-4d51-b16b-d1640cc83716",
+    "name": "Osasuna",
+    "short_name": "OSA",
+    "reputation": 72,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "05a87973-76ad-4a29-bb52-a7bd0f28b37b",
+    "name": "Mallorca",
+    "short_name": "MLL",
+    "reputation": 71,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "a3749c43-e20c-432a-a6cb-f1bd019ba105",
+    "name": "Getafe",
+    "short_name": "GET",
+    "reputation": 71,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "b9b1255b-e5e2-4f4a-825c-d485518f42e7",
+    "name": "Rayo Vallecano",
+    "short_name": "RAY",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "0c616a73-f00e-4964-a5d9-36f082248043",
+    "name": "Espanyol",
+    "short_name": "ESP",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "a2a5ba07-0ff0-4c30-b7f1-84dc9879bc9b",
+    "name": "Granada",
+    "short_name": "GRA",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "bb2bde08-19b7-4c03-8ea4-b0d3838b0be8",
+    "name": "Alavés",
+    "short_name": "ALA",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "bd2513cb-7769-4842-8175-62c47d27016a",
+    "name": "Las Palmas",
+    "short_name": "LPA",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "1e0b6b12-bba4-4986-a87b-c2a9cfa7e535",
+    "name": "Almería",
+    "short_name": "ALM",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "43a3abb3-1966-48dd-9548-25e6a3fc0a82",
+    "name": "Cádiz",
+    "short_name": "CAD",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "2206266d-2590-4251-8e98-b145e4791140",
+    "name": "Elche",
+    "short_name": "ELC",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "675b1ae3-af30-40d8-92f8-c23ec35755dc",
+    "name": "Levante",
+    "short_name": "LEV",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "84726bed-5fdd-4fa2-8aca-e4a2d9d232fe",
+    "name": "Leganés",
+    "short_name": "LEG",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "01fecaf5-2af2-4bd8-927c-adc7caf9e485",
+    "name": "Real Valladolid",
+    "short_name": "VLL",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "3aa0e609-770c-4d2c-ba2b-a59026da466e",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "LaLiga",
+      "tier": 1
+    }
+  },
+  {
+    "id": "96331f49-e4c7-4228-b536-3c6758b3e353",
+    "name": "Eibar",
+    "short_name": "EIB",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "a27dd82b-492d-4b14-9451-319ff32caeaf",
+    "name": "Real Oviedo",
+    "short_name": "OVI",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "c8d2808b-70aa-4b3f-8123-9f670fd65f27",
+    "name": "Sporting Gijón",
+    "short_name": "SPO",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "70b96e7d-40ec-46e6-abfb-6034b8378a8f",
+    "name": "Racing Santander",
+    "short_name": "RAC",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "57dab9c7-7a6d-442b-932c-f05d8c7c12a0",
+    "name": "Real Zaragoza",
+    "short_name": "ZAR",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "2ee4bce1-bf78-496a-a5e2-d5c016fdccbf",
+    "name": "Deportivo La Coruña",
+    "short_name": "DEP",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "3a6b9d3d-ba2c-40e9-a5b5-7fbde85c4901",
+    "name": "Málaga",
+    "short_name": "MAL",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "3ad38b95-7970-412b-a9ef-03e9d4edd551",
+    "name": "Huesca",
+    "short_name": "HUE",
+    "reputation": 64,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "3926c19c-f8ca-4ae1-99d5-8613f32c038e",
+    "name": "Tenerife",
+    "short_name": "TEN",
+    "reputation": 64,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "269ea787-9808-4ba1-b20b-a398e1c5a190",
+    "name": "Albacete",
+    "short_name": "ALB",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "2a378a2d-5841-4fa4-a928-9ea905af4c1a",
+    "name": "Burgos",
+    "short_name": "BUR",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "889b49c3-37f3-471a-a899-5889389f512e",
+    "name": "Cartagena",
+    "short_name": "CAR",
+    "reputation": 62,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "03d3d9cc-4b0a-45c5-955e-05382d970df9",
+    "name": "Mirandés",
+    "short_name": "MIR",
+    "reputation": 62,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "cab9fac3-73f0-4414-8988-cce61d34086d",
+    "name": "Córdoba",
+    "short_name": "COR",
+    "reputation": 62,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "5452dbc6-f3c1-4317-a468-c45419a8eb22",
+    "name": "Castellón",
+    "short_name": "CAS",
+    "reputation": 62,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "5f53ffef-340c-4b32-a4e6-2936c489f0d7",
+    "name": "Racing Ferrol",
+    "short_name": "RFE",
+    "reputation": 61,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "6640c221-f295-4c90-a99d-dda81dec53b3",
+    "name": "Eldense",
+    "short_name": "ELD",
+    "reputation": 60,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "8afb765c-306b-4823-acde-f8c67bf86f67",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda División",
+      "tier": 2
+    }
+  },
+  {
+    "id": "c3455605-3014-4bdd-9a06-50dcdf966adf",
+    "name": "Ponferradina",
+    "short_name": "PON",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "e7c8cae1-996d-45b0-8fec-11d45f600a60",
+    "name": "Real Murcia",
+    "short_name": "RMU",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "79225865-2c9d-46f1-b487-7d00ca762421",
+    "name": "Andorra",
+    "short_name": "AND",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "bcd0b7e8-9965-4950-bba1-ff36d4a01a0a",
+    "name": "Ibiza",
+    "short_name": "IBZ",
+    "reputation": 57,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "a307532b-9256-4b76-8a1a-3a805a363df4",
+    "name": "Hércules",
+    "short_name": "HER",
+    "reputation": 57,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "1304b50c-6640-4a11-9c7d-7d3b53946f0f",
+    "name": "Nàstic de Tarragona",
+    "short_name": "NAS",
+    "reputation": 57,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "f8e039da-9c33-4527-8f79-62eafb0e667b",
+    "name": "Alcorcón",
+    "short_name": "ALC",
+    "reputation": 57,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "4f9301a8-0a47-43fd-9506-0ebc65c2690b",
+    "name": "Lugo",
+    "short_name": "LUG",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "31d054c3-e6f7-4f32-aaec-0035e057d2f9",
+    "name": "Amorebieta",
+    "short_name": "AMO",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "57b6c1b3-5f66-44c9-9ffa-35d82f0df0e1",
+    "name": "Recreativo Huelva",
+    "short_name": "REC",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "43f92a49-8f04-4640-9c9d-8ab0854b6732",
+    "name": "Cultural Leonesa",
+    "short_name": "CUL",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "71e36a85-8826-42b7-a1b9-e24890d22efa",
+    "name": "Fuenlabrada",
+    "short_name": "FUE",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "34f32086-61ce-423c-af50-5389e98c9d3e",
+    "name": "Ceuta",
+    "short_name": "CEU",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "4f1593d2-f4bb-4f8a-9f7f-56e43127743b",
+    "name": "Marbella",
+    "short_name": "MAR",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "432a57a9-a1c1-4c8c-b192-b9fecbc7fd81",
+    "name": "Algeciras",
+    "short_name": "ALG",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "e80bce2a-3dc2-4a44-991e-a06859d77ea7",
+    "name": "Real Unión",
+    "short_name": "RUN",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "36fa3f57-9db6-456f-8b1a-0f7346680251",
+    "name": "Antequera",
+    "short_name": "ANT",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "5dfc7161-0429-42af-8ea7-b812c10f0765",
+    "name": "Unionistas",
+    "short_name": "UNI",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "39f59a8e-ff57-487d-8f08-a1dc2ee0e36b",
+    "name": "Barakaldo",
+    "short_name": "BAR",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "659bdc9f-e758-4a85-8235-e45fbd2787a9",
+    "name": "Sestao River",
+    "short_name": "SES",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "7acc56a5-6ed6-4ec1-b61a-5830f1d2af9f",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Primera Federación",
+      "tier": 3
+    }
+  },
+  {
+    "id": "111a887f-def0-4afd-ae84-bd0bcafce841",
+    "name": "Numancia",
+    "short_name": "NUM",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "124683ce-2c49-41f0-95cb-af0b0a4ed7b2",
+    "name": "Sabadell",
+    "short_name": "SAB",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "41519ea2-9dfc-4775-aa21-5782fb25b274",
+    "name": "Logroñés",
+    "short_name": "LOG",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "b6526cec-12ab-4938-b565-94d251b5d3e6",
+    "name": "Pontevedra",
+    "short_name": "PTV",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "72b3d3a4-b258-4770-9fcf-00e0f7ac02cf",
+    "name": "UCAM Murcia",
+    "short_name": "UCA",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "ac6e6298-de62-47ab-80c7-a979a7fc27cc",
+    "name": "Salamanca UDS",
+    "short_name": "SAL",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "4ce7e53e-64c0-47d1-b503-6c18930a14d3",
+    "name": "Europa",
+    "short_name": "EUR",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "d7f7073c-ea76-40c3-8524-561132ddbc55",
+    "name": "Sant Andreu",
+    "short_name": "SAD",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "cc8a435e-7ee5-471f-9943-94a6333ea636",
+    "name": "Lleida",
+    "short_name": "LLE",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "3c31ac08-facc-436b-9730-01e39024168a",
+    "name": "Xerez CD",
+    "short_name": "XER",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "60a21812-f454-4d47-8438-56dec3b3f976",
+    "name": "Linares",
+    "short_name": "LIN",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "d2264747-58db-4c53-9cbf-78c1eaac2605",
+    "name": "Rayo Majadahonda",
+    "short_name": "RMJ",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "54193c90-6957-41b0-9b41-62396f4fc372",
+    "name": "San Fernando",
+    "short_name": "SFE",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "a00cf7b1-1acb-4355-a27c-91f48a1e4be1",
+    "name": "Real Avilés",
+    "short_name": "AVI",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "32fbd3f7-0415-4aae-a3cf-237f7014f6e8",
+    "name": "Talavera",
+    "short_name": "TAL",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "f99021d2-4236-4779-955c-8b3adf330686",
+    "name": "Arenas Getxo",
+    "short_name": "ARE",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "1438ac55-1da3-4d25-bff9-00bd92eac680",
+    "name": "Compostela",
+    "short_name": "COM",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "fd24e150-4c1f-494e-8e96-8b19cb12e7ef",
+    "name": "Badalona Futur",
+    "short_name": "BAD",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "aef72aed-b7ff-4d0a-8522-fed621e371a2",
+    "name": "Tudelano",
+    "short_name": "TUD",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "3f7cf411-ece0-4731-9081-61ddff866913",
+    "name": "Utebo",
+    "short_name": "UTE",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "56f5a0b3-1c75-48fa-ba9b-47cafba4a51c",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Segunda Federación",
+      "tier": 4
+    }
+  },
+  {
+    "id": "3b7e9749-ff1c-415f-a370-2fa30f7fd573",
+    "name": "Badajoz",
+    "short_name": "BDJ",
+    "reputation": 46,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "13aaeecd-32d1-4688-a9dd-94cec644e528",
+    "name": "Real Jaén",
+    "short_name": "JAE",
+    "reputation": 45,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "901926a5-28e9-45c2-b482-bb4de04179b9",
+    "name": "Toledo",
+    "short_name": "TOL",
+    "reputation": 45,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "8aa7641a-f21e-497a-9cf8-c30ad58bb765",
+    "name": "Mérida UD",
+    "short_name": "MER",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "0baf22f9-42f4-462c-98e6-0b9811b044e0",
+    "name": "Recreativo Granada B",
+    "short_name": "RGR",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "73548f1b-bec8-4eee-829e-807274807595",
+    "name": "Ourense CF",
+    "short_name": "OUR",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "513781ba-8c6c-4402-8306-6c53ffc4e398",
+    "name": "Portugalete",
+    "short_name": "PTG",
+    "reputation": 43,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "31b94014-42d4-4c1e-83bd-378d0ecde5fe",
+    "name": "Alcalá",
+    "short_name": "ALC",
+    "reputation": 43,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "27b766a0-3257-4435-8661-5cb063b8daff",
+    "name": "Extremadura",
+    "short_name": "EXT",
+    "reputation": 43,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "d0868286-8662-4d4a-afae-6efdbdbe9152",
+    "name": "Atlético Saguntino",
+    "short_name": "SAG",
+    "reputation": 43,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "875bb653-5757-4823-8812-81072cb0ba74",
+    "name": "Poblense",
+    "short_name": "POB",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "5fe98cd5-9b8b-4320-98d2-fc1e4f62adba",
+    "name": "Formentera",
+    "short_name": "FRM",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "788a0b78-c97b-4408-926e-861e11c41672",
+    "name": "Tamaraceite",
+    "short_name": "TAM",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "1e585077-0513-437c-a502-5a222deba049",
+    "name": "Beasain",
+    "short_name": "BEA",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "524a0325-1926-4314-9b32-1282e5c154b8",
+    "name": "Arosa",
+    "short_name": "ARO",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "46d2ae79-752f-49f5-8798-744f22e836f4",
+    "name": "Manchego",
+    "short_name": "MAN",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "c3c8a3d2-6984-4153-8d4a-ca2d055d28ce",
+    "name": "Palencia",
+    "short_name": "PAL",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  },
+  {
+    "id": "71e009ec-6195-42a2-a247-f3a0ebad2eed",
+    "name": "Caudal Deportivo",
+    "short_name": "CAU",
+    "reputation": 42,
+    "country_id": "11111111-1111-1111-1111-111111111102",
+    "default_competition_id": "df535c05-d134-4eb2-9257-563384dadf02",
+    "countries": {
+      "code": "ESP"
+    },
+    "competitions": {
+      "name": "Tercera Federación",
+      "tier": 5
+    }
+  }
+]

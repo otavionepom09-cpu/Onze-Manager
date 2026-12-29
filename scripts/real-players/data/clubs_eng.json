@@ -1,0 +1,1742 @@
+[
+  {
+    "id": "8cc1ed79-87fe-477a-bb2e-6a7ade56490d",
+    "name": "Manchester City",
+    "short_name": "MCI",
+    "reputation": 96,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "654b4f7d-4e75-4448-8fe8-3e9f55491138",
+    "name": "Arsenal",
+    "short_name": "ARS",
+    "reputation": 93,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "111aec43-4469-4700-a9fa-a8e1004f6c80",
+    "name": "Liverpool",
+    "short_name": "LIV",
+    "reputation": 93,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "03ccecd6-4ca2-47d0-987b-8f32aa596504",
+    "name": "Manchester United",
+    "short_name": "MUN",
+    "reputation": 89,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "92fa4b58-90b4-4c0e-9e94-82181959615f",
+    "name": "Chelsea",
+    "short_name": "CHE",
+    "reputation": 88,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "975bfe52-effd-4864-89d7-99bacd571f61",
+    "name": "Tottenham Hotspur",
+    "short_name": "TOT",
+    "reputation": 86,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "19f9e655-0bfd-4c4e-af34-4b88085b2e78",
+    "name": "Newcastle United",
+    "short_name": "NEW",
+    "reputation": 85,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "c416d097-9711-476d-8665-83a420aa05b4",
+    "name": "Aston Villa",
+    "short_name": "AVL",
+    "reputation": 84,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "ac83af01-e029-484f-ba4a-94026214b10c",
+    "name": "Brighton",
+    "short_name": "BHA",
+    "reputation": 80,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "cdfa53cc-3651-4ea7-8979-2b3e47f0bff6",
+    "name": "West Ham United",
+    "short_name": "WHU",
+    "reputation": 79,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "1e4384c2-5eb2-4036-8c68-40df17978ea2",
+    "name": "Brentford",
+    "short_name": "BRE",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "57d9fd94-8bd4-4abb-bc79-ca588c56a9b6",
+    "name": "Fulham",
+    "short_name": "FUL",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "575b1545-74fd-40d8-8780-eda099b1a5cd",
+    "name": "Crystal Palace",
+    "short_name": "CRY",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "74d608e7-7269-43e1-91ec-399c9522a52a",
+    "name": "Everton",
+    "short_name": "EVE",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "94782e1f-4382-4e77-b58a-3e37b2f73b44",
+    "name": "Nottingham Forest",
+    "short_name": "NFO",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "ffdba80b-bc37-4a03-89d6-4a41630efea9",
+    "name": "Wolverhampton",
+    "short_name": "WOL",
+    "reputation": 75,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "99972f5e-992e-454a-905f-de7c94bc594f",
+    "name": "Bournemouth",
+    "short_name": "BOU",
+    "reputation": 75,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "44793ead-d4dd-4df8-97ce-02d3e093903c",
+    "name": "Leicester City",
+    "short_name": "LEI",
+    "reputation": 74,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "d7f68b62-89f1-4f64-bd4e-c28498070968",
+    "name": "Leeds United",
+    "short_name": "LEE",
+    "reputation": 73,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "b1755aba-e7b0-40fa-9363-3190850833a6",
+    "name": "Sheffield United",
+    "short_name": "SHU",
+    "reputation": 72,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "526f0705-e692-4e6d-98bf-1925809c74f7",
+    "name": "Burnley",
+    "short_name": "BUR",
+    "reputation": 72,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "e93a4f1f-ae0e-47f2-b2a9-d34bce635531",
+    "name": "Sunderland",
+    "short_name": "SUN",
+    "reputation": 71,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "b73e3d63-35be-4912-9865-6114fabb8e7c",
+    "name": "Southampton",
+    "short_name": "SOU",
+    "reputation": 71,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "6408ae8c-760c-4842-8383-e54f8c703d46",
+    "name": "Luton Town",
+    "short_name": "LUT",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "9839449e-6616-40ef-83d0-0e94aee7bfbf",
+    "name": "Norwich City",
+    "short_name": "NOR",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "82fa8957-8369-4f6e-bbbe-96350db0282d",
+    "name": "Middlesbrough",
+    "short_name": "MID",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "954e3fbe-5dc2-417b-aa09-c1309f0978a4",
+    "name": "West Bromwich Albion",
+    "short_name": "WBA",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "614d7987-1d76-4c17-9d77-dfae5af3227e",
+    "name": "Ipswich Town",
+    "short_name": "IPS",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "d9579683-19be-4043-9085-3bc62df89ff0",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Premier League",
+      "tier": 1
+    }
+  },
+  {
+    "id": "89a66829-ec51-491c-87ce-128d7a9db245",
+    "name": "Coventry City",
+    "short_name": "COV",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "c3b36e4a-e419-4c2e-8d0c-3facac6473fb",
+    "name": "Watford",
+    "short_name": "WAT",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "6dde17de-10f2-42df-b3da-f33396084c7f",
+    "name": "Blackburn Rovers",
+    "short_name": "BLB",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "5e50c156-72eb-4adb-99f4-d7211237d4ec",
+    "name": "Hull City",
+    "short_name": "HUL",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "d3933d02-7adb-4882-98a9-c1f12d212b65",
+    "name": "Stoke City",
+    "short_name": "STK",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "5412c1b7-253f-418c-bf0d-1e218140c35f",
+    "name": "Bristol City",
+    "short_name": "BRC",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "0a4a06b5-4183-45ad-9eee-bf1554514d05",
+    "name": "Swansea City",
+    "short_name": "SWA",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "609d03bb-b8f6-435a-a2e1-134df01116fc",
+    "name": "Sheffield Wednesday",
+    "short_name": "SHW",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "68caaed0-a96e-4dc0-8976-2c529bb2d027",
+    "name": "Cardiff City",
+    "short_name": "CAR",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "c7feae56-2650-4c57-b8b8-ca348e5943e4",
+    "name": "Millwall",
+    "short_name": "MIL",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "6adf7bd0-ed01-4a43-a5cf-89aeb9348722",
+    "name": "Preston North End",
+    "short_name": "PNE",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "d9ecc6d5-f5f3-4d18-849d-5029c2e3481e",
+    "name": "Queens Park Rangers",
+    "short_name": "QPR",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "932e27e2-b483-4892-b4e7-a04151877c4b",
+    "name": "Derby County",
+    "short_name": "DER",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "97eaf387-e477-49be-90ba-c8e5707b29b8",
+    "name": "Birmingham City",
+    "short_name": "BIR",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "283db711-dfef-4f0a-8a0e-637297ff07d3",
+    "name": "Portsmouth",
+    "short_name": "POR",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "5889d2da-f088-402a-b9f9-84e0ff006491",
+    "name": "Plymouth Argyle",
+    "short_name": "PLY",
+    "reputation": 64,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "1c7b3df2-95ab-4d9d-86ef-929c9a583de3",
+    "name": "Oxford United",
+    "short_name": "OXF",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9e0ba4ac-a6f4-46cd-9b1c-d8d05e468a19",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "Championship",
+      "tier": 2
+    }
+  },
+  {
+    "id": "8498531f-8e9e-42f6-af83-3bcc9242dee6",
+    "name": "Wrexham",
+    "short_name": "WRX",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "b7f85935-248a-4886-8fc4-dc05f587f855",
+    "name": "Huddersfield Town",
+    "short_name": "HUD",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "bca2b701-df4a-412f-84d8-ce929674f684",
+    "name": "Bolton Wanderers",
+    "short_name": "BOL",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "11656d9f-b366-420a-9048-e44533a15d28",
+    "name": "Charlton Athletic",
+    "short_name": "CHA",
+    "reputation": 62,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "8eab7aa2-f3c1-4119-85b4-87232d7bb241",
+    "name": "Rotherham United",
+    "short_name": "ROT",
+    "reputation": 62,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "fbfa9a83-41c3-4175-b7f3-030186faf91d",
+    "name": "Peterborough United",
+    "short_name": "PET",
+    "reputation": 61,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "079ac2ed-949d-4e74-afa9-96b27ab761aa",
+    "name": "Wigan Athletic",
+    "short_name": "WIG",
+    "reputation": 61,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "17799f1a-6bed-4748-9fd5-c8c9c2e73717",
+    "name": "Blackpool",
+    "short_name": "BLP",
+    "reputation": 61,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "02048ace-a12d-457b-8685-b633a769b49d",
+    "name": "Barnsley",
+    "short_name": "BAR",
+    "reputation": 61,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "bb772159-5ec0-4200-94fe-ae4427b47532",
+    "name": "Reading",
+    "short_name": "REA",
+    "reputation": 61,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "0261b583-4b33-436e-8548-4335e65cddad",
+    "name": "Wycombe Wanderers",
+    "short_name": "WYC",
+    "reputation": 60,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "3d6dc546-a32b-48be-aeba-09d2d144b83f",
+    "name": "Stockport County",
+    "short_name": "STP",
+    "reputation": 60,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "17bc66d8-6c02-4b0c-ac82-34f2f5899f85",
+    "name": "Bristol Rovers",
+    "short_name": "BRR",
+    "reputation": 59,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "f49c9295-d4c2-4518-966f-ab2caaf17605",
+    "name": "Lincoln City",
+    "short_name": "LIN",
+    "reputation": 59,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "069196fc-c2bb-402a-9817-4955f6911c2f",
+    "name": "Exeter City",
+    "short_name": "EXE",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "79657b07-32b9-4f13-97be-ef7805e53acf",
+    "name": "Mansfield Town",
+    "short_name": "MAN",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "c1f277f1-f809-402c-b071-59c05ce1ce9d",
+    "name": "Leyton Orient",
+    "short_name": "LEY",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "c58789e3-7309-4bdb-b20c-06750fc58e18",
+    "name": "Stevenage",
+    "short_name": "STE",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "07fb8803-0124-44ec-8bbc-29a0988546da",
+    "name": "Northampton Town",
+    "short_name": "NTH",
+    "reputation": 57,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "18575e16-30a5-43f6-8c99-166da6118dde",
+    "name": "Shrewsbury Town",
+    "short_name": "SHR",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "63551219-241f-4cac-b2bf-d4b7b4e66d46",
+    "name": "Burton Albion",
+    "short_name": "BRT",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "ca076124-f00c-416f-946e-5ab141bdffb2",
+    "name": "Bradford City",
+    "short_name": "BRA",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "a9ae5075-d44a-4a52-a527-c4da2f60f5f3",
+    "name": "Cambridge United",
+    "short_name": "CAM",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "7e283f88-895a-4d89-9d9e-cf0f6ea28b20",
+    "name": "Notts County",
+    "short_name": "NTC",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "9c9e88ee-1d24-41df-92be-34ca0face56f",
+    "name": "Crawley Town",
+    "short_name": "CRA",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "9c2c8dd0-e141-4a00-906c-15ef584ebc01",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League One",
+      "tier": 3
+    }
+  },
+  {
+    "id": "41643dc1-b9fd-4525-a9f8-dc34e65cd345",
+    "name": "Port Vale",
+    "short_name": "PVA",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "39c62712-97d8-416b-9a1b-9a05fd2ad611",
+    "name": "MK Dons",
+    "short_name": "MKD",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "935ecd87-d213-4200-836c-f7255465574a",
+    "name": "Doncaster Rovers",
+    "short_name": "DON",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "4bb7130b-4e82-452f-b9a8-d1f8d3b1283a",
+    "name": "Gillingham",
+    "short_name": "GIL",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "8482ee55-908e-4574-ab37-992f36d89cf6",
+    "name": "AFC Wimbledon",
+    "short_name": "WIM",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "b05a4829-e59c-446a-87e1-603168cafc8f",
+    "name": "Chesterfield",
+    "short_name": "CHS",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "c5195e3c-b29a-46a9-857b-1f2ea644363c",
+    "name": "Walsall",
+    "short_name": "WAL",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "eb35f59a-b273-4874-9422-b172e402bfbb",
+    "name": "Cheltenham Town",
+    "short_name": "CHT",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "4f151ba5-d73c-4108-bffe-ea96aa1bb27d",
+    "name": "Swindon Town",
+    "short_name": "SWI",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "84ec172c-671e-4c63-8043-587264be5910",
+    "name": "Crewe Alexandra",
+    "short_name": "CRE",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "da006cad-0f17-47af-b71c-9a002c8d3445",
+    "name": "Carlisle United",
+    "short_name": "CRL",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "20c40938-0b8a-4ee4-a7e5-4a5daa04b035",
+    "name": "Fleetwood Town",
+    "short_name": "FLE",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "7dfae290-15b6-448a-b751-4787eadda3ad",
+    "name": "Salford City",
+    "short_name": "SAL",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "7ffd8ca1-74bd-4b4d-9447-8de2be59adea",
+    "name": "Colchester United",
+    "short_name": "COL",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "8f5c428b-6506-49ec-9209-b8e3960a3ca2",
+    "name": "Grimsby Town",
+    "short_name": "GRI",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "5c0a9a06-56ec-4815-8d43-616063ea83ef",
+    "name": "Tranmere Rovers",
+    "short_name": "TRA",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "28ca3ca2-e468-481b-8f8f-db5a1acc1170",
+    "name": "Barrow",
+    "short_name": "BRW",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "394fc5fc-7a3f-4e28-91e3-ec4f3cf2fe8d",
+    "name": "Newport County",
+    "short_name": "NPT",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "8e1681f9-6641-486c-9d06-dd04ee7c5dcd",
+    "name": "Harrogate Town",
+    "short_name": "HAR",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "b9572f92-133a-4853-829b-0268e366824d",
+    "name": "Accrington Stanley",
+    "short_name": "ACC",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "7a0ba98d-fac9-493b-b950-165f2b2d37d0",
+    "name": "Forest Green Rovers",
+    "short_name": "FGR",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "6dc0a160-248d-4372-935d-d01dec260681",
+    "name": "Morecambe",
+    "short_name": "MOR",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "47ac7b6c-fda8-492a-9b65-de0c3f8750de",
+    "name": "Bromley",
+    "short_name": "BRO",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "dd041d3f-2621-42fb-bc25-f8cdc2394212",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "League Two",
+      "tier": 4
+    }
+  },
+  {
+    "id": "37a0c224-c963-4cf1-802b-3b1e9be3237c",
+    "name": "Oldham Athletic",
+    "short_name": "OLD",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "a728b01a-fd15-4a22-b777-5cc957c98d89",
+    "name": "York City",
+    "short_name": "YOR",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "2c6340d8-aca1-4cec-9fb5-c86b84735b9b",
+    "name": "Sutton United",
+    "short_name": "SUT",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "94ccc812-351d-414e-a954-9faadfa59c03",
+    "name": "Barnet",
+    "short_name": "BNT",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "7e8bc471-daae-4966-9232-7aba228f2678",
+    "name": "Rochdale",
+    "short_name": "ROC",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "1bfa5fac-b890-4cd4-928e-8c5fd3d0c41a",
+    "name": "Southend United",
+    "short_name": "STD",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "e8a9027c-facc-4207-8008-e02a5ae0107b",
+    "name": "Gateshead",
+    "short_name": "GAT",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "33304319-e3d3-4fcc-8405-a2fff678603f",
+    "name": "Halifax Town",
+    "short_name": "HAL",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "e4ef8903-0348-44bb-936f-5f0425a56bc6",
+    "name": "Solihull Moors",
+    "short_name": "SOL",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "2f423852-cb74-4da8-9587-40b8883d560b",
+    "name": "Aldershot Town",
+    "short_name": "ALD",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "427e8a32-3d1b-4ee6-93bb-36431eed64c8",
+    "name": "Altrincham",
+    "short_name": "ALT",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "00541fbf-8a09-4ebe-9793-70ad2784da17",
+    "name": "Hartlepool United",
+    "short_name": "HTP",
+    "reputation": 47,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "f57eb00f-7839-44b6-a70a-522f7193bc07",
+    "name": "Eastleigh",
+    "short_name": "EAS",
+    "reputation": 46,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "93b96ace-efd2-4c76-ab2c-63cff467893e",
+    "name": "Woking",
+    "short_name": "WOK",
+    "reputation": 46,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "af158f46-8739-4fd2-b708-3aa425f5d1fe",
+    "name": "Dagenham & Redbridge",
+    "short_name": "DAG",
+    "reputation": 46,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "06681a20-3312-432d-8038-b7145748568a",
+    "name": "Yeovil Town",
+    "short_name": "YEO",
+    "reputation": 46,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "feb145d4-b2f0-4648-83cb-91708e9c050f",
+    "name": "Maidenhead United",
+    "short_name": "MAI",
+    "reputation": 45,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "f61bc0ba-b8d0-4cca-b859-f49f8916aace",
+    "name": "Fylde",
+    "short_name": "FYL",
+    "reputation": 45,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "d78ef498-d571-4fdf-8fe3-1a08921e25c4",
+    "name": "Tamworth",
+    "short_name": "TAM",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "76be5bde-e0cc-4e72-9101-7a32cba47d89",
+    "name": "Braintree Town",
+    "short_name": "BRN",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "88be7b1e-0639-4375-95d3-c18a2da4a043",
+    "name": "Wealdstone",
+    "short_name": "WEA",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "3737ad60-00bf-4af9-af8e-f722798f0f84",
+    "name": "Boston United",
+    "short_name": "BOS",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  },
+  {
+    "id": "e46ce42a-0584-435b-92cf-3605180352b7",
+    "name": "Ebbsfleet United",
+    "short_name": "EBB",
+    "reputation": 44,
+    "country_id": "11111111-1111-1111-1111-111111111103",
+    "default_competition_id": "afebed11-a217-4ffa-bddf-9c02b8c134ce",
+    "countries": {
+      "code": "ENG"
+    },
+    "competitions": {
+      "name": "National League",
+      "tier": 5
+    }
+  }
+]

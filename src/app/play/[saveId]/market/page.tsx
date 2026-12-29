@@ -66,7 +66,7 @@ export default async function MarketPage({
       player_id,
       club_id,
       current_overall,
-      players!inner (first_name, last_name, full_name, position, age, overall, potential, value),
+      players!inner (first_name, last_name, full_name, position, age, overall, potential, value, contract_until),
       clubs!club_id!inner (name, countries!inner(code, name))
     `,
       { count: 'exact' }

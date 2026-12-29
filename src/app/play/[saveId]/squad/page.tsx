@@ -39,22 +39,7 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
         morale,
         fitness,
         players (
-          first_name,
-          last_name,
-          full_name,
-          birth_date,
-          is_fictional,
-          position,
-          secondary_positions,
-          age,
-          overall,
-          potential,
-          value,
-          wage,
-          contract_until,
-          height_cm,
-          weight_kg,
-          preferred_foot,
+          *,
           countries (name, code),
           player_attributes (*)
         )
@@ -63,7 +48,7 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
       .eq('club_id', userClubId),
     supabase
       .from('save_players')
-      .select('player_id, current_overall, loaned_out_date, clubs(name), players(first_name, last_name, position, age)')
+      .select('player_id, current_overall, loaned_out_date, clubs!club_id(name), players(first_name, last_name, position, age)')
       .eq('save_id', saveId)
       .eq('loaned_out_from_club_id', userClubId),
   ])

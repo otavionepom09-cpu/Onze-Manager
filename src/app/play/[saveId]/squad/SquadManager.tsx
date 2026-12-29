@@ -56,6 +56,8 @@ interface Player {
     value: number
     wage: number
     contract_until?: string | null
+    is_loan?: boolean | null
+    loan_from_club_name?: string | null
     height_cm?: number | null
     weight_kg?: number | null
     preferred_foot?: string | null
@@ -329,7 +331,27 @@ export function SquadManager({
                         </Badge>
                       </td>
                       <td className="p-4 align-middle font-medium text-foreground">
-                        {player.players.first_name} {player.players.last_name}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{player.players.first_name} {player.players.last_name}</span>
+                          {player.players.is_loan && (
+                            <Badge
+                              variant="outline"
+                              title={player.players.loan_from_club_name ? `Emprestado por ${player.players.loan_from_club_name}` : 'Jogador emprestado'}
+                              className="text-[10px] px-1.5 py-0 border-sky-400/50 text-sky-300 bg-sky-500/10"
+                            >
+                              Empréstimo
+                            </Badge>
+                          )}
+                          {player.players.contract_until && player.players.contract_until <= '2026-12-31' && (
+                            <Badge
+                              variant="outline"
+                              title={`Contrato vence em ${formatDateBR(player.players.contract_until)}`}
+                              className="text-[10px] px-1.5 py-0 border-amber-400/50 text-amber-300 bg-amber-500/10"
+                            >
+                              Fim de Contrato
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="p-4 align-middle text-center">{player.players.age}</td>
                       <td className="p-4 align-middle text-center text-xs text-muted-foreground">

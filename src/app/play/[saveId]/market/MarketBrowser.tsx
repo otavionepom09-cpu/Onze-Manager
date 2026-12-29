@@ -59,6 +59,7 @@ interface Player {
     potential?: number
     age: number
     value: number
+    contract_until?: string | null
   }
   clubs?: {
     name: string
@@ -450,7 +451,20 @@ export function MarketBrowser({
                           className="border-b border-white/5 transition-colors hover:bg-white/5"
                         >
                           <td className="p-3.5 font-medium text-foreground">
-                            {player.players.first_name} {player.players.last_name}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>
+                                {player.players.first_name} {player.players.last_name}
+                              </span>
+                              {player.players.contract_until && player.players.contract_until <= '2026-12-31' && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 border-amber-500/40 bg-amber-500/10 text-amber-300"
+                                  title={`Contrato expira em ${player.players.contract_until}`}
+                                >
+                                  Fim de Contrato
+                                </Badge>
+                              )}
+                            </div>
                           </td>
                           <td className="p-3.5 text-center">
                             <Badge

@@ -1,6 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import { getClubCurrency } from '@/lib/formatters'
 import { TrainingManager } from './TrainingManager'
+import { StaffPanel } from './StaffPanel'
+
+function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
+  if (!val) return null
+  return Array.isArray(val) ? val[0] || null : val
+}
 
 export default async function TrainingPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
@@ -13,7 +20,7 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id)')
+    .select('id, managers!inner(club_id, clubs(countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -22,9 +29,11 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
     redirect('/saves')
   }
 
-  const userClubId = save.managers[0].club_id
+  const manager: any = save.managers[0]
+  const userClubId = manager.club_id
+  const userCurrency = getClubCurrency(unwrapOne(unwrapOne(manager.clubs)?.countries)?.code)
 
-  const [{ data: plan }, { data: squad }] = await Promise.all([
+  const [{ data: plan }, { data: squad }, { data: clubState }] = await Promise.all([
     supabase
       .from('save_training_plans')
       .select('*')
@@ -36,6 +45,12 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
       .select('fitness, players(age)')
       .eq('save_id', saveId)
       .eq('club_id', userClubId),
+    supabase
+      .from('save_clubs')
+      .select('*')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .maybeSingle(),
   ])
 
   const list = squad || []
@@ -46,7 +61,15 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
   const youngPlayersCount = list.filter((p: any) => (p.players?.age ?? 25) <= 23).length
 
   return (
-    <main className="flex-1 overflow-auto flex flex-col p-6">
+    <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
+      <StaffPanel
+        saveId={saveId}
+        currency={userCurrency}
+        assistantLevel={Number((clubState as any)?.staff_assistant_level || 1)}
+        fitnessLevel={Number((clubState as any)?.staff_fitness_level || 1)}
+        gkLevel={Number((clubState as any)?.staff_gk_level || 1)}
+        youthDevLevel={Number((clubState as any)?.staff_youth_dev_level || 1)}
+      />
       <TrainingManager
         saveId={saveId}
         initialFocus={(plan?.collective_focus || 'BALANCED') as any}

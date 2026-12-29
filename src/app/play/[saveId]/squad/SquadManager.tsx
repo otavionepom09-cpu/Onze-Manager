@@ -12,8 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ArrowLeftRight, Eye, FileSignature, HeartPulse, MessageSquare, Save } from 'lucide-react'
-import { medicalTreatmentAction, renewPlayerContract, talkToPlayer, updateSquadStatus } from './actions'
+import { ArrowLeftRight, Eye, FileSignature, HeartPulse, MessageSquare, Save, Send } from 'lucide-react'
+import {
+  loanOutPlayerAction,
+  medicalTreatmentAction,
+  recallLoanedPlayerAction,
+  renewPlayerContract,
+  talkToPlayer,
+  updateSquadStatus,
+} from './actions'
 import {
   ATTRIBUTE_GROUPS,
   ATTRIBUTE_LABELS_PT,
@@ -73,14 +80,17 @@ function getAttrValue(attrs: PlayerAttributesFM, key: keyof PlayerAttributesFM):
 
 export function SquadManager({
   initialPlayers,
+  loanedOutPlayers = [],
   saveId,
   currency = 'EUR',
 }: {
   initialPlayers: Player[]
+  loanedOutPlayers?: any[]
   saveId: string
   currency?: CurrencyCode
 }) {
   const [players, setPlayers] = useState(initialPlayers)
+  const [loanedOut, setLoanedOut] = useState(loanedOutPlayers)
   const [isSaving, setIsSaving] = useState(false)
   const [renewingId, setRenewingId] = useState<string | null>(null)
   const [talking, setTalking] = useState(false)
@@ -96,6 +106,30 @@ export function SquadManager({
     setTalking(false)
     if (res?.error) setTalkReply(`DM: ${res.error}`)
     else setTalkReply(`DM: ${res.message}`)
+  }
+
+  const handleLoanOut = async (player: Player) => {
+    if (!confirm(`Emprestar ${player.players.first_name} ${player.players.last_name} para outro clube ganhar minutos e evoluir?`)) return
+    setTalking(true)
+    const res = await loanOutPlayerAction(saveId, player.player_id)
+    setTalking(false)
+    if (res?.error) setTalkReply(`Erro: ${res.error}`)
+    else {
+      alert(`Emprestado ao ${res.destClub} para evoluir! Você pode chamá-lo de volta na seção de Emprestados.`)
+      setPlayers((prev) => prev.filter((p) => p.player_id !== player.player_id))
+      setSelectedPlayer(null)
+    }
+  }
+
+  const handleRecall = async (playerId: string) => {
+    setTalking(true)
+    const res = await recallLoanedPlayerAction(saveId, playerId)
+    setTalking(false)
+    if (res?.error) alert(res.error)
+    else {
+      alert(`${res.playerName} retornou do empréstimo com +${res.gain} OVR de evolução!`)
+      setLoanedOut((prev) => prev.filter((p) => p.player_id !== playerId))
+    }
   }
 
   const handleTalk = async (player: Player, tone: 'PRAISE' | 'DEMAND' | 'ASSURE') => {
@@ -285,6 +319,40 @@ export function SquadManager({
         </CardContent>
       </Card>
 
+      {loanedOut.length > 0 && (
+        <Card className="bg-card/40 border-primary/20">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Emprestados para Evoluir ({loanedOut.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {loanedOut.map((lp: any) => {
+              const pObj = Array.isArray(lp.players) ? lp.players[0] : lp.players
+              const cObj = Array.isArray(lp.clubs) ? lp.clubs[0] : lp.clubs
+              return (
+                <div key={lp.player_id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-background/40 text-xs">
+                  <div>
+                    <span className="font-bold">[{pObj?.position}] {pObj?.first_name} {pObj?.last_name}</span>
+                    <span className="text-muted-foreground ml-2">
+                      Emprestado ao {cObj?.name || 'Clube'} • OVR {lp.current_overall}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={talking}
+                    onClick={() => handleRecall(lp.player_id)}
+                    className="h-7 text-xs font-bold"
+                  >
+                    Chamar de Volta (+OVR)
+                  </Button>
+                </div>
+              )
+            })}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Modal de Ficha FM (Atributos 1-20) */}
       <Dialog open={!!selectedPlayer} onOpenChange={(open) => !open && setSelectedPlayer(null)}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
@@ -388,6 +456,17 @@ export function SquadManager({
                   >
                     <HeartPulse className="h-3.5 w-3.5 text-rose-400" />
                     DM Intensivo
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={talking}
+                    onClick={() => handleLoanOut(selectedPlayer)}
+                    className="gap-1 text-xs"
+                  >
+                    <Send className="h-3.5 w-3.5 text-primary" />
+                    Emprestar p/ Evoluir
                   </Button>
                 </div>
                 <Button

@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { LivePitch2D } from '@/components/domain/LivePitch2D'
+import { getDerbyName } from '@/lib/constants/rivalries'
 import { formatDateBR } from '@/lib/formatters'
 import {
   applyLiveSubstitution,
@@ -241,6 +242,14 @@ export function LiveMatchdayClient({
               <Badge variant="outline" className="text-primary border-primary/40">
                 {competitionName}
               </Badge>
+              {(() => {
+                const derby = getDerbyName(homeClub.name, awayClub.name)
+                return derby ? (
+                  <Badge className="bg-amber-500/20 text-amber-300 border border-amber-400/50 font-black">
+                    🔥 CLÁSSICO: {derby}
+                  </Badge>
+                ) : null
+              })()}
               <span>{formatDateBR(matchDate)}</span>
             </div>
             <div className="flex items-center gap-2">

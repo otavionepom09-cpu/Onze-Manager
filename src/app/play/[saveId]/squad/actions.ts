@@ -194,3 +194,35 @@ export async function medicalTreatmentAction(
     return { error: err?.message || 'Erro no tratamento médico.' }
   }
 }
+
+export async function loanOutPlayerAction(saveId: string, playerId: string) {
+  try {
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('loan_out_player', {
+      p_save_id: saveId,
+      p_player_id: playerId,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, destClub: data?.destClub as string }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao emprestar jogador.' }
+  }
+}
+
+export async function recallLoanedPlayerAction(saveId: string, playerId: string) {
+  try {
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('recall_loaned_player', {
+      p_save_id: saveId,
+      p_player_id: playerId,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, gain: Number(data?.gain || 1), playerName: data?.playerName as string }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao chamar jogador de volta.' }
+  }
+}

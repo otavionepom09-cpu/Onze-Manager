@@ -15,7 +15,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, current_season, managers!inner(name, reputation, age, experience_level, clubs(name))')
+    .select('id, current_season, managers!inner(club_id, name, reputation, age, experience_level, clubs(name))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -25,12 +25,45 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
   }
 
   const manager: any = save.managers[0]
+  const userClubId = manager.club_id
 
-  const { data: history } = await supabase
-    .from('manager_career_history')
-    .select('*')
-    .eq('save_id', saveId)
-    .order('season_year', { ascending: false })
+  const [{ data: history }, { data: playedMatches }] = await Promise.all([
+    supabase
+      .from('manager_career_history')
+      .select('*')
+      .eq('save_id', saveId)
+      .order('season_year', { ascending: false }),
+    supabase
+      .from('save_matches')
+      .select('home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name), away_team:clubs!away_team_id(name)')
+      .eq('save_id', saveId)
+      .eq('played', true)
+      .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`),
+  ])
+
+  let totalW = 0, totalD = 0, totalL = 0, gf = 0, ga = 0
+  const h2h = new Map<string, { name: string; w: number; d: number; l: number; gf: number; ga: number }>()
+
+  for (const m of (playedMatches || []) as any[]) {
+    const isHome = m.home_team_id === userClubId
+    const myGoals = Number(isHome ? m.home_score : m.away_score) || 0
+    const oppGoals = Number(isHome ? m.away_score : m.home_score) || 0
+    const oppObj = isHome ? (Array.isArray(m.away_team) ? m.away_team[0] : m.away_team) : (Array.isArray(m.home_team) ? m.home_team[0] : m.home_team)
+    const oppId = isHome ? m.away_team_id : m.home_team_id
+    const oppName = oppObj?.name || 'Adversário'
+    gf += myGoals
+    ga += oppGoals
+    const rec = h2h.get(oppId) || { name: oppName, w: 0, d: 0, l: 0, gf: 0, ga: 0 }
+    rec.gf += myGoals
+    rec.ga += oppGoals
+    if (myGoals > oppGoals) { totalW++; rec.w++ }
+    else if (myGoals === oppGoals) { totalD++; rec.d++ }
+    else { totalL++; rec.l++ }
+    h2h.set(oppId, rec)
+  }
+  const totalGames = totalW + totalD + totalL
+  const winRate = totalGames > 0 ? Math.round(((totalW * 3 + totalD) / (totalGames * 3)) * 100) : 0
+  const h2hList = Array.from(h2h.values()).sort((a, b) => (b.w + b.d + b.l) - (a.w + a.d + a.l)).slice(0, 12)
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
@@ -45,7 +78,36 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="bg-card/40 border-border">
+        {/* Central de Estatísticas & Retrospecto Head-to-Head */}
+      <Card className="bg-card/40 border-border">
+        <CardHeader>
+          <CardTitle>Central de Estatísticas & Retrospecto (Head-to-Head)</CardTitle>
+          <CardDescription>
+            {totalGames} jogos disputados • {totalW}V {totalD}E {totalL}D • Aproveitamento: {winRate}% • Gols: {gf} pró / {ga} contra
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {h2hList.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">
+              Dispute partidas para preencher seu retrospecto direto contra cada adversário.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {h2hList.map((r) => (
+                <div key={r.name} className="p-3 rounded-lg border border-border bg-background/40 flex items-center justify-between text-xs">
+                  <span className="font-bold truncate pr-2">{r.name}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline">{r.w}V-{r.d}E-{r.l}D</Badge>
+                    <span className="text-muted-foreground">{r.gf}:{r.ga}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="bg-card/40 border-border">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">Clube Atual</CardTitle>
           </CardHeader>
@@ -54,7 +116,36 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
             <p className="text-xs text-muted-foreground mt-1">Temporada {save.current_season || 2026}</p>
           </CardContent>
         </Card>
-        <Card className="bg-card/40 border-border">
+        {/* Central de Estatísticas & Retrospecto Head-to-Head */}
+      <Card className="bg-card/40 border-border">
+        <CardHeader>
+          <CardTitle>Central de Estatísticas & Retrospecto (Head-to-Head)</CardTitle>
+          <CardDescription>
+            {totalGames} jogos disputados • {totalW}V {totalD}E {totalL}D • Aproveitamento: {winRate}% • Gols: {gf} pró / {ga} contra
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {h2hList.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">
+              Dispute partidas para preencher seu retrospecto direto contra cada adversário.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {h2hList.map((r) => (
+                <div key={r.name} className="p-3 rounded-lg border border-border bg-background/40 flex items-center justify-between text-xs">
+                  <span className="font-bold truncate pr-2">{r.name}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline">{r.w}V-{r.d}E-{r.l}D</Badge>
+                    <span className="text-muted-foreground">{r.gf}:{r.ga}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="bg-card/40 border-border">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">Reputação</CardTitle>
           </CardHeader>
@@ -63,7 +154,36 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
             <p className="text-xs text-muted-foreground mt-1">Nível: {manager.experience_level}</p>
           </CardContent>
         </Card>
-        <Card className="bg-card/40 border-border">
+        {/* Central de Estatísticas & Retrospecto Head-to-Head */}
+      <Card className="bg-card/40 border-border">
+        <CardHeader>
+          <CardTitle>Central de Estatísticas & Retrospecto (Head-to-Head)</CardTitle>
+          <CardDescription>
+            {totalGames} jogos disputados • {totalW}V {totalD}E {totalL}D • Aproveitamento: {winRate}% • Gols: {gf} pró / {ga} contra
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {h2hList.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">
+              Dispute partidas para preencher seu retrospecto direto contra cada adversário.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {h2hList.map((r) => (
+                <div key={r.name} className="p-3 rounded-lg border border-border bg-background/40 flex items-center justify-between text-xs">
+                  <span className="font-bold truncate pr-2">{r.name}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline">{r.w}V-{r.d}E-{r.l}D</Badge>
+                    <span className="text-muted-foreground">{r.gf}:{r.ga}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="bg-card/40 border-border">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">Temporadas Registradas</CardTitle>
           </CardHeader>
@@ -73,6 +193,35 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
           </CardContent>
         </Card>
       </div>
+
+      {/* Central de Estatísticas & Retrospecto Head-to-Head */}
+      <Card className="bg-card/40 border-border">
+        <CardHeader>
+          <CardTitle>Central de Estatísticas & Retrospecto (Head-to-Head)</CardTitle>
+          <CardDescription>
+            {totalGames} jogos disputados • {totalW}V {totalD}E {totalL}D • Aproveitamento: {winRate}% • Gols: {gf} pró / {ga} contra
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {h2hList.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">
+              Dispute partidas para preencher seu retrospecto direto contra cada adversário.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {h2hList.map((r) => (
+                <div key={r.name} className="p-3 rounded-lg border border-border bg-background/40 flex items-center justify-between text-xs">
+                  <span className="font-bold truncate pr-2">{r.name}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline">{r.w}V-{r.d}E-{r.l}D</Badge>
+                    <span className="text-muted-foreground">{r.gf}:{r.ga}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="bg-card/40 border-border">
         <CardHeader>

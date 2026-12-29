@@ -53,3 +53,43 @@ export async function saveTrainingPlan(input: z.infer<typeof trainingSchema>) {
     return { error: err?.message || 'Erro inesperado ao salvar plano de treinamento.' }
   }
 }
+
+export async function hireStaffMemberAction(
+  saveId: string,
+  role: 'ASSISTANT' | 'FITNESS' | 'GK_COACH' | 'YOUTH_DEV'
+) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('hire_staff_member', {
+      p_save_id: saveId,
+      p_role: role,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, newLevel: Number(data?.new_level || 2) }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao contratar comissão técnica.' }
+  }
+}
+
+export async function applySeasonDevelopmentAction(saveId: string) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('apply_season_development', {
+      p_save_id: saveId,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return {
+      success: true,
+      evolved: Number(data?.evolved || 0),
+      breakthrough: (data?.breakthrough as string) || null,
+    }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao aplicar evolução do elenco.' }
+  }
+}

@@ -64,7 +64,7 @@ export default async function MarketPage({
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, market_mode, managers!inner(club_id, clubs(countries(code)))')
+    .select('id, current_date, market_mode, managers!inner(club_id, clubs(countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -97,7 +97,7 @@ export default async function MarketPage({
       player_id,
       club_id,
       current_overall,
-      players!inner (first_name, last_name, full_name, position, age, overall, potential, value, contract_until),
+      players!inner (first_name, last_name, full_name, position, age, overall, potential, value, wage, contract_until),
       clubs!club_id!inner (name, short_name, countries!inner(code, name))
     `,
       { count: 'exact' }
@@ -205,6 +205,7 @@ export default async function MarketPage({
         availablePlayers={(availablePlayers || []) as any}
         mySquad={(mySquad || []) as any}
         saveId={saveId}
+        currentDate={(save as any).current_date || '2026-01-01'}
         financeBalance={financeBalance}
         marketMode={(save as any).market_mode || 'REALISTIC'}
         userCurrency={userCurrency}

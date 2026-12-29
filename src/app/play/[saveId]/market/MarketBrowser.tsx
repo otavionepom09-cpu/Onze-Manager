@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -16,12 +16,19 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import {
+  Binoculars,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Handshake,
   Landmark,
   Loader2,
+  MessageSquare,
+  Minus,
+  Plus,
   Search,
+  Send,
   Tag,
   TrendingUp,
 } from 'lucide-react'
@@ -33,7 +40,9 @@ import {
   type NegotiateResult,
 } from './actions'
 import {
+  addDaysISO,
   EUR_TO_BRL_RATE,
+  formatDateBR,
   formatMoneyFromEUR,
   getClubCurrency,
   getDualCurrencyDisplay,
@@ -62,6 +71,7 @@ interface Player {
     potential?: number
     age: number
     value: number
+    wage?: number | null
     contract_until?: string | null
   }
   clubs?: {
@@ -94,6 +104,7 @@ export function MarketBrowser({
   availablePlayers,
   mySquad,
   saveId,
+  currentDate = '2026-01-01',
   financeBalance,
   marketMode = 'REALISTIC',
   userCurrency = 'EUR',
@@ -104,6 +115,7 @@ export function MarketBrowser({
   availablePlayers: Player[]
   mySquad: MySquadPlayer[]
   saveId: string
+  currentDate?: string
   financeBalance: number
   marketMode?: string
   userCurrency?: CurrencyCode
@@ -141,11 +153,63 @@ export function MarketBrowser({
   const [expiring, setExpiring] = useState(Boolean(filters.expiring))
   const [sort, setSort] = useState(filters.sort || 'ovr_desc')
 
-  // Negociação interativa
+  // Sistema de Olheiro (Scouting de 2 dias do calendário do jogo)
+  const scoutStorageKey = `onze_scout_reports_${saveId}`
+  const [scoutRecords, setScoutRecords] = useState<
+    Record<string, { startedDate: string; readyDate: string }>
+  >({})
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(scoutStorageKey)
+      if (raw) setScoutRecords(JSON.parse(raw))
+    } catch {
+      // ignore
+    }
+  }, [scoutStorageKey])
+
+  const isValueHiddenByDefault = (p: Player) => {
+    const ovr = p.current_overall || p.players.overall
+    const pot = p.players.potential || ovr
+    // Estrelas mundiais (OVR 80+) têm valor público na imprensa; atletas <= 79 ou joias de alto potencial exigem olheiro!
+    return ovr <= 79 || (p.players.age <= 22 && pot >= ovr + 4)
+  }
+
+  const getScoutState = (p: Player): 'PUBLIC' | 'HIDDEN' | 'SCOUTING' | 'READY' => {
+    const rec = scoutRecords[p.player_id]
+    if (rec) {
+      return currentDate >= rec.readyDate ? 'READY' : 'SCOUTING'
+    }
+    return isValueHiddenByDefault(p) ? 'HIDDEN' : 'PUBLIC'
+  }
+
+  const handleSendScout = (p: Player) => {
+    const readyDate = addDaysISO(currentDate, 2)
+    const next = {
+      ...scoutRecords,
+      [p.player_id]: { startedDate: currentDate, readyDate },
+    }
+    setScoutRecords(next)
+    try {
+      window.localStorage.setItem(scoutStorageKey, JSON.stringify(next))
+    } catch {
+      // ignore
+    }
+    toast.info(
+      `Olheiro enviado ao ${p.clubs?.name || 'clube'} para observar ${p.players.first_name} ${p.players.last_name}. Relatório completo pronto em ${formatDateBR(readyDate)} (2 dias).`,
+      'Olheiro em campo'
+    )
+  }
+
+  // Sala de Negociação Realista (Chat CEO ↔ Diretor de Futebol + Confiança do Clube)
   const [negPlayer, setNegPlayer] = useState<Player | null>(null)
   const [offerEur, setOfferEur] = useState<number>(0)
+  const [lastOfferEur, setLastOfferEur] = useState<number>(0)
   const [negBusy, setNegBusy] = useState(false)
   const [negResult, setNegResult] = useState<NegotiateResult | null>(null)
+  const [trust, setTrust] = useState<number>(65)
+  const [walkedOut, setWalkedOut] = useState<boolean>(false)
+  const [chatLog, setChatLog] = useState<{ sender: 'YOU' | 'DIRECTOR'; text: string }[]>([])
 
   // Venda
   const [sellingId, setSellingId] = useState<string | null>(null)
@@ -219,22 +283,121 @@ export function MarketBrowser({
     marketMode === 'ACCESSIBLE' ? Math.max(50000, Math.round(baseValue * 0.8)) : baseValue
 
   const openNegotiation = (player: Player) => {
-    const suggested = getEffectivePrice(player.players.value)
+    const scoutState = getScoutState(player)
+    const baseVal = getEffectivePrice(player.players.value)
+    const askingMin = Math.round(baseVal * 1.12)
+    // Se ainda não foi observado pelo olheiro, começa com um chute conservador; se já foi, começa na pedida!
+    const initialOffer = scoutState === 'HIDDEN' || scoutState === 'SCOUTING'
+      ? Math.max(50000, Math.round(baseVal * 0.85))
+      : askingMin
+    const clubName = player.clubs?.name || 'clube'
+    const sellerCurr = getClubCurrency(unwrapCountry(player.clubs?.countries)?.code)
+    const askingDisp = getDualCurrencyDisplay(askingMin, sellerCurr, userCurrency).primary
+
     setNegPlayer(player)
-    setOfferEur(suggested)
+    setOfferEur(initialOffer)
+    setLastOfferEur(0)
     setNegResult(null)
+    setWalkedOut(false)
+    setTrust(scoutState === 'READY' ? 75 : 65)
+    setChatLog([
+      {
+        sender: 'DIRECTOR',
+        text:
+          scoutState === 'READY'
+            ? `Bom dia! Recebemos seu interesse por ${player.players.first_name} ${player.players.last_name}. Como seu olheiro já apurou, só abrimos negócio no ${clubName} a partir de ${askingDisp}. Qual é a sua proposta inicial?`
+            : `Olá! Estamos na mesa para ouvir sua proposta por ${player.players.first_name} ${player.players.last_name}. Não divulgamos nossa pedida publicamente — faça uma oferta séria e vamos conversar.`,
+      },
+    ])
   }
 
   const handleSubmitOffer = async (amountToSend?: number) => {
-    if (!negPlayer) return
-    const finalOffer = amountToSend ?? offerEur
+    if (!negPlayer || walkedOut) return
+    const finalOffer = Math.max(50000, Math.round(amountToSend ?? offerEur))
+    const clubName = negPlayer.clubs?.name || 'Diretoria'
+    const sellerCurr = getClubCurrency(unwrapCountry(negPlayer.clubs?.countries)?.code)
+    const offerDisp = getDualCurrencyDisplay(finalOffer, sellerCurr, userCurrency).primary
+    const baseVal = getEffectivePrice(negPlayer.players.value)
+    const ratio = finalOffer / Math.max(1, baseVal)
+
+    setChatLog((prev) => [
+      ...prev,
+      { sender: 'YOU', text: `Nossa proposta oficial por ${negPlayer.players.first_name} ${negPlayer.players.last_name} é de ${offerDisp}.` },
+    ])
+
+    // Avaliação de confiança e postura real na mesa antes/junto ao servidor
+    if (ratio < 0.65) {
+      const nextTrust = Math.max(0, trust - 35)
+      setTrust(nextTrust)
+      setLastOfferEur(finalOffer)
+      if (nextTrust <= 0) {
+        setWalkedOut(true)
+        setChatLog((prev) => [
+          ...prev,
+          {
+            sender: 'DIRECTOR',
+            text: `Isso é uma falta de respeito com o ${clubName}! Essa proposta está totalmente fora da realidade. Reunião encerrada.`,
+          },
+        ])
+        toast.error(`O diretor do ${clubName} encerrou a reunião!`, 'Negociação rompida')
+        return
+      }
+      setChatLog((prev) => [
+        ...prev,
+        {
+          sender: 'DIRECTOR',
+          text: `${offerDisp}?! Isso está muito abaixo do que vale o atleta. Se continuar com propostas irreais, vamos encerrar a conversa.`,
+        },
+      ])
+      return
+    }
+
     setNegBusy(true)
     const res = await negotiateTransfer(saveId, negPlayer.player_id, finalOffer)
     setNegBusy(false)
     setNegResult(res)
+
     if (res.status === 'ACCEPTED') {
+      setTrust(100)
+      setChatLog((prev) => [
+        ...prev,
+        {
+          sender: 'DIRECTOR',
+          text: `Negócio fechado! Aceitamos ${offerDisp}. ${negPlayer.players.first_name} ${negPlayer.players.last_name} está liberado para assinar com seu clube.`,
+        },
+      ])
+      toast.success(`${negPlayer.players.first_name} ${negPlayer.players.last_name} contratado!`, 'Transferência concluída')
       router.refresh()
+      return
     }
+
+    if (res.status === 'COUNTER') {
+      const improved = lastOfferEur > 0 && finalOffer > lastOfferEur
+      const nextTrust = Math.max(10, Math.min(95, trust + (improved ? 12 : -8)))
+      setTrust(nextTrust)
+      setLastOfferEur(finalOffer)
+      const counterDisp = getDualCurrencyDisplay(res.counterOfferEur, sellerCurr, userCurrency).primary
+      setChatLog((prev) => [
+        ...prev,
+        {
+          sender: 'DIRECTOR',
+          text: improved
+            ? `Gostamos de ver que vocês avançaram na oferta. Ainda precisamos chegar a um meio-termo: se fecharem em ${counterDisp}, apertamos as mãos agora mesmo.`
+            : `Ainda está abaixo do que planejamos no ${clubName}. Podemos negociar se vocês subirem para ${counterDisp}.`,
+        },
+      ])
+      return
+    }
+
+    // Rejeitado / Erro
+    const nextTrust = Math.max(0, trust - 25)
+    setTrust(nextTrust)
+    setLastOfferEur(finalOffer)
+    if (nextTrust <= 0) setWalkedOut(true)
+    setChatLog((prev) => [
+      ...prev,
+      { sender: 'DIRECTOR', text: res.message || `Não temos acordo nesses termos no ${clubName}.` },
+    ])
   }
 
   const handleDeal = async (dealType: 'LOAN' | 'PRE_CONTRACT') => {
@@ -640,7 +803,10 @@ export function MarketBrowser({
                       const money = getDualCurrencyDisplay(eurPrice, sellerCurrency, userCurrency)
                       const ovr = player.current_overall || player.players.overall
                       const pot = player.players.potential || ovr
-                      const canAfford = financeBalance >= eurPrice
+                      const scoutState = getScoutState(player)
+                      const scoutRec = scoutRecords[player.player_id]
+                      const isValueKnown = scoutState === 'PUBLIC' || scoutState === 'READY'
+                      const canAfford = isValueKnown && financeBalance >= eurPrice
                       const ovrColor =
                         ovr >= 86
                           ? 'text-amber-300'
@@ -660,6 +826,14 @@ export function MarketBrowser({
                               <span className="font-bold">
                                 {player.players.first_name} {player.players.last_name}
                               </span>
+                              {scoutState === 'READY' && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 border-sky-500/40 bg-sky-500/10 text-sky-300"
+                                >
+                                  ✓ Olheiro
+                                </Badge>
+                              )}
                               {player.players.contract_until && player.players.contract_until <= '2026-12-31' && (
                                 <Badge
                                   variant="outline"
@@ -717,22 +891,52 @@ export function MarketBrowser({
                             </div>
                           </td>
                           <td className="p-3.5 text-right">
-                            <div className="font-bold text-foreground">{money.primary}</div>
-                            {money.converted && (
-                              <div className="text-[11px] text-muted-foreground">
-                                ≈ {money.converted}
+                            {isValueKnown ? (
+                              <>
+                                <div className="font-bold text-foreground">{money.primary}</div>
+                                {money.converted && (
+                                  <div className="text-[11px] text-muted-foreground">
+                                    ≈ {money.converted}
+                                  </div>
+                                )}
+                              </>
+                            ) : scoutState === 'SCOUTING' ? (
+                              <Badge
+                                variant="outline"
+                                className="border-sky-500/40 bg-sky-500/10 text-sky-300 text-[11px] gap-1"
+                              >
+                                <Clock className="h-3 w-3" />
+                                Olheiro ({formatDateBR(scoutRec?.readyDate).slice(0, 5)})
+                              </Badge>
+                            ) : (
+                              <div className="text-xs text-muted-foreground italic">
+                                Valor oculto
                               </div>
                             )}
                           </td>
                           <td className="p-3.5 text-right">
-                            <Button
-                              size="sm"
-                              onClick={() => openNegotiation(player)}
-                              className="gap-1.5 font-bold"
-                            >
-                              <Handshake className="h-3.5 w-3.5" />
-                              Negociar
-                            </Button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              {scoutState === 'HIDDEN' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleSendScout(player)}
+                                  className="gap-1 text-xs border-sky-500/40 text-sky-300 hover:bg-sky-500/15"
+                                  title="Enviar olheiro por 2 dias para descobrir salário, valor e pedida mínima"
+                                >
+                                  <Binoculars className="h-3.5 w-3.5" />
+                                  Olheiro
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                onClick={() => openNegotiation(player)}
+                                className="gap-1.5 font-bold"
+                              >
+                                <Handshake className="h-3.5 w-3.5" />
+                                Negociar
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -830,148 +1034,257 @@ export function MarketBrowser({
         </TabsContent>
       </Tabs>
 
-      {/* Dialog de Negociação Interativa */}
+      {/* Sala de Reuniões — Negociação Realista (Chat CEO ↔ Diretor de Futebol + Relatório do Olheiro) */}
       <Dialog open={!!negPlayer} onOpenChange={(open) => !open && setNegPlayer(null)}>
-        <DialogContent className="max-w-lg">
-          {negPlayer && negMoney && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Handshake className="h-5 w-5 text-primary" />
-                  Negociar {negPlayer.players.first_name} {negPlayer.players.last_name}
-                </DialogTitle>
-                <DialogDescription>
-                  {negPlayer.clubs?.name || 'Sem Clube'}
-                  {negSellerCountry?.name ? ` (${negSellerCountry.name})` : ''} • {getLocalizedPosition(negPlayer.players.position, locale)} • OVR{' '}
-                  {negPlayer.current_overall || negPlayer.players.overall} • {negPlayer.players.age} anos
-                </DialogDescription>
-              </DialogHeader>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          {negPlayer && negMoney && (() => {
+            const scoutState = getScoutState(negPlayer)
+            const baseVal = getEffectivePrice(negPlayer.players.value)
+            const askingMin = Math.round(baseVal * 1.12)
+            const estWageEur = Number(negPlayer.players.wage || Math.max(15000, Math.round(baseVal * 0.015)))
+            const trustColor =
+              trust >= 70 ? 'bg-emerald-500' : trust >= 40 ? 'bg-amber-500' : 'bg-red-500'
+            const trustLabel =
+              trust >= 75
+                ? 'Alta chance de acordo'
+                : trust >= 45
+                ? 'Aberto a negociação'
+                : trust > 0
+                ? 'Diretoria impaciente'
+                : 'Reunião encerrada'
 
-              <div className="space-y-4 py-2">
-                <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-2">
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>Sua proposta atual</span>
-                    <span>
-                      Caixa: <strong className="text-primary">{formatMoneyFromEUR(financeBalance, userCurrency)}</strong>
-                    </span>
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2.5">
+                    <ClubCrest name={negPlayer.clubs?.name || 'Clube'} shortName={negPlayer.clubs?.short_name} size={32} />
+                    <div>
+                      <div>Sala de Negociação — {negPlayer.players.first_name} {negPlayer.players.last_name}</div>
+                      <DialogDescription className="mt-0.5">
+                        {negPlayer.clubs?.name || 'Sem Clube'}
+                        {negSellerCountry?.name ? ` (${negSellerCountry.name})` : ''} • {getLocalizedPosition(negPlayer.players.position, locale)} • OVR{' '}
+                        {negPlayer.current_overall || negPlayer.players.overall} • {negPlayer.players.age} anos
+                      </DialogDescription>
+                    </div>
+                  </DialogTitle>
+                </DialogHeader>
+
+                <div className="space-y-3.5 py-1">
+                  {/* Dossiê do Olheiro (se já observado ou valor público) */}
+                  {scoutState === 'READY' ? (
+                    <div className="p-3 rounded-xl border border-sky-500/35 bg-sky-500/10 text-xs space-y-1.5">
+                      <div className="font-bold text-sky-300 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Relatório Completo do Olheiro
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 pt-1">
+                        <div>
+                          <div className="text-[10px] text-muted-foreground">Salário Atual</div>
+                          <div className="font-bold text-foreground">{formatMoneyFromEUR(estWageEur, userCurrency)}/mês</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-muted-foreground">Valor de Mercado</div>
+                          <div className="font-bold text-foreground">{formatMoneyFromEUR(baseVal, userCurrency)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-muted-foreground">Pedida Mínima</div>
+                          <div className="font-bold text-emerald-400">{formatMoneyFromEUR(askingMin, userCurrency)}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : scoutState === 'HIDDEN' ? (
+                    <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <span className="text-amber-200">
+                        Você ainda não observou este atleta. Negociar às cegas aumenta o risco de irritar o clube vendedor.
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleSendScout(negPlayer)}
+                        className="shrink-0 gap-1 text-xs border-sky-500/40 text-sky-300"
+                      >
+                        <Binoculars className="h-3.5 w-3.5" /> Enviar Olheiro (2 dias)
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {/* Termômetro de Confiança / Chance de Venda */}
+                  <div className="p-3 rounded-xl border border-border bg-background/50 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
+                        <MessageSquare className="h-3.5 w-3.5 text-primary" />
+                        Confiança do {negPlayer.clubs?.name || 'Clube'} na negociação
+                      </span>
+                      <span className="font-bold">
+                        {trust}% • <span className="text-muted-foreground">{trustLabel}</span>
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div className={`h-full transition-all duration-300 ${trustColor}`} style={{ width: `${trust}%` }} />
+                    </div>
                   </div>
-                  <div className="text-2xl font-black text-foreground">{negMoney.primary}</div>
-                  {negMoney.converted && (
-                    <div className="text-xs text-muted-foreground">
-                      ≈ {negMoney.converted} (conversão automática)
+
+                  {/* Histórico da Conversa Real */}
+                  <div className="space-y-2 max-h-44 overflow-y-auto p-3 rounded-xl border border-border/70 bg-black/25">
+                    {chatLog.map((m, i) => (
+                      <div
+                        key={i}
+                        className={`flex ${m.sender === 'YOU' ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div
+                          className={`max-w-[85%] rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                            m.sender === 'YOU'
+                              ? 'bg-primary/20 border border-primary/40 text-foreground'
+                              : 'bg-muted/70 border border-border text-foreground'
+                          }`}
+                        >
+                          <div className="text-[10px] font-bold opacity-70 mb-0.5">
+                            {m.sender === 'YOU' ? 'Você (Manager / CEO)' : `Diretor de Futebol • ${negPlayer.clubs?.name || 'Clube'}`}
+                          </div>
+                          {m.text}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Contraproposta com botão de 1 clique */}
+                  {negResult?.status === 'COUNTER' && !walkedOut && (
+                    <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <div>
+                        <div className="text-amber-300 font-bold">Contraproposta na mesa:</div>
+                        <div className="font-black text-sm text-foreground">
+                          {getDualCurrencyDisplay(negResult.counterOfferEur, negSellerCurrency, userCurrency).primary}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        disabled={negBusy || financeBalance < negResult.counterOfferEur}
+                        onClick={() => {
+                          setOfferEur(negResult.counterOfferEur)
+                          handleSubmitOffer(negResult.counterOfferEur)
+                        }}
+                        className="font-bold bg-emerald-500 hover:bg-emerald-400 text-black"
+                      >
+                        Aceitar &amp; Fechar Acordo
+                      </Button>
                     </div>
                   )}
 
-                  <input
-                    type="range"
-                    min={Math.max(50000, Math.round(negPlayer.players.value * 0.65))}
-                    max={Math.round(negPlayer.players.value * 1.4)}
-                    step={50000}
-                    value={offerEur}
-                    onChange={(e) => {
-                      setOfferEur(Number(e.target.value))
-                      setNegResult(null)
-                    }}
-                    className="w-full accent-emerald-500 mt-2"
-                  />
-                  <div className="flex justify-between text-[10px] text-muted-foreground">
-                    <span>-35%</span>
-                    <span>Valor de mercado</span>
-                    <span>+40%</span>
-                  </div>
-                </div>
-
-                {negResult && (
-                  <div
-                    className={`p-3 rounded-lg border text-sm space-y-2 ${
-                      negResult.status === 'ACCEPTED'
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : negResult.status === 'COUNTER'
-                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-                        : 'bg-destructive/15 border-destructive/40 text-destructive'
-                    }`}
-                  >
-                    <p>{negResult.message}</p>
-                    {negResult.status === 'COUNTER' && (
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className="font-bold">
-                          Contraproposta:{' '}
-                          {
-                            getDualCurrencyDisplay(
-                              negResult.counterOfferEur,
-                              negSellerCurrency,
-                              userCurrency
-                            ).primary
-                          }
+                  {/* Seletor de Proposta 100% Mobile-Friendly (sem slider!) */}
+                  {negResult?.status !== 'ACCEPTED' && !walkedOut && (
+                    <div className="p-3.5 rounded-xl border border-border bg-muted/30 space-y-3">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Sua proposta na mesa</span>
+                        <span>
+                          Caixa: <strong className="text-primary">{formatMoneyFromEUR(financeBalance, userCurrency)}</strong>
                         </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
                         <Button
-                          size="sm"
-                          disabled={negBusy || financeBalance < negResult.counterOfferEur}
-                          onClick={() => {
-                            setOfferEur(negResult.counterOfferEur)
-                            handleSubmitOffer(negResult.counterOfferEur)
-                          }}
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          onClick={() => setOfferEur((v) => Math.max(50000, v - Math.max(50000, Math.round(baseVal * 0.05))))}
                         >
-                          Aceitar Contraproposta
+                          <Minus className="h-4 w-4" />
+                        </Button>
+                        <div className="text-center flex-1">
+                          <div className="text-xl font-black text-foreground">{negMoney.primary}</div>
+                          {negMoney.converted && (
+                            <div className="text-[11px] text-muted-foreground">≈ {negMoney.converted}</div>
+                          )}
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          onClick={() => setOfferEur((v) => v + Math.max(50000, Math.round(baseVal * 0.05)))}
+                        >
+                          <Plus className="h-4 w-4" />
                         </Button>
                       </div>
-                    )}
-                  </div>
-                )}
-              </div>
 
-              <DialogFooter className="flex-wrap gap-2">
-                <Button type="button" variant="ghost" onClick={() => setNegPlayer(null)}>
-                  Fechar
-                </Button>
-                {negResult?.status !== 'ACCEPTED' && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={negBusy}
-                      onClick={() => handleDeal('LOAN')}
-                      className="text-xs"
-                    >
-                      Empréstimo (15%)
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={negBusy}
-                      onClick={() => handleDeal('PRE_CONTRACT')}
-                      className="text-xs"
-                    >
-                      Pré-Contrato (8%)
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={negBusy}
-                      onClick={handleReleaseClause}
-                      className="text-xs font-bold"
-                    >
-                      Pagar Multa (1.45x)
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={negBusy || financeBalance < offerEur}
-                      onClick={() => handleSubmitOffer()}
-                      className="gap-2 font-bold"
-                    >
-                      {negBusy ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" /> Negociando...
-                        </>
-                      ) : (
-                        'Comprar Definitivo'
-                      )}
-                    </Button>
-                  </>
-                )}
-              </DialogFooter>
-            </>
-          )}
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[
+                          { label: '-15%', mult: 0.85 },
+                          { label: 'Mercado', mult: 1.0 },
+                          { label: '+10%', mult: 1.1 },
+                          { label: '+25%', mult: 1.25 },
+                        ].map((btn) => (
+                          <Button
+                            key={btn.label}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-[11px] font-bold"
+                            onClick={() => setOfferEur(Math.max(50000, Math.round(baseVal * btn.mult)))}
+                          >
+                            {btn.label}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <DialogFooter className="flex-wrap gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setNegPlayer(null)}>
+                    Sair da Reunião
+                  </Button>
+                  {negResult?.status !== 'ACCEPTED' && !walkedOut && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={negBusy}
+                        onClick={() => handleDeal('LOAN')}
+                        className="text-xs"
+                      >
+                        Empréstimo (15%)
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={negBusy}
+                        onClick={() => handleDeal('PRE_CONTRACT')}
+                        className="text-xs"
+                      >
+                        Pré-Contrato (8%)
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={negBusy}
+                        onClick={handleReleaseClause}
+                        className="text-xs font-bold"
+                      >
+                        Multa (1.45x)
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={negBusy || financeBalance < offerEur}
+                        onClick={() => handleSubmitOffer()}
+                        className="gap-1.5 font-bold"
+                      >
+                        {negBusy ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" /> Negociando...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" /> Enviar Proposta
+                          </>
+                        )}
+                      </Button>
+                    </>
+                  )}
+                </DialogFooter>
+              </>
+            )
+          })()}
         </DialogContent>
       </Dialog>
     </div>

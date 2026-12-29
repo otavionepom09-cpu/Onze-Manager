@@ -123,8 +123,8 @@ export async function processAutomaticDrawsAndStages(
     // 4. PRÉ-LIBERTADORES / PLAY-OFFS DA CHAMPIONS (05/02)
     if (currentDate >= sched.prelimContinentalDrawDate && !byComp.has(mainContId)) {
       const regionCodes = isLibertadoresRegion
-        ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI']
-        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN']
+        ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
+        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
       const { data: regionClubs } = await supabase
         .from('clubs')
         .select('id, reputation, countries!inner(code)')
@@ -183,8 +183,8 @@ export async function processAutomaticDrawsAndStages(
       }
       const used = new Set([...winners, ...losers])
       const regionCodes = isLibertadoresRegion
-        ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI']
-        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN']
+        ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
+        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
       const { data: topClubs } = await supabase
         .from('clubs')
         .select('id, reputation, countries!inner(code)')

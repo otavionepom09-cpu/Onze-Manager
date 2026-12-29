@@ -1046,8 +1046,8 @@ export async function startPreliminaryContinentalAction(saveId: string) {
   if (existing && existing.length > 0) return
 
   const regionCodes = isSouthAmerica
-    ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
-    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+    ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
+    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
 
   const { data: regionClubs } = await supabase
     .from('clubs')
@@ -1159,8 +1159,8 @@ export async function advancePreliminaryToMainAction(saveId: string) {
 
   const used = new Set([...winners, ...losers])
   const regionCodes = isSouthAmerica
-    ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
-    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+    ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
+    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
 
   const { data: topClubs } = await supabase
     .from('clubs')
@@ -1288,8 +1288,8 @@ export async function startSecondaryContinentalAction(saveId: string) {
   if (existing && existing.length > 0) return
 
   const regionCodes = isSouthAmerica
-    ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
-    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+    ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
+    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
 
   const { data: pool } = await supabase
     .from('clubs')

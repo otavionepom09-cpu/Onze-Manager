@@ -68,11 +68,11 @@ export default async function CompetitionsPage({
   // Executa automaticamente qualquer sorteio oficial cuja data já foi atingida + avanço automático de fases concluídas!
   await processAutomaticDrawsAndStages(supabase, saveId, userClubId, currentSeason, currentDate)
 
-  // Carrega TODOS os países do universo que têm ligas ativas (Mundo Vivo!)
+  // Carrega os 16 países com ligas domésticas ativas (excluindo países continentais não-jogáveis)
   const { data: allCountries } = await supabase
     .from('countries')
     .select('id, name, code, is_playable')
-    .order('is_playable', { ascending: false })
+    .eq('is_playable', true)
     .order('name', { ascending: true })
 
   const activeCountry =

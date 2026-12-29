@@ -29,7 +29,7 @@ INSERT INTO public.countries (id, name, code, continent, reputation, is_playable
   ('fb31ee4e-d05b-4d30-ae15-dc9c6126f5e1', 'Egito', 'EGY', 'Africa', 72, false, 'EGY', 'EUROPEAN'),
   ('3a87ac42-5ef1-41a3-a684-3fa10e3a0eb6', 'Marrocos', 'MAR', 'Africa', 71, false, 'MAR', 'EUROPEAN'),
   ('767b6fa2-3398-4177-ac7a-921db2f4b80b', 'África do Sul', 'RSA', 'Africa', 69, false, 'RSA', 'EUROPEAN')
-ON CONFLICT (code) DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.clubs (id, country_id, default_competition_id, name, short_name, stadium_name, stadium_capacity, reputation, finance_balance) VALUES
   ('e52d1bd6-6f32-44c3-a894-b8ac9ecfebe7', '1600f200-9785-471a-addc-e74a757fafaa', NULL, 'LDU Quito', 'LDU', 'Estádio LDU Quito', 44800, 76, 17330851),

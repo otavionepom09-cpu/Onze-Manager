@@ -296,7 +296,7 @@ function main() {
     '',
     'INSERT INTO public.countries (id, name, code, continent, reputation, is_playable, flag_code, calendar_type) VALUES',
     countryRowsSql.join(',\n'),
-    'ON CONFLICT (code) DO NOTHING;',
+    'ON CONFLICT (id) DO NOTHING;',
     '',
     'INSERT INTO public.clubs (id, country_id, default_competition_id, name, short_name, stadium_name, stadium_capacity, reputation, finance_balance) VALUES',
     clubRowsSql.join(',\n'),

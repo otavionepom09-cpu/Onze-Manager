@@ -58,6 +58,7 @@ export default async function MarketPage({
   const userCurrency = getClubCurrency(userCountryCode)
 
   // Query paginada server-side em todos os 10.000+ jogadores reais do universo!
+  // Especifica FK `clubs!club_id!inner` para evitar ambiguidade PGRST201 com `loan_from_club_id`.
   let marketQuery = supabase
     .from('save_players')
     .select(
@@ -66,7 +67,7 @@ export default async function MarketPage({
       club_id,
       current_overall,
       players!inner (first_name, last_name, full_name, position, age, overall, potential, value),
-      clubs!inner (name, countries!inner(code, name))
+      clubs!club_id!inner (name, countries!inner(code, name))
     `,
       { count: 'exact' }
     )

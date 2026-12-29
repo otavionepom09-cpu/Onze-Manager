@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Briefcase, Building2, CheckCircle2, Loader2, Wallet } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { CountryFlag } from '@/components/domain/CountryFlag'
 import { formatCurrencyCompact, getClubCurrency } from '@/lib/formatters'
 import { acceptJobOffer } from './actions'
 
@@ -75,10 +76,10 @@ export function JobsBoard({
 
         <div className="flex flex-wrap gap-2">
           {[
-            { code: 'ALL', label: 'Todos' },
-            { code: 'BRA', label: '🇧🇷 Brasil' },
-            { code: 'ESP', label: '🇪🇸 Espanha' },
-            { code: 'ENG', label: '🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra' },
+            { code: 'ALL', label: 'Todas as Ligas' },
+            { code: 'BRA', label: 'Brasil' },
+            { code: 'ESP', label: 'Espanha' },
+            { code: 'ENG', label: 'Inglaterra' },
           ].map((f) => (
             <Button
               key={f.code}
@@ -86,7 +87,9 @@ export function JobsBoard({
               size="sm"
               variant={countryFilter === f.code ? 'default' : 'outline'}
               onClick={() => setCountryFilter(f.code as any)}
+              className="gap-1.5"
             >
+              {f.code !== 'ALL' && <CountryFlag code={f.code} className="w-4 h-3" />}
               {f.label}
             </Button>
           ))}

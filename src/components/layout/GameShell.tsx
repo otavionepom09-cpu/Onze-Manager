@@ -8,6 +8,7 @@ import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
+import { getClubTheme } from '@/lib/constants/clubColors'
 
 interface GameShellProps {
   saveId: string
@@ -30,6 +31,7 @@ export function GameShell({
 }: GameShellProps) {
   const pathname = usePathname()
   const { t } = useLocale()
+  const clubTheme = getClubTheme(clubName)
 
   const navItems = [
     {
@@ -125,14 +127,26 @@ export function GameShell({
   ]
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div
+      className="flex min-h-screen bg-background"
+      style={
+        {
+          '--club-primary': clubTheme.primary,
+          '--club-secondary': clubTheme.secondary,
+          '--club-accent': clubTheme.accentText,
+        } as React.CSSProperties
+      }
+    >
       {/* Desktop Sidebar */}
       <aside className="w-64 border-r border-border bg-sidebar hidden md:flex flex-col shrink-0">
+        <div className="h-1.5 w-full shrink-0" style={{ background: clubTheme.stripeCss }} />
         <div className="p-4 border-b border-border flex items-center gap-2.5">
           <img src="/logo.png" alt="Onze Manager" className="h-8 w-8 rounded-lg shrink-0" />
           <div className="min-w-0">
             <div className="font-black text-sm leading-tight truncate">ONZE MANAGER</div>
-            <div className="text-[11px] text-muted-foreground truncate">{clubName}</div>
+            <div className="text-[11px] font-semibold truncate" style={{ color: clubTheme.accentText }}>
+              {clubName}
+            </div>
           </div>
         </div>
 
@@ -144,6 +158,14 @@ export function GameShell({
                 <Button
                   variant={item.active ? 'secondary' : 'ghost'}
                   className="w-full justify-start gap-2"
+                  style={
+                    item.active
+                      ? {
+                          borderLeft: `3px solid ${clubTheme.accentText}`,
+                          color: clubTheme.accentText,
+                        }
+                      : undefined
+                  }
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{item.label}</span>

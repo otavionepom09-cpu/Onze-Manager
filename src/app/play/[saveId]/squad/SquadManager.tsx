@@ -28,6 +28,14 @@ import {
   type PlayerAttributesFM,
 } from '@/lib/constants/football'
 import { formatDateBR, formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import {
+  getLocalizedPosition,
+  getPositionOrder,
+  getPositionSector,
+  getSectorLabels,
+  type PositionSector,
+} from '@/lib/i18n/positions'
 
 interface Player {
   player_id: string
@@ -89,7 +97,10 @@ export function SquadManager({
   saveId: string
   currency?: CurrencyCode
 }) {
+  const { locale } = useLocale()
   const [players, setPlayers] = useState(initialPlayers)
+  const [sectorFilter, setSectorFilter] = useState<PositionSector>('ALL')
+  const [sortBy, setSortBy] = useState<'POSITION' | 'OVERALL' | 'AGE' | 'STATUS'>('POSITION')
   const [loanedOut, setLoanedOut] = useState(loanedOutPlayers)
   const [isSaving, setIsSaving] = useState(false)
   const [renewingId, setRenewingId] = useState<string | null>(null)
@@ -240,8 +251,34 @@ export function SquadManager({
       )}
 
       <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
-        <CardHeader className="border-b border-white/5 pb-4">
+        <CardHeader className="border-b border-white/5 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <CardTitle>Jogadores do Clube ({players.length})</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              {getSectorLabels(locale).map((sec) => (
+                <Button
+                  key={sec.id}
+                  type="button"
+                  size="sm"
+                  variant={sectorFilter === sec.id ? 'default' : 'outline'}
+                  onClick={() => setSectorFilter(sec.id)}
+                  className="h-7 text-xs px-2.5"
+                >
+                  {sec.label}
+                </Button>
+              ))}
+            </div>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs"
+            >
+              <option value="POSITION">Ordenar: Posição (GOL → ATA)</option>
+              <option value="OVERALL">Ordenar: Overall</option>
+              <option value="STATUS">Ordenar: Titulares primeiro</option>
+              <option value="AGE">Ordenar: Idade</option>
+            </select>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           <div className="relative w-full overflow-auto max-h-[65vh]">
@@ -259,8 +296,22 @@ export function SquadManager({
                 </tr>
               </thead>
               <tbody className="[&_tr:last-child]:border-0">
-                {players
-                  .sort((a, b) => (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall))
+                {[...players]
+                  .filter((p) => sectorFilter === 'ALL' || getPositionSector(p.players.position) === sectorFilter)
+                  .sort((a, b) => {
+                    if (sortBy === 'POSITION') {
+                      const diff = getPositionOrder(a.players.position) - getPositionOrder(b.players.position)
+                      if (diff !== 0) return diff
+                      return (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall)
+                    }
+                    if (sortBy === 'AGE') return a.players.age - b.players.age
+                    if (sortBy === 'STATUS') {
+                      const rank = (s: string) => (s === 'STARTING' ? 0 : s === 'BENCH' ? 1 : 2)
+                      const diff = rank(a.squad_status) - rank(b.squad_status)
+                      if (diff !== 0) return diff
+                    }
+                    return (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall)
+                  })
                   .map((player) => (
                     <tr key={player.player_id} className="border-b border-white/5 transition-colors hover:bg-white/5">
                       <td className="p-4 align-middle">
@@ -269,8 +320,12 @@ export function SquadManager({
                         </Badge>
                       </td>
                       <td className="p-4 align-middle text-center font-medium">
-                        <Badge variant="outline" className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}>
-                          {player.players.position}
+                        <Badge
+                          variant="outline"
+                          title={POSITION_LABELS_PT[player.players.position] || player.players.position}
+                          className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}
+                        >
+                          {getLocalizedPosition(player.players.position, locale)}
                         </Badge>
                       </td>
                       <td className="p-4 align-middle font-medium text-foreground">

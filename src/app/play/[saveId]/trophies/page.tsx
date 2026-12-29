@@ -1,19 +1,16 @@
-import { createClient } from '@/lib/supabase/server'
+import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Award, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
+import { ClubCrest } from '@/components/domain/ClubCrest'
 import { generateSeasonAwardsAction } from '../actions'
 
 export default async function TrophiesPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   const { data: save } = await supabase
@@ -35,7 +32,8 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
       .from('manager_career_history')
       .select('competition_name, season_year, club_name, final_position')
       .eq('save_id', saveId)
-      .eq('final_position', 1),
+      .eq('final_position', 1)
+      .order('season_year', { ascending: true }),
     supabase
       .from('save_season_awards')
       .select('*')
@@ -51,23 +49,35 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
     BEST_MANAGER: '👔 Técnico do Ano',
   }
 
-  const wonSet = new Map<string, string[]>()
+  // Agrupa conquistas por competição -> por clube (com quantidade e anos)
+  const wonByComp = new Map<string, { total: number; byClub: Map<string, number[]> }>()
   for (const h of history || []) {
-    const prev = wonSet.get(h.competition_name) || []
-    prev.push(`${h.season_year} (${h.club_name})`)
-    wonSet.set(h.competition_name, prev)
+    const entry = wonByComp.get(h.competition_name) || { total: 0, byClub: new Map<string, number[]>() }
+    entry.total += 1
+    const clubName = h.club_name || 'Clube'
+    const years = entry.byClub.get(clubName) || []
+    years.push(h.season_year)
+    entry.byClub.set(clubName, years)
+    wonByComp.set(h.competition_name, entry)
   }
+
+  const totalTitles = (history || []).length
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
-      <div>
-        <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
-          <Award className="h-7 w-7 text-primary" />
-          Galeria de Troféus
-        </h2>
-        <p className="text-muted-foreground mt-1">
-          Todas as taças nacionais, continentais e mundiais em disputa no universo do Onze Manager.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
+            <Award className="h-7 w-7 text-primary" />
+            Galeria de Troféus
+          </h2>
+          <p className="text-muted-foreground mt-1">
+            Taças nacionais, estaduais, continentais e mundiais com histórico detalhado por clube e ano.
+          </p>
+        </div>
+        <Badge variant="outline" className="text-amber-300 border-amber-400/50 bg-amber-500/10 px-4 py-1.5 text-sm font-black w-fit">
+          Total na Carreira: {totalTitles} {totalTitles === 1 ? 'Título' : 'Títulos'}
+        </Badge>
       </div>
 
       {/* Cerimônia de Prêmios da Temporada (Bola de Ouro) */}
@@ -116,8 +126,9 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {(competitions || []).map((comp: any) => {
-          const wins = wonSet.get(comp.name) || []
-          const isWon = wins.length > 0
+          const entry = wonByComp.get(comp.name)
+          const isWon = Boolean(entry && entry.total > 0)
+          const clubEntries = entry ? Array.from(entry.byClub.entries()) : []
           return (
             <Card
               key={comp.id}
@@ -136,14 +147,32 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
                   </CardDescription>
                 </div>
               </CardHeader>
-              <CardContent className="pt-2">
-                {isWon ? (
-                  <div className="space-y-1">
-                    <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/40">
-                      Conquistado ({wins.length}x)
+              <CardContent className="pt-2 space-y-2">
+                {isWon && entry ? (
+                  <>
+                    <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/40 font-bold">
+                      Total Conquistado: {entry.total}x
                     </Badge>
-                    <p className="text-xs text-muted-foreground">{wins.join(', ')}</p>
-                  </div>
+                    <div className="space-y-1.5 pt-1">
+                      {clubEntries.map(([clubName, years]) => (
+                        <div
+                          key={clubName}
+                          className="flex items-center justify-between gap-2 text-xs p-1.5 rounded-lg bg-background/50 border border-border/60"
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <ClubCrest name={clubName} size={18} />
+                            <span className="font-bold truncate">{clubName}</span>
+                          </div>
+                          <span className="text-amber-300 font-black shrink-0">
+                            {years.length}x{' '}
+                            <span className="text-[10px] font-normal text-muted-foreground">
+                              ({years.join(', ')})
+                            </span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
                 ) : (
                   <Badge variant="outline" className="text-xs text-muted-foreground">
                     Ainda não conquistado

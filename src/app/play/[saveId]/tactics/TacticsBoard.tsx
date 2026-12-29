@@ -1,12 +1,14 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { ArrowLeftRight, Save, Shield, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowLeftRight, Move, RotateCcw, Save, Shield, Sparkles, Wand2 } from 'lucide-react'
 import { saveTactics } from './actions'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { getLocalizedPosition } from '@/lib/i18n/positions'
 
 interface Player {
   player_id: string
@@ -199,11 +201,94 @@ export function TacticsBoard({
     return { ...initialTactics, lineup_slots: initialSlots }
   })
 
+  const { locale } = useLocale()
+  const pitchRef = useRef<HTMLDivElement | null>(null)
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null)
+  const [draggingIdx, setDraggingIdx] = useState<number | null>(null)
+  const dragMovedRef = useRef(false)
+  const [customCoords, setCustomCoords] = useState<Record<number, { x: number; y: number }>>({})
   const [isSaving, setIsSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  const coords = FORMATION_COORDS[tactics.formation]
+  const baseCoords = FORMATION_COORDS[tactics.formation]
+  const coords = useMemo(
+    () =>
+      baseCoords.map((c, idx) => ({
+        ...c,
+        x: customCoords[idx]?.x ?? c.x,
+        y: customCoords[idx]?.y ?? c.y,
+      })),
+    [baseCoords, customCoords]
+  )
+
+  // Calcula postura tática em tempo real a partir da altura média dos 10 jogadores de linha
+  const pitchPosture = useMemo(() => {
+    const outfield = coords.slice(1)
+    const avgY = outfield.reduce((acc, c) => acc + c.y, 0) / Math.max(1, outfield.length)
+    const minX = Math.min(...outfield.map((c) => c.x))
+    const maxX = Math.max(...outfield.map((c) => c.x))
+    const spreadX = maxX - minX
+
+    let mentality: TacticsData['mentality'] = 'BALANCED'
+    let defensive_line: TacticsData['defensive_line'] = 'NORMAL'
+    let pressing: TacticsData['pressing'] = 'MEDIUM'
+    let label = 'Equilibrada'
+
+    if (avgY >= 64) {
+      mentality = 'VERY_DEFENSIVE'
+      defensive_line = 'DEEP'
+      pressing = 'LOW'
+      label = 'Retranca Total (Bloco Baixo)'
+    } else if (avgY >= 56) {
+      mentality = 'DEFENSIVE'
+      defensive_line = 'DEEP'
+      pressing = 'LOW'
+      label = 'Defensiva / Contra-ataque'
+    } else if (avgY <= 36) {
+      mentality = 'VERY_ATTACKING'
+      defensive_line = 'HIGH'
+      pressing = 'GEGENPRESS'
+      label = 'Pressão Total (Linha Ultra Alta)'
+    } else if (avgY <= 44) {
+      mentality = 'ATTACKING'
+      defensive_line = 'HIGH'
+      pressing = 'HIGH'
+      label = 'Ofensiva (Linha Alta)'
+    }
+
+    const play_style: TacticsData['play_style'] =
+      spreadX >= 74 ? 'WING_PLAY' : avgY >= 58 ? 'COUNTER' : avgY <= 42 ? 'POSSESSION' : tactics.play_style
+
+    return { avgY: Math.round(avgY), label, mentality, defensive_line, pressing, play_style }
+  }, [coords, tactics.play_style])
+
+  const handlePointerMoveOnPitch = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (draggingIdx === null || !pitchRef.current) return
+    const rect = pitchRef.current.getBoundingClientRect()
+    const x = Math.max(8, Math.min(92, ((e.clientX - rect.left) / rect.width) * 100))
+    // Goleiro fica na área (78..94); jogadores de linha livres de 10..84!
+    const minY = draggingIdx === 0 ? 78 : 10
+    const maxY = draggingIdx === 0 ? 94 : 84
+    const y = Math.max(minY, Math.min(maxY, ((e.clientY - rect.top) / rect.height) * 100))
+    dragMovedRef.current = true
+    setCustomCoords((prev) => ({ ...prev, [draggingIdx]: { x: Math.round(x), y: Math.round(y) } }))
+  }
+
+  const handlePointerUpOnPitch = () => {
+    if (draggingIdx === null) return
+    const moved = dragMovedRef.current
+    setDraggingIdx(null)
+    if (moved) {
+      // Sincroniza mentalidade/linha defensiva/pressão com o novo posicionamento arrastado!
+      setTactics((prev) => ({
+        ...prev,
+        mentality: pitchPosture.mentality,
+        defensive_line: pitchPosture.defensive_line,
+        pressing: pitchPosture.pressing,
+        play_style: pitchPosture.play_style,
+      }))
+    }
+  }
   const slots = tactics.lineup_slots || {}
   const onPitchIds = useMemo(() => new Set(Object.values(slots)), [slots])
 
@@ -293,10 +378,16 @@ export function TacticsBoard({
             Táticas Interativas
           </h2>
           <p className="text-muted-foreground mt-1">
-            Clique em um jogador no campo para trocar de posição ou substituir pelo banco.
+            Arraste livremente qualquer jogador pelo campo (frente, trás ou lados) para alterar o estilo de jogo, ou clique para trocar com o banco.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {Object.keys(customCoords).length > 0 && (
+            <Button type="button" variant="ghost" onClick={() => setCustomCoords({})} className="gap-1.5 text-xs">
+              <RotateCcw className="h-3.5 w-3.5" />
+              Resetar Posições
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={handleAutoPick} className="gap-2">
             <Wand2 className="h-4 w-4" />
             Auto-Escalar Melhor 11
@@ -331,7 +422,11 @@ export function TacticsBoard({
                   : 'Verde = posição natural • Amarelo = adaptado • Vermelho = improvisado'}
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <Badge variant="outline" className="gap-1 text-[10px] border-primary/40 text-primary">
+                <Move className="h-3 w-3" />
+                {pitchPosture.label}
+              </Badge>
               <Badge variant="secondary" className="gap-1">
                 <Sparkles className="h-3 w-3 text-primary" />
                 Entros. {chemistry}%
@@ -340,7 +435,13 @@ export function TacticsBoard({
             </div>
           </CardHeader>
           <CardContent>
-            <div className="relative w-full aspect-[4/5] max-h-[540px] rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-gradient-to-b from-emerald-950/90 via-emerald-900/80 to-emerald-950/90 shadow-inner">
+            <div
+              ref={pitchRef}
+              onPointerMove={handlePointerMoveOnPitch}
+              onPointerUp={handlePointerUpOnPitch}
+              onPointerLeave={handlePointerUpOnPitch}
+              className="relative w-full aspect-[4/5] max-h-[540px] rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-gradient-to-b from-emerald-950/90 via-emerald-900/80 to-emerald-950/90 shadow-inner touch-none select-none"
+            >
               {/* Linhas do campo */}
               <div className="absolute inset-4 border border-white/20 rounded-sm pointer-events-none" />
               <div className="absolute left-4 right-4 top-1/2 border-t border-white/20 pointer-events-none" />
@@ -351,6 +452,7 @@ export function TacticsBoard({
               {coords.map((slot, idx) => {
                 const player = playerMap.get(slots[String(idx)])
                 const isSelected = selectedSlotIdx === idx
+                const isDragging = draggingIdx === idx
                 const fit = player ? getPositionFit(player, slot.label) : 'OUT'
                 const fitRing =
                   fit === 'NATURAL'
@@ -363,21 +465,29 @@ export function TacticsBoard({
                   <button
                     key={`${slot.label}-${idx}`}
                     type="button"
-                    onClick={() => handleSlotClick(idx)}
+                    onPointerDown={(e) => {
+                      e.stopPropagation()
+                      dragMovedRef.current = false
+                      setDraggingIdx(idx)
+                    }}
+                    onClick={() => {
+                      if (dragMovedRef.current) return
+                      handleSlotClick(idx)
+                    }}
                     style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 transition-transform hover:scale-110 ${
-                      isSelected ? 'scale-115 z-20' : 'z-10'
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 cursor-grab active:cursor-grabbing ${
+                      isDragging ? 'scale-120 z-30' : isSelected ? 'scale-115 z-20 transition-transform' : 'z-10 transition-transform hover:scale-110'
                     }`}
                   >
                     <div
                       className={`w-10 h-10 rounded-full text-white font-black text-xs flex items-center justify-center shadow-lg border-2 ${fitRing} ${
-                        isSelected ? 'ring-4 ring-white/80' : ''
+                        isSelected || isDragging ? 'ring-4 ring-white/80' : ''
                       }`}
                     >
-                      {player ? (player.current_overall ?? player.players.overall) : slot.label}
+                      {player ? (player.current_overall ?? player.players.overall) : getLocalizedPosition(slot.label, locale)}
                     </div>
                     <div className="px-2 py-0.5 rounded bg-black/80 text-white text-[10px] font-semibold whitespace-nowrap max-w-[100px] truncate border border-white/10">
-                      <span className="text-primary mr-1">{slot.label}</span>
+                      <span className="text-primary mr-1">{getLocalizedPosition(slot.label, locale)}</span>
                       {player ? (player.players.last_name || player.players.first_name) : 'Vazio'}
                     </div>
                   </button>

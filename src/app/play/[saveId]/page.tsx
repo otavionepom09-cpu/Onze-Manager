@@ -7,6 +7,7 @@ import { advanceCalendar, advanceToNextMatch } from './actions'
 import { ActionSubmitButton } from '@/components/layout/ActionSubmitButton'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
+import { getClubTheme } from '@/lib/constants/clubColors'
 import Link from 'next/link'
 
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatters'
@@ -105,6 +106,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
 
   const clubMeta = unwrap(clubData?.clubs)
   const clubName = clubMeta?.name || 'Clube Desconhecido'
+  const clubTheme = getClubTheme(clubName)
   const financeBalance = clubData?.finance_balance || 0
   const stadiumCapacity = clubData?.stadium_capacity || 10000
   const stadiumName = clubMeta?.stadium_name || 'Estádio'
@@ -121,9 +123,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
 
   return (
     <main className="flex-1 overflow-auto flex flex-col bg-background/95">
-        {/* Hero Header with Gradient */}
-        <header className="relative w-full h-48 sm:h-56 overflow-hidden shrink-0">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/80 via-primary/40 to-background/90" />
+        {/* Hero Header com as Cores Oficiais do Clube */}
+        <header className="relative w-full h-48 sm:h-56 overflow-hidden shrink-0 border-b border-white/10">
+          <div className="absolute inset-0" style={{ background: clubTheme.bannerGradient }} />
+          <div className="absolute bottom-0 inset-x-0 h-1 z-20" style={{ background: clubTheme.stripeCss }} />
           <div className="absolute inset-0 bg-[url('/noise.png')] opacity-20 mix-blend-overlay" />
           
           <div className="absolute inset-0 flex flex-col justify-end p-6 md:p-8 z-10">

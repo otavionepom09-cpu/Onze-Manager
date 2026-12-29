@@ -32,6 +32,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrencyCompact, formatCurrencyEUR } from '@/lib/formatters'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { CountryFlag } from '@/components/domain/CountryFlag'
 import { ManagerAvatar, ManagerLicenseCard3D } from '@/components/domain/ManagerAvatar'
 import { ManagerStage3D } from '@/components/domain/ManagerStage3D'
 import {
@@ -1345,7 +1346,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                   >
                     <div>
                       <div className="flex items-center justify-between mb-3">
-                        <span className="text-4xl">{COUNTRY_EMOJI[country.code] || '🌍'}</span>
+                        <CountryFlag code={country.code} className="w-14 h-9" />
                         <Badge variant="outline">Rep. {country.reputation}</Badge>
                       </div>
                       <h3 className="text-xl font-bold">{country.name}</h3>
@@ -1619,8 +1620,9 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                     Clube escolhido
                   </div>
                   <div className="font-bold text-lg">{selectedClub?.name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {COUNTRY_EMOJI[selectedCountry?.code || '']} {selectedCountry?.name} • {selectedDivision?.name}
+                  <div className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <CountryFlag code={selectedCountry?.code} className="w-5 h-3.5" />
+                    <span>{selectedCountry?.name} • {selectedDivision?.name}</span>
                   </div>
                   <div className="flex flex-wrap gap-2 pt-1 text-xs">
                     <Badge variant="outline">Força: {selectedClub?.squadAvg} OVR</Badge>

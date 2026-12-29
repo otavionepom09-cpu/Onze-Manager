@@ -8,6 +8,7 @@ import { Calendar as CalendarIcon, Forward, Play } from 'lucide-react'
 import { formatDateBR } from '@/lib/formatters'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { advanceCalendar, startNextSeason } from '../actions'
+import { MonthlyCalendarGrid } from './MonthlyCalendarGrid'
 
 export default async function CalendarPage({ params }: { params: Promise<{ saveId: string }> }) {
   const { saveId } = await params
@@ -82,6 +83,25 @@ export default async function CalendarPage({ params }: { params: Promise<{ saveI
           </form>
         )}
       </div>
+
+      <MonthlyCalendarGrid
+        saveId={saveId}
+        currentDate={save.current_date}
+        userClubId={userClubId}
+        nextMatchId={upcoming[0]?.id || null}
+        matches={list.map((m: any) => ({
+          id: m.id,
+          match_date: m.match_date,
+          played: Boolean(m.played),
+          home_team_id: m.home_team_id,
+          away_team_id: m.away_team_id,
+          home_score: m.home_score,
+          away_score: m.away_score,
+          competitionName: m.competitions?.name || 'Liga',
+          homeName: m.home_team?.name || 'Casa',
+          awayName: m.away_team?.name || 'Fora',
+        }))}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="bg-card/40 border-border">

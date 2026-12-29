@@ -66,6 +66,7 @@ export function BankLoanPanel({
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [customMillionsEur, setCustomMillionsEur] = useState<number>(25)
 
   const activeLoans = loans.filter((l) => l.status !== 'PAID')
 
@@ -260,6 +261,41 @@ export function BankLoanPanel({
               </div>
             ))}
           </div>
+
+          {/* Valor Personalizado Livre (até € 50M / R$ 300M) */}
+          <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5 flex-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-foreground">Valor Personalizado (Aporte Variado)</span>
+                <span className="font-black text-primary text-sm">
+                  {formatMoneyFromEUR(customMillionsEur * 1_000_000, currency)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={50}
+                step={1}
+                value={customMillionsEur}
+                onChange={(e) => setCustomMillionsEur(Number(e.target.value))}
+                className="w-full accent-emerald-500 cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-muted-foreground">
+                <span>{formatMoneyFromEUR(1_000_000, currency)}</span>
+                <span>Pagar em 1 ano (12% juros): {formatMoneyFromEUR(Math.round(customMillionsEur * 1_000_000 * 1.12), currency)}</span>
+                <span>{formatMoneyFromEUR(50_000_000, currency)}</span>
+              </div>
+            </div>
+            <Button
+              type="button"
+              disabled={busy !== null || activeLoans.length >= 2}
+              onClick={() => handleTakeLoan(customMillionsEur * 1_000_000)}
+              className="font-bold shrink-0"
+            >
+              {busy === `take-${customMillionsEur * 1_000_000}` ? 'Aprovando...' : 'Solicitar Valor Escolhido'}
+            </Button>
+          </div>
+
           <p className="text-[11px] text-muted-foreground">
             Regras de Inadimplência: <strong>3 meses</strong> = Transfer Ban (sem contratar) •{' '}
             <strong>6 meses</strong> = Ban Total (sem contratar, inscrever ou vender) •{' '}

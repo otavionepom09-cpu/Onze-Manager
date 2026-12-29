@@ -274,8 +274,8 @@ export const MANAGER_ARCHETYPES: ManagerArchetype[] = [
     id: 4,
     label: 'Equilibrado',
     shortLabel: 'Equilibrado',
-    desc: 'Gestão completa e balanceada com o mesmo nível em tática, vestiário, base e mercado.',
-    stats: { tat: 82, ges: 82, bas: 82, neg: 82 },
+    desc: 'Gestão balanceada com todos os atributos no mesmo nível intermediário.',
+    stats: { tat: 75, ges: 75, bas: 75, neg: 75 },
   },
 ]
 

@@ -26,7 +26,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
   const manager: any = save.managers[0]
   const managerRep = Number(manager.reputation || 20)
 
-  const [{ data: clubRows }, { data: myClubStatus }] = await Promise.all([
+  const [{ data: braClubs }, { data: espClubs }, { data: engClubs }, { data: myClubStatus }] = await Promise.all([
     supabase
       .from('save_clubs')
       .select(`
@@ -38,12 +38,49 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
           name,
           short_name,
           reputation,
-          countries(name, code),
+          countries!inner(name, code),
           competitions:default_competition_id(name)
         )
       `)
       .eq('save_id', saveId)
-      .limit(90),
+      .eq('clubs.countries.code', 'BRA')
+      .limit(30),
+    supabase
+      .from('save_clubs')
+      .select(`
+        club_id,
+        finance_balance,
+        stadium_capacity,
+        clubs!inner(
+          id,
+          name,
+          short_name,
+          reputation,
+          countries!inner(name, code),
+          competitions:default_competition_id(name)
+        )
+      `)
+      .eq('save_id', saveId)
+      .eq('clubs.countries.code', 'ESP')
+      .limit(30),
+    supabase
+      .from('save_clubs')
+      .select(`
+        club_id,
+        finance_balance,
+        stadium_capacity,
+        clubs!inner(
+          id,
+          name,
+          short_name,
+          reputation,
+          countries!inner(name, code),
+          competitions:default_competition_id(name)
+        )
+      `)
+      .eq('save_id', saveId)
+      .eq('clubs.countries.code', 'ENG')
+      .limit(30),
     supabase
       .from('save_clubs')
       .select('board_confidence, fan_confidence')
@@ -51,6 +88,8 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       .eq('club_id', manager.club_id)
       .maybeSingle(),
   ])
+
+  const clubRows = [...(braClubs || []), ...(espClubs || []), ...(engClubs || [])]
 
   const boardConfidence = Number((myClubStatus as any)?.board_confidence ?? 72)
   const fanConfidence = Number((myClubStatus as any)?.fan_confidence ?? 72)

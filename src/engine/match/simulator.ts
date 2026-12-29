@@ -1,4 +1,5 @@
 import type { PlayerAttributesFM } from '@/lib/constants/football'
+import { calculatePositionOverall } from '@/engine/players/overall'
 
 export interface Player {
   id: string
@@ -94,17 +95,8 @@ function getEffectivePlayerRating(p: Player): number {
   if (!p.attributes) {
     return p.overall + moraleFactor + fitnessFactor
   }
-  const a = p.attributes
-  const attrScore =
-    p.position === 'GK'
-      ? a.goalkeeping * 3.1 + a.positioning * 1.1 + a.concentration * 0.9
-      : ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(p.position)
-      ? a.marking * 1.2 + a.tackling * 1.2 + a.positioning * 1.1 + a.pace * 0.8 + a.decisions * 0.8
-      : ['DM', 'CM', 'AM', 'LM', 'RM'].includes(p.position)
-      ? a.passing * 1.3 + a.vision * 1.1 + a.technique * 1.0 + a.decisions * 1.0 + a.stamina * 0.7
-      : a.finishing * 1.4 + a.dribbling * 1.0 + a.pace * 1.0 + a.composure * 0.9 + a.anticipation * 0.8
-  // Normaliza para escala ~45..95 combinando com overall
-  const normalized = Math.min(98, Math.max(35, attrScore * 0.95 + p.overall * 0.15))
+  const posOverall = calculatePositionOverall(p.position, p.attributes)
+  const normalized = Math.min(98, Math.max(30, posOverall * 0.85 + p.overall * 0.15))
   return normalized + moraleFactor + fitnessFactor
 }
 

@@ -14,7 +14,12 @@ import {
 } from '@/components/ui/dialog'
 import { Eye, FileSignature, Save } from 'lucide-react'
 import { renewPlayerContract, updateSquadStatus } from './actions'
-import { ATTRIBUTE_GROUPS, ATTRIBUTE_LABELS_PT, type PlayerAttributesFM } from '@/lib/constants/football'
+import {
+  ATTRIBUTE_GROUPS,
+  ATTRIBUTE_LABELS_PT,
+  POSITION_LABELS_PT,
+  type PlayerAttributesFM,
+} from '@/lib/constants/football'
 import { formatDateBR, formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
 
 interface Player {
@@ -25,6 +30,7 @@ interface Player {
   players: {
     first_name: string
     last_name: string
+    full_name?: string | null
     position: string
     secondary_positions?: string[]
     overall: number
@@ -46,6 +52,20 @@ function getAttrColor(val: number) {
   if (val >= 12) return 'text-primary font-bold'
   if (val >= 8) return 'text-foreground font-medium'
   return 'text-muted-foreground'
+}
+
+function getAttrValue(attrs: PlayerAttributesFM, key: keyof PlayerAttributesFM): number {
+  const direct = attrs[key]
+  if (typeof direct === 'number') return direct
+  if (key === 'short_passing' || key === 'long_passing') return attrs.passing ?? 10
+  if (key === 'ball_control') return attrs.first_touch ?? 10
+  if (key === 'corners') return attrs.crossing ?? 10
+  if (key === 'creativity') return attrs.vision ?? 10
+  if (key === 'aggression') return attrs.tackling ?? 10
+  if (key === 'consistency') return attrs.concentration ?? 10
+  if (key === 'natural_fitness') return attrs.stamina ?? 10
+  if (key.startsWith('gk_')) return attrs.goalkeeping ?? 2
+  return 10
 }
 
 export function SquadManager({
@@ -232,12 +252,20 @@ export function SquadManager({
                   <Badge variant="outline" className={getPositionColor(selectedPlayer.players.position)}>
                     {selectedPlayer.players.position}
                   </Badge>
-                  {selectedPlayer.players.first_name} {selectedPlayer.players.last_name}
+                  {selectedPlayer.players.full_name || `${selectedPlayer.players.first_name} ${selectedPlayer.players.last_name}`}
                 </DialogTitle>
                 <DialogDescription>
-                  {selectedPlayer.players.age} anos • OVR {selectedPlayer.current_overall || selectedPlayer.players.overall} (Pot. {selectedPlayer.players.potential}) •{' '}
-                  {selectedPlayer.players.height_cm ? `${selectedPlayer.players.height_cm} cm` : ''} •{' '}
-                  Pé: {selectedPlayer.players.preferred_foot === 'LEFT' ? 'Esquerdo' : selectedPlayer.players.preferred_foot === 'BOTH' ? 'Ambidestro' : 'Direito'}
+                  {POSITION_LABELS_PT[selectedPlayer.players.position] || selectedPlayer.players.position} •{' '}
+                  {selectedPlayer.players.age} anos • OVR {selectedPlayer.current_overall || selectedPlayer.players.overall} (Pot. {selectedPlayer.players.potential})
+                  {selectedPlayer.players.height_cm ? ` • ${selectedPlayer.players.height_cm} cm` : ''} •{' '}
+                  Pé:{' '}
+                  {selectedPlayer.players.preferred_foot === 'LEFT'
+                    ? 'Esquerdo'
+                    : selectedPlayer.players.preferred_foot === 'BOTH'
+                    ? 'Ambidestro'
+                    : selectedPlayer.players.preferred_foot === 'RIGHT'
+                    ? 'Direito'
+                    : 'Desconhecido'}
                 </DialogDescription>
               </DialogHeader>
 
@@ -278,36 +306,56 @@ export function SquadManager({
 
               {selectedAttrs ? (
                 <div className="grid gap-4 md:grid-cols-3 pt-2">
-                  <div className="space-y-2 p-3 rounded-lg border border-border">
-                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Técnicos</h4>
-                    {ATTRIBUTE_GROUPS.technical.map((key) => (
-                      <div key={key} className="flex justify-between text-xs">
-                        <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
-                        <span className={getAttrColor(selectedAttrs[key])}>{selectedAttrs[key]}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="space-y-2 p-3 rounded-lg border border-border">
-                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Mentais</h4>
-                    {ATTRIBUTE_GROUPS.mental.map((key) => (
-                      <div key={key} className="flex justify-between text-xs">
-                        <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
-                        <span className={getAttrColor(selectedAttrs[key])}>{selectedAttrs[key]}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="space-y-2 p-3 rounded-lg border border-border">
-                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Físicos & GK</h4>
-                    {ATTRIBUTE_GROUPS.physical.map((key) => (
-                      <div key={key} className="flex justify-between text-xs">
-                        <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
-                        <span className={getAttrColor(selectedAttrs[key])}>{selectedAttrs[key]}</span>
-                      </div>
-                    ))}
-                    <div className="pt-2 mt-2 border-t border-border flex justify-between text-xs">
-                      <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT.goalkeeping}</span>
-                      <span className={getAttrColor(selectedAttrs.goalkeeping)}>{selectedAttrs.goalkeeping}</span>
+                  {selectedPlayer.players.position === 'GK' ? (
+                    <div className="space-y-2 p-3 rounded-lg border border-yellow-500/30 bg-yellow-500/5">
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-yellow-500">Goleiro (8)</h4>
+                      {ATTRIBUTE_GROUPS.goalkeeping.map((key) => {
+                        const val = getAttrValue(selectedAttrs, key)
+                        return (
+                          <div key={key} className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
+                            <span className={getAttrColor(val)}>{val}</span>
+                          </div>
+                        )
+                      })}
                     </div>
+                  ) : (
+                    <div className="space-y-2 p-3 rounded-lg border border-border">
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Técnicos (14)</h4>
+                      {ATTRIBUTE_GROUPS.technical.map((key) => {
+                        const val = getAttrValue(selectedAttrs, key)
+                        return (
+                          <div key={key} className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
+                            <span className={getAttrColor(val)}>{val}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <div className="space-y-2 p-3 rounded-lg border border-border">
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Mentais (12)</h4>
+                    {ATTRIBUTE_GROUPS.mental.map((key) => {
+                      const val = getAttrValue(selectedAttrs, key)
+                      return (
+                        <div key={key} className="flex justify-between text-xs">
+                          <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
+                          <span className={getAttrColor(val)}>{val}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="space-y-2 p-3 rounded-lg border border-border">
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-primary">Físicos (8)</h4>
+                    {ATTRIBUTE_GROUPS.physical.map((key) => {
+                      const val = getAttrValue(selectedAttrs, key)
+                      return (
+                        <div key={key} className="flex justify-between text-xs">
+                          <span className="text-muted-foreground">{ATTRIBUTE_LABELS_PT[key]}</span>
+                          <span className={getAttrColor(val)}>{val}</span>
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
               ) : (

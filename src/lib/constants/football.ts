@@ -1,98 +1,168 @@
-export type AttributeCategory = 'technical' | 'physical' | 'mental' | 'goalkeeping'
+export type AttributeCategory = 'technical' | 'mental' | 'physical' | 'goalkeeping'
 
 export interface PlayerAttributesFM {
-  // Técnicos (11)
+  // Técnicos (14)
   finishing: number
+  short_passing?: number
+  long_passing?: number
   passing: number
   crossing: number
   dribbling: number
+  first_touch: number
+  ball_control?: number
+  heading: number
   marking: number
   tackling: number
-  heading: number
-  first_touch: number
   technique: number
   free_kicks: number
   penalties: number
-  // Físicos (7)
+  corners?: number
+  // Mentais (12)
+  decisions: number
+  vision: number
+  positioning: number
+  concentration: number
+  composure: number
+  teamwork: number
+  determination: number
+  leadership: number
+  anticipation: number
+  creativity?: number
+  aggression?: number
+  consistency?: number
+  // Físicos (8)
   pace: number
   acceleration: number
   strength: number
   stamina: number
   agility: number
-  jumping: number
   balance: number
-  // Mentais (9)
-  decisions: number
-  concentration: number
-  positioning: number
-  anticipation: number
-  teamwork: number
-  determination: number
-  leadership: number
-  composure: number
-  vision: number
-  // Goleiro (1)
+  jumping: number
+  natural_fitness?: number
+  // Goleiro (8 específicos + legado goalkeeping)
   goalkeeping: number
+  gk_reflexes?: number
+  gk_positioning?: number
+  gk_rushing_out?: number
+  gk_one_on_ones?: number
+  gk_penalties?: number
+  gk_aerial_reach?: number
+  gk_distribution?: number
+  gk_handling?: number
 }
 
 export const ATTRIBUTE_LABELS_PT: Record<keyof PlayerAttributesFM, string> = {
   finishing: 'Finalização',
+  short_passing: 'Passe curto',
+  long_passing: 'Passe longo',
   passing: 'Passe',
   crossing: 'Cruzamento',
   dribbling: 'Drible',
+  first_touch: 'Primeiro toque',
+  ball_control: 'Controle de bola',
+  heading: 'Cabeceio',
   marking: 'Marcação',
   tackling: 'Desarme',
-  heading: 'Cabeceio',
-  first_touch: 'Primeiro toque',
   technique: 'Técnica',
-  free_kicks: 'Faltas',
+  free_kicks: 'Cobrança de faltas',
   penalties: 'Pênaltis',
+  corners: 'Escanteios',
+  decisions: 'Decisões',
+  vision: 'Visão de jogo',
+  positioning: 'Posicionamento',
+  concentration: 'Concentração',
+  composure: 'Compostura',
+  teamwork: 'Trabalho em equipe',
+  determination: 'Determinação',
+  leadership: 'Liderança',
+  anticipation: 'Antecipação',
+  creativity: 'Criatividade',
+  aggression: 'Agressividade',
+  consistency: 'Consistência',
   pace: 'Velocidade',
   acceleration: 'Aceleração',
   strength: 'Força',
   stamina: 'Resistência',
   agility: 'Agilidade',
-  jumping: 'Impulsão',
   balance: 'Equilíbrio',
-  decisions: 'Decisões',
-  concentration: 'Concentração',
-  positioning: 'Posicionamento',
-  anticipation: 'Antecipação',
-  teamwork: 'Trabalho em equipe',
-  determination: 'Determinação',
-  leadership: 'Liderança',
-  composure: 'Compostura',
-  vision: 'Visão de jogo',
-  goalkeeping: 'Reflexos / GK',
+  jumping: 'Impulsão',
+  natural_fitness: 'Condição física',
+  goalkeeping: 'Goleiro (Geral)',
+  gk_reflexes: 'Reflexos',
+  gk_positioning: 'Posicionamento (GK)',
+  gk_rushing_out: 'Saídas do gol',
+  gk_one_on_ones: 'Um contra um',
+  gk_penalties: 'Defesa de pênaltis',
+  gk_aerial_reach: 'Jogo aéreo',
+  gk_distribution: 'Reposição',
+  gk_handling: 'Controle / Pegada',
 }
 
 export const ATTRIBUTE_GROUPS: Record<AttributeCategory, (keyof PlayerAttributesFM)[]> = {
   technical: [
     'finishing',
-    'passing',
+    'short_passing',
+    'long_passing',
     'crossing',
     'dribbling',
+    'first_touch',
+    'ball_control',
+    'heading',
     'marking',
     'tackling',
-    'heading',
-    'first_touch',
     'technique',
     'free_kicks',
     'penalties',
+    'corners',
   ],
-  physical: ['pace', 'acceleration', 'strength', 'stamina', 'agility', 'jumping', 'balance'],
   mental: [
     'decisions',
-    'concentration',
+    'vision',
     'positioning',
-    'anticipation',
+    'concentration',
+    'composure',
     'teamwork',
     'determination',
     'leadership',
-    'composure',
-    'vision',
+    'anticipation',
+    'creativity',
+    'aggression',
+    'consistency',
   ],
-  goalkeeping: ['goalkeeping'],
+  physical: [
+    'pace',
+    'acceleration',
+    'strength',
+    'stamina',
+    'agility',
+    'balance',
+    'jumping',
+    'natural_fitness',
+  ],
+  goalkeeping: [
+    'gk_reflexes',
+    'gk_positioning',
+    'gk_rushing_out',
+    'gk_one_on_ones',
+    'gk_penalties',
+    'gk_aerial_reach',
+    'gk_distribution',
+    'gk_handling',
+  ],
+}
+
+export const POSITION_LABELS_PT: Record<string, string> = {
+  GK: 'Goleiro',
+  RB: 'Lateral-direito',
+  LB: 'Lateral-esquerdo',
+  CB: 'Zagueiro',
+  DM: 'Volante',
+  CM: 'Meio-campista central',
+  AM: 'Meia ofensivo',
+  RW: 'Ponta-direita',
+  LW: 'Ponta-esquerda',
+  CF: 'Segundo atacante',
+  ST: 'Centroavante',
 }
 
 export const PLAYABLE_COUNTRY_CODES = ['BRA', 'ESP', 'ENG'] as const

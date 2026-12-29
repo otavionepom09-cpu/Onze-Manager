@@ -31,6 +31,8 @@ interface Player {
     first_name: string
     last_name: string
     full_name?: string | null
+    birth_date?: string | null
+    is_fictional?: boolean | null
     position: string
     secondary_positions?: string[]
     overall: number
@@ -42,6 +44,7 @@ interface Player {
     height_cm?: number | null
     weight_kg?: number | null
     preferred_foot?: string | null
+    countries?: { name?: string | null; code?: string | null } | { name?: string | null; code?: string | null }[] | null
     player_attributes?: PlayerAttributesFM | PlayerAttributesFM[] | null
   }
   squad_status: 'STARTING' | 'BENCH' | 'RESERVE'
@@ -245,15 +248,29 @@ export function SquadManager({
           {selectedPlayer && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-2xl flex items-center gap-3">
+                <DialogTitle className="text-2xl flex flex-wrap items-center gap-2.5">
                   <Badge variant="outline" className={getPositionColor(selectedPlayer.players.position)}>
                     {selectedPlayer.players.position}
                   </Badge>
-                  {selectedPlayer.players.full_name || `${selectedPlayer.players.first_name} ${selectedPlayer.players.last_name}`}
+                  <span>
+                    {selectedPlayer.players.full_name || `${selectedPlayer.players.first_name} ${selectedPlayer.players.last_name}`}
+                  </span>
+                  {selectedPlayer.players.is_fictional === false && (
+                    <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-400">
+                      Base Real Verificada
+                    </Badge>
+                  )}
                 </DialogTitle>
                 <DialogDescription>
-                  {POSITION_LABELS_PT[selectedPlayer.players.position] || selectedPlayer.players.position} •{' '}
-                  {selectedPlayer.players.age} anos • OVR {selectedPlayer.current_overall || selectedPlayer.players.overall} (Pot. {selectedPlayer.players.potential})
+                  {POSITION_LABELS_PT[selectedPlayer.players.position] || selectedPlayer.players.position}
+                  {(() => {
+                    const c = Array.isArray(selectedPlayer.players.countries)
+                      ? selectedPlayer.players.countries[0]
+                      : selectedPlayer.players.countries
+                    return c?.name ? ` • ${c.name}` : ''
+                  })()} •{' '}
+                  {selectedPlayer.players.age} anos
+                  {selectedPlayer.players.birth_date ? ` (${formatDateBR(selectedPlayer.players.birth_date)})` : ''} • OVR {selectedPlayer.current_overall || selectedPlayer.players.overall} (Pot. {selectedPlayer.players.potential})
                   {selectedPlayer.players.height_cm ? ` • ${selectedPlayer.players.height_cm} cm` : ''} •{' '}
                   Pé:{' '}
                   {selectedPlayer.players.preferred_foot === 'LEFT'

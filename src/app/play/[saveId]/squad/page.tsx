@@ -40,6 +40,9 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
       players (
         first_name,
         last_name,
+        full_name,
+        birth_date,
+        is_fictional,
         position,
         secondary_positions,
         age,
@@ -51,6 +54,7 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
         height_cm,
         weight_kg,
         preferred_foot,
+        countries (name, code),
         player_attributes (*)
       )
     `)

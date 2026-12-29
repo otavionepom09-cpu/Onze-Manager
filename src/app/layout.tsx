@@ -8,8 +8,12 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Onze Manager - Football Manager",
-  description: "O melhor simulador de gerenciamento de futebol para a web.",
+  title: {
+    default: "Onze Manager — Simulador Tático de Gestão de Futebol",
+    template: "%s | Onze Manager",
+  },
+  description:
+    "Onze Manager é o estúdio independente de simulação tática de futebol direto no navegador: 404 clubes de 16 países, 10.000+ jogadores reais com 42 atributos, mercado global multi-moeda e carreiras infinitas.",
 };
 
 export default function RootLayout({

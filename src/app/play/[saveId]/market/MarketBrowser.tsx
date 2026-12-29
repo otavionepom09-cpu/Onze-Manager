@@ -94,13 +94,14 @@ export function MarketBrowser({
   financeBalance: number
   marketMode?: string
   userCurrency?: CurrencyCode
-  filters: { q: string; pos: string; minOvr: number; maxAge: number; page: number }
+  filters: { q: string; pos: string; country?: string; minOvr: number; maxAge: number; page: number }
   totalCount: number
   pageSize: number
 }) {
   const router = useRouter()
   const [q, setQ] = useState(filters.q)
   const [pos, setPos] = useState(filters.pos)
+  const [country, setCountry] = useState(filters.country || 'ALL')
   const [minOvr, setMinOvr] = useState(filters.minOvr)
   const [maxAge, setMaxAge] = useState(filters.maxAge)
 
@@ -115,12 +116,21 @@ export function MarketBrowser({
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
-  const pushFilters = (nextPage = 1) => {
+  const pushFilters = (
+    nextPage = 1,
+    overrides?: { q?: string; pos?: string; country?: string; minOvr?: number; maxAge?: number }
+  ) => {
+    const nextQ = overrides?.q ?? q
+    const nextPos = overrides?.pos ?? pos
+    const nextCountry = overrides?.country ?? country
+    const nextMinOvr = overrides?.minOvr ?? minOvr
+    const nextMaxAge = overrides?.maxAge ?? maxAge
     const params = new URLSearchParams()
-    if (q.trim()) params.set('q', q.trim())
-    if (pos !== 'ALL') params.set('pos', pos)
-    if (minOvr !== 40) params.set('minOvr', String(minOvr))
-    if (maxAge !== 45) params.set('maxAge', String(maxAge))
+    if (nextQ.trim()) params.set('q', nextQ.trim())
+    if (nextPos !== 'ALL') params.set('pos', nextPos)
+    if (nextCountry !== 'ALL') params.set('country', nextCountry)
+    if (nextMinOvr !== 40) params.set('minOvr', String(nextMinOvr))
+    if (nextMaxAge !== 55) params.set('maxAge', String(nextMaxAge))
     if (nextPage > 1) params.set('page', String(nextPage))
     const qs = params.toString()
     router.push(`/play/${saveId}/market${qs ? `?${qs}` : ''}`)
@@ -239,7 +249,7 @@ export function MarketBrowser({
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input
-                      placeholder="Buscar em todos os 5.852 jogadores por nome..."
+                      placeholder="Buscar em 10.000+ jogadores reais (ex: Mbappé, Garro, Kimmich, Lautaro)..."
                       className="pl-10 h-11 bg-background/50 border-white/10"
                       value={q}
                       onChange={(e) => setQ(e.target.value)}
@@ -250,7 +260,28 @@ export function MarketBrowser({
                   </Button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <select
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    className="h-9 rounded-md border border-input bg-background px-3"
+                  >
+                    <option value="ALL">Todos os países (16)</option>
+                    <option value="BRA">Brasil</option>
+                    <option value="ESP">Espanha</option>
+                    <option value="ENG">Inglaterra</option>
+                    <option value="ITA">Itália (Serie A)</option>
+                    <option value="GER">Alemanha (Bundesliga)</option>
+                    <option value="FRA">França (Ligue 1)</option>
+                    <option value="POR">Portugal</option>
+                    <option value="ARG">Argentina</option>
+                    <option value="NED">Países Baixos</option>
+                    <option value="KSA">Arábia Saudita</option>
+                    <option value="MEX">México</option>
+                    <option value="URU">Uruguai</option>
+                    <option value="COL">Colômbia</option>
+                    <option value="JPN">Japão</option>
+                  </select>
                   <select
                     value={pos}
                     onChange={(e) => setPos(e.target.value)}
@@ -266,6 +297,7 @@ export function MarketBrowser({
                     <option value="AM">AM</option>
                     <option value="LW">LW</option>
                     <option value="RW">RW</option>
+                    <option value="CF">CF</option>
                     <option value="ST">ST</option>
                   </select>
                   <label className="flex items-center gap-2">
@@ -283,13 +315,39 @@ export function MarketBrowser({
                     <span className="text-muted-foreground">Idade máx:</span>
                     <input
                       type="number"
-                      min={17}
-                      max={45}
+                      min={15}
+                      max={55}
                       value={maxAge}
-                      onChange={(e) => setMaxAge(Number(e.target.value) || 45)}
+                      onChange={(e) => setMaxAge(Number(e.target.value) || 55)}
                       className="w-16 h-9 rounded-md border border-input bg-background px-2"
                     />
                   </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs"
+                    onClick={() => {
+                      setMaxAge(21)
+                      setMinOvr(68)
+                      pushFilters(1, { maxAge: 21, minOvr: 68 })
+                    }}
+                  >
+                    Joias Sub-21
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs"
+                    onClick={() => {
+                      setMinOvr(80)
+                      setMaxAge(55)
+                      pushFilters(1, { minOvr: 80, maxAge: 55 })
+                    }}
+                  >
+                    Craques 80+
+                  </Button>
                   <Badge variant="outline">
                     {marketMode === 'ACCESSIBLE' ? 'Mercado Facilitado' : 'Mercado Realista'}
                   </Badge>

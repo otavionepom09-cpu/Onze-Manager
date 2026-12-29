@@ -19,6 +19,7 @@ export default async function MarketPage({
   searchParams: Promise<{
     q?: string
     pos?: string
+    country?: string
     minOvr?: string
     maxAge?: string
     page?: string
@@ -29,8 +30,9 @@ export default async function MarketPage({
 
   const q = (sp.q || '').trim()
   const pos = (sp.pos || 'ALL').trim()
+  const country = (sp.country || 'ALL').trim().toUpperCase()
   const minOvr = Math.max(35, Math.min(99, Number(sp.minOvr) || 40))
-  const maxAge = Math.max(17, Math.min(45, Number(sp.maxAge) || 45))
+  const maxAge = Math.max(15, Math.min(55, Number(sp.maxAge) || 55))
   const page = Math.max(1, Number(sp.page) || 1)
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE - 1
@@ -54,7 +56,7 @@ export default async function MarketPage({
   const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
   const userCurrency = getClubCurrency(userCountryCode)
 
-  // Query paginada server-side em todos os 5.852 jogadores do universo!
+  // Query paginada server-side em todos os 10.000+ jogadores reais do universo!
   let marketQuery = supabase
     .from('save_players')
     .select(
@@ -62,8 +64,8 @@ export default async function MarketPage({
       player_id,
       club_id,
       current_overall,
-      players!inner (first_name, last_name, position, age, overall, potential, value),
-      clubs (name, countries(code, name))
+      players!inner (first_name, last_name, full_name, position, age, overall, potential, value),
+      clubs!inner (name, countries!inner(code, name))
     `,
       { count: 'exact' }
     )
@@ -75,8 +77,11 @@ export default async function MarketPage({
   if (pos !== 'ALL') {
     marketQuery = marketQuery.eq('players.position', pos)
   }
+  if (country !== 'ALL') {
+    marketQuery = marketQuery.eq('clubs.countries.code', country)
+  }
   if (q) {
-    marketQuery = marketQuery.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%`, {
+    marketQuery = marketQuery.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,full_name.ilike.%${q}%`, {
       referencedTable: 'players',
     })
   }
@@ -131,7 +136,7 @@ export default async function MarketPage({
         financeBalance={financeBalance}
         marketMode={(save as any).market_mode || 'REALISTIC'}
         userCurrency={userCurrency}
-        filters={{ q, pos, minOvr, maxAge, page }}
+        filters={{ q, pos, country, minOvr, maxAge, page }}
         totalCount={totalCount || 0}
         pageSize={PAGE_SIZE}
       />

@@ -32,21 +32,42 @@ export default async function SavesPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      <div className="flex justify-between items-center mb-8 gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Suas Carreiras</h1>
-          <p className="text-muted-foreground mt-1">
-            Selecione uma carreira isolada para continuar ou inicie uma nova.
-          </p>
+    <div className="min-h-screen flex flex-col">
+      <header className="px-6 h-16 flex items-center border-b border-white/10 bg-card/50 backdrop-blur-md">
+        <div className="container mx-auto max-w-5xl flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <img src="/logo.png" alt="Onze Manager" className="h-9 w-auto" />
+            <div className="leading-none">
+              <span className="font-black tracking-tight text-sm block">ONZE MANAGER</span>
+              <span className="text-[9px] uppercase tracking-[0.2em] text-primary font-semibold">
+                Tactical Football Studio
+              </span>
+            </div>
+          </Link>
+          <Link href="/saves/new">
+            <Button size="sm" className="gap-1.5 font-bold">
+              <PlusCircle className="h-4 w-4" />
+              Nova Carreira
+            </Button>
+          </Link>
         </div>
-        <Link href="/saves/new">
-          <Button className="gap-2">
-            <PlusCircle className="h-4 w-4" />
-            Novo Jogo
-          </Button>
-        </Link>
-      </div>
+      </header>
+
+      <div className="container mx-auto px-4 py-8 max-w-5xl flex-1">
+        <div className="flex justify-between items-center mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight">Central de Carreiras</h1>
+            <p className="text-muted-foreground mt-1">
+              Selecione um universo isolado para continuar ou assuma um novo clube entre 404 equipes.
+            </p>
+          </div>
+          <Link href="/saves/new" className="hidden sm:block">
+            <Button className="gap-2 font-bold">
+              <PlusCircle className="h-4 w-4" />
+              Novo Jogo
+            </Button>
+          </Link>
+        </div>
 
       <CloudAccountCard
         email={user?.email || null}
@@ -98,6 +119,7 @@ export default async function SavesPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   )
 }

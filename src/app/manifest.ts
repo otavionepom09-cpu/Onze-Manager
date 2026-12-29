@@ -1,14 +1,15 @@
 import { MetadataRoute } from 'next'
- 
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Onze Manager',
+    name: 'Onze Manager — Tactical Football Studio',
     short_name: 'Onze Manager',
-    description: 'O melhor simulador de futebol para a web',
-    start_url: '/',
+    description:
+      'Simulador tático de gestão de futebol com 404 clubes de 16 países, 10.160+ jogadores reais, Super Mundial de Clubes e carreiras infinitas.',
+    start_url: '/saves',
     display: 'standalone',
-    background_color: '#09090b', // hsl(240 10% 3.9%) - shadcn dark background
-    theme_color: '#16a34a', // green-600
+    background_color: '#090D16',
+    theme_color: '#10B981',
     icons: [
       {
         src: '/icon-192.png',

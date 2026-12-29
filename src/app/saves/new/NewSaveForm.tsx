@@ -89,6 +89,51 @@ interface Props {
   divisions: Division[]
   cups: Cup[]
   clubs: Club[]
+  initialChallenge?: string | null
+}
+
+const CHALLENGE_PRESETS: Record<
+  string,
+  {
+    title: string
+    desc: string
+    exp: 'AMATEUR' | 'SEMI_PRO' | 'PROFESSIONAL' | 'INTERNATIONAL'
+    diff: 'EASY' | 'NORMAL' | 'HARD' | 'LEGEND'
+    market: 'REALISTIC' | 'ACCESSIBLE'
+    countryCode?: string
+    tier?: number
+  }
+> = {
+  'serie-d': {
+    title: 'Desafio: Milagre da Série D',
+    desc: 'Reputação Amadora + Dificuldade Exigente. Escolha um clube da Série D e leve-o até a Libertadores!',
+    exp: 'AMATEUR',
+    diff: 'HARD',
+    market: 'REALISTIC',
+    countryCode: 'BRA',
+    tier: 4,
+  },
+  'financial-crisis': {
+    title: 'Desafio: Crise Financeira & Transfer Ban',
+    desc: 'Dificuldade Lenda + Mercado Realista. Controle a folha salarial, negocie dívidas no Onze Capital Bank e evite punições.',
+    exp: 'PROFESSIONAL',
+    diff: 'LEGEND',
+    market: 'REALISTIC',
+  },
+  'youth-project': {
+    title: 'Desafio: Projeto Base Sub-21 (5★)',
+    desc: 'Contrate comissão técnica 5★ e faça jovens talentos ultrapassarem o potencial máximo.',
+    exp: 'SEMI_PRO',
+    diff: 'NORMAL',
+    market: 'REALISTIC',
+  },
+  'world-dominance': {
+    title: 'Desafio: Rumo ao Super Mundial da FIFA',
+    desc: 'Reputação Internacional. Conquiste Liga, Continental e o Super Mundial de Clubes da FIFA (€ 40M)!',
+    exp: 'INTERNATIONAL',
+    diff: 'HARD',
+    market: 'REALISTIC',
+  },
 }
 
 const STEPS = [
@@ -182,31 +227,45 @@ function getFormatLabel(formatType: string | undefined): string {
   }
 }
 
-export function NewSaveForm({ countries, divisions, cups, clubs }: Props) {
+export function NewSaveForm({ countries, divisions, cups, clubs, initialChallenge }: Props) {
   const router = useRouter()
+  const activeChallenge = initialChallenge ? CHALLENGE_PRESETS[initialChallenge] || null : null
   const [step, setStep] = useState(1)
   const [isPending, startTransition] = useTransition()
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const playableCountries = useMemo(() => countries.filter((c) => c.is_playable), [countries])
   const defaultBrazil = playableCountries.find((c) => c.code === 'BRA')?.id || playableCountries[0]?.id || ''
+  const presetCountryId = activeChallenge?.countryCode
+    ? playableCountries.find((c) => c.code === activeChallenge.countryCode)?.id || ''
+    : ''
+  const presetDivisionId =
+    presetCountryId && activeChallenge?.tier
+      ? divisions.find((d) => d.country_id === presetCountryId && d.tier === activeChallenge.tier)?.id || ''
+      : ''
 
   // Step 1: Trainer
   const [managerName, setManagerName] = useState('')
   const [nationalityCountryId, setNationalityCountryId] = useState(defaultBrazil)
   const [age, setAge] = useState('35')
-  const [experienceLevel, setExperienceLevel] = useState<(typeof EXPERIENCE_OPTIONS)[number]['value']>('SEMI_PRO')
+  const [experienceLevel, setExperienceLevel] = useState<(typeof EXPERIENCE_OPTIONS)[number]['value']>(
+    activeChallenge?.exp || 'SEMI_PRO'
+  )
   const [avatarKey, setAvatarKey] = useState('tactical-1')
 
   // Step 2-4: World selection
-  const [selectedCountryId, setSelectedCountryId] = useState('')
-  const [selectedDivisionId, setSelectedDivisionId] = useState('')
+  const [selectedCountryId, setSelectedCountryId] = useState(presetCountryId)
+  const [selectedDivisionId, setSelectedDivisionId] = useState(presetDivisionId)
   const [selectedClubId, setSelectedClubId] = useState('')
   const [clubSearch, setClubSearch] = useState('')
 
   // Step 5: Settings
-  const [difficulty, setDifficulty] = useState<(typeof DIFFICULTY_OPTIONS)[number]['value']>('NORMAL')
-  const [marketMode, setMarketMode] = useState<(typeof MARKET_OPTIONS)[number]['value']>('REALISTIC')
+  const [difficulty, setDifficulty] = useState<(typeof DIFFICULTY_OPTIONS)[number]['value']>(
+    activeChallenge?.diff || 'NORMAL'
+  )
+  const [marketMode, setMarketMode] = useState<(typeof MARKET_OPTIONS)[number]['value']>(
+    activeChallenge?.market || 'REALISTIC'
+  )
 
   const selectedCountry = countries.find((c) => c.id === selectedCountryId) || null
   const countryDivisions = useMemo(
@@ -327,6 +386,18 @@ export function NewSaveForm({ countries, divisions, cups, clubs }: Props) {
             </Button>
           </Link>
         </div>
+
+        {activeChallenge && (
+          <div className="p-4 rounded-xl border border-amber-400/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div className="text-sm font-black text-amber-300">{activeChallenge.title}</div>
+              <p className="text-xs text-muted-foreground mt-0.5">{activeChallenge.desc}</p>
+            </div>
+            <Badge variant="outline" className="border-amber-400/50 text-amber-300 shrink-0">
+              Modo Desafio 10.0
+            </Badge>
+          </div>
+        )}
 
         {/* Stepper */}
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2">

@@ -1,7 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { NewSaveForm } from './NewSaveForm'
 
-export default async function NewSavePage() {
+export default async function NewSavePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ challenge?: string }>
+}) {
+  const { challenge } = await searchParams
   const supabase = await createClient()
 
   const [
@@ -34,6 +39,7 @@ export default async function NewSavePage() {
     supabase
       .from('players')
       .select('club_id, overall')
+      .eq('is_active', true)
       .not('club_id', 'is', null),
   ])
 
@@ -84,6 +90,7 @@ export default async function NewSavePage() {
           divisions={divisions}
           cups={cupsByCountry}
           clubs={enrichedClubs}
+          initialChallenge={challenge || null}
         />
       </div>
     </div>

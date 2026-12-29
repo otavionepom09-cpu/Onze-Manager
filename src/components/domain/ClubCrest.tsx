@@ -1,4 +1,7 @@
-import React from 'react'
+'use client'
+
+import React, { useState } from 'react'
+import { CLUB_CREST_URLS } from '@/lib/constants/clubCrestUrls'
 
 type CrestShape = 'shield' | 'circle' | 'classic' | 'diamond'
 type CrestPattern =
@@ -131,7 +134,25 @@ export function ClubCrest({
   size?: number
   className?: string
 }) {
+  const [imgFailed, setImgFailed] = useState(false)
   const key = (name || '').trim().toLowerCase()
+  const realCrestUrl = CLUB_CREST_URLS[key]
+
+  if (realCrestUrl && !imgFailed) {
+    return (
+      <img
+        src={realCrestUrl}
+        alt={`Escudo ${name}`}
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        loading="lazy"
+        onError={() => setImgFailed(true)}
+        className={`object-contain shrink-0 drop-shadow-sm select-none ${className}`}
+      />
+    )
+  }
+
   const known = CLUB_IDENTITIES[key]
   const hash = hashString(name || 'Club')
   const [fbPrimary, fbSecondary, fbAccent] = FALLBACK_PALETTES[hash % FALLBACK_PALETTES.length]

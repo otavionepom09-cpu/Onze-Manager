@@ -208,6 +208,7 @@ export function MarketBrowser({
   // Sala de Negociação Realista (Chat CEO ↔ Diretor de Futebol + Confiança do Clube)
   const [negPlayer, setNegPlayer] = useState<Player | null>(null)
   const [offerEur, setOfferEur] = useState<number>(0)
+  const [sellOnPct, setSellOnPct] = useState<number>(0)
   const [lastOfferEur, setLastOfferEur] = useState<number>(0)
   const [negBusy, setNegBusy] = useState(false)
   const [negResult, setNegResult] = useState<NegotiateResult | null>(null)
@@ -300,6 +301,7 @@ export function MarketBrowser({
 
     setNegPlayer(player)
     setOfferEur(initialOffer)
+    setSellOnPct(0)
     setLastOfferEur(0)
     setNegResult(null)
     setWalkedOut(false)
@@ -357,7 +359,7 @@ export function MarketBrowser({
     }
 
     setNegBusy(true)
-    const res = await negotiateTransfer(saveId, negPlayer.player_id, finalOffer)
+    const res = await negotiateTransfer(saveId, negPlayer.player_id, finalOffer, sellOnPct)
     setNegBusy(false)
     setNegResult(res)
 
@@ -404,7 +406,7 @@ export function MarketBrowser({
     ])
   }
 
-  const handleDeal = async (dealType: 'LOAN' | 'PRE_CONTRACT') => {
+  const handleDeal = async (dealType: 'LOAN' | 'LOAN_WITH_OPTION' | 'PRE_CONTRACT') => {
     if (!negPlayer) return
     setNegBusy(true)
     const res = await acquirePlayerDealAction(saveId, negPlayer.player_id, dealType)
@@ -416,9 +418,11 @@ export function MarketBrowser({
         status: 'ACCEPTED',
         finalPriceEur: res.fee || 0,
         message:
-          dealType === 'LOAN'
-            ? `Empréstimo fechado! ${res.playerName} chegou ao elenco com opção de compra.`
-            : `Pré-contrato assinado! ${res.playerName} reforça seu elenco sem taxa de transferência.`,
+          dealType === 'LOAN_WITH_OPTION'
+            ? `Empréstimo com Opção de Compra fechado! ${res.playerName} reforça o elenco com cláusula de compra fixada.`
+            : dealType === 'LOAN'
+            ? `Empréstimo fechado! ${res.playerName} chegou ao elenco.`
+            : `Pré-contrato assinado! ${res.playerName} reforça seu elenco sem taxa de transferência (€ 0).`,
       })
       router.refresh()
     }
@@ -1263,6 +1267,28 @@ export function MarketBrowser({
                           </Button>
                         ))}
                       </div>
+
+                      {/* Cláusula de Mais-Valia (% de Revenda Futura) */}
+                      <div className="pt-2 border-t border-border/60 space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                          <span>Cláusula de Revenda Futura (reduz pedida à vista)</span>
+                          <strong className="text-primary">{sellOnPct > 0 ? `${sellOnPct}% (-${Math.round(sellOnPct * 0.8)}% preço)` : 'Nenhuma'}</strong>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {[0, 10, 15, 20].map((pct) => (
+                            <Button
+                              key={pct}
+                              type="button"
+                              size="sm"
+                              variant={sellOnPct === pct ? 'default' : 'outline'}
+                              className="h-7 text-[11px] font-bold"
+                              onClick={() => setSellOnPct(pct)}
+                            >
+                              {pct === 0 ? '0%' : `+${pct}%`}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1277,10 +1303,10 @@ export function MarketBrowser({
                         type="button"
                         variant="outline"
                         disabled={negBusy}
-                        onClick={() => handleDeal('LOAN')}
-                        className="text-xs"
+                        onClick={() => handleDeal('LOAN_WITH_OPTION')}
+                        className="text-xs border-sky-500/40 text-sky-300 hover:bg-sky-500/10"
                       >
-                        Empréstimo (15%)
+                        Empréstimo c/ Opção (12%)
                       </Button>
                       {bosmanFree && (
                         <Button
@@ -1300,7 +1326,7 @@ export function MarketBrowser({
                         onClick={handleReleaseClause}
                         className="text-xs font-bold"
                       >
-                        Multa (1.45x)
+                        Pagar Multa Rescisória
                       </Button>
                       <Button
                         type="button"

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
 import { buyPlayerSchema, uuidSchema } from '@/lib/validation/schemas'
 import { addDaysISO, formatDateBR } from '@/lib/formatters'
+import { getTransferWindowStatus } from '@/lib/constants/transferWindows'
 import { z } from 'zod'
 
 /**
@@ -39,6 +40,7 @@ const negotiateSchema = z.object({
   saveId: uuidSchema,
   playerId: uuidSchema,
   offerEur: z.number().int().positive(),
+  sellOnPct: z.number().int().min(0).max(25).optional(),
 })
 
 export type NegotiateResult =
@@ -48,14 +50,15 @@ export type NegotiateResult =
   | { status: 'ERROR'; message: string }
 
 /**
- * Negociação interativa com avaliação da IA (clube vendedor + modo realista/facilitado).
+ * Negociação interativa com avaliação da IA (clube vendedor + modo realista/facilitado + cláusula de revenda + janela oficial).
  */
 export async function negotiateTransfer(
   saveId: string,
   playerId: string,
-  offerEur: number
+  offerEur: number,
+  sellOnPct = 0
 ): Promise<NegotiateResult> {
-  const parsed = negotiateSchema.safeParse({ saveId, playerId, offerEur })
+  const parsed = negotiateSchema.safeParse({ saveId, playerId, offerEur, sellOnPct })
   if (!parsed.success) {
     return { status: 'ERROR', message: 'Proposta inválida.' }
   }
@@ -65,12 +68,22 @@ export async function negotiateTransfer(
 
   const { data: manager } = await supabase
     .from('managers')
-    .select('club_id')
+    .select('club_id, clubs(countries(code))')
     .eq('save_id', save.id)
     .single()
 
   if (!manager?.club_id) {
     return { status: 'ERROR', message: 'Clube do treinador não encontrado.' }
+  }
+
+  const clubObj: any = Array.isArray((manager as any).clubs) ? (manager as any).clubs[0] : (manager as any).clubs
+  const countryObj: any = Array.isArray(clubObj?.countries) ? clubObj.countries[0] : clubObj?.countries
+  const winStatus = getTransferWindowStatus(countryObj?.code, save.current_date || '2026-01-01')
+  if (!winStatus.isOpen) {
+    return {
+      status: 'ERROR',
+      message: `JANELA DE TRANSFERÊNCIA FECHADA (${winStatus.countryName}). A próxima janela (${winStatus.windowName}) abre em ${winStatus.nextOpenDateFormatted}. Enquanto isso, você pode assinar Pré-Contratos gratuitos (Lei Bosman)!`,
+    }
   }
 
   const [{ data: sp }, { data: buyerClub }] = await Promise.all([
@@ -110,9 +123,11 @@ export async function negotiateTransfer(
   const potential = Number(pInfo?.potential || sp.current_overall || 70)
   const youthPremium = age <= 22 && potential >= 80 ? 1.12 : 1.0
 
-  // Valor mínimo aceitável pela IA
-  const minAcceptable = Math.round(baseValue * youthPremium * (isAccessible ? 0.78 : 0.96))
-  const counterTarget = Math.round(baseValue * youthPremium * (isAccessible ? 0.85 : 1.06))
+  // Valor mínimo aceitável pela IA (cláusula de % de revenda futura reduz o preço à vista)
+  const clausePct = parsed.data.sellOnPct || 0
+  const sellOnDiscount = 1 - Math.min(0.2, clausePct * 0.008) // ex: 20% revenda = -16% no preço à vista
+  const minAcceptable = Math.round(baseValue * youthPremium * (isAccessible ? 0.78 : 0.96) * sellOnDiscount)
+  const counterTarget = Math.round(baseValue * youthPremium * (isAccessible ? 0.85 : 1.06) * sellOnDiscount)
 
   if (Number(buyerClub.finance_balance) < parsed.data.offerEur) {
     return { status: 'ERROR', message: 'Saldo insuficiente em caixa para esta proposta.' }
@@ -155,14 +170,14 @@ export async function negotiateTransfer(
       entry_date: save.current_date,
       category: 'TRANSFERS',
       amount: -finalPrice,
-      description: `Contratação negociada: ${playerName}`,
+      description: `Contratação negociada: ${playerName}${clausePct > 0 ? ` (+${clausePct}% de mais-valia em revenda)` : ''}`,
     }),
     supabase.from('save_news_events').insert({
       save_id: save.id,
       event_date: save.current_date,
       category: 'TRANSFER',
       title: `Reforço anunciado: ${playerName}`,
-      body: `Negociação concluída com sucesso! ${playerName} agora integra o seu elenco.`,
+      body: `Negociação concluída com sucesso! ${playerName} agora integra o seu elenco.${clausePct > 0 ? ` O acordo inclui ${clausePct}% de cláusula de revenda futura.` : ''}`,
     }),
   ]
 
@@ -319,7 +334,7 @@ export async function respondOffer(saveId: string, offerId: string, accept: bool
 export async function acquirePlayerDealAction(
   saveId: string,
   playerId: string,
-  dealType: 'LOAN' | 'PRE_CONTRACT'
+  dealType: 'LOAN' | 'LOAN_WITH_OPTION' | 'PRE_CONTRACT'
 ) {
   try {
     const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
@@ -329,7 +344,7 @@ export async function acquirePlayerDealAction(
 
     const { data: mgr } = await supabase
       .from('managers')
-      .select('club_id, clubs(name)')
+      .select('club_id, clubs(name, countries(code))')
       .eq('save_id', parsed.data.saveId)
       .maybeSingle()
 
@@ -337,7 +352,7 @@ export async function acquirePlayerDealAction(
 
     const { data: sc } = await supabase
       .from('save_clubs')
-      .select('transfer_ban_level')
+      .select('finance_balance, transfer_ban_level')
       .eq('save_id', parsed.data.saveId)
       .eq('club_id', mgr.club_id)
       .maybeSingle()
@@ -346,6 +361,73 @@ export async function acquirePlayerDealAction(
       return {
         error: `TRANSFER BAN ATIVO (Nível ${(sc as any).transfer_ban_level}): proibido contratar ou emprestar jogadores até quitar a dívida com o Onze Capital Bank.`,
       }
+    }
+
+    // Valida janela aberta para empréstimos (Pré-contrato Lei Bosman é permitido o ano todo!)
+    if (dealType !== 'PRE_CONTRACT') {
+      const clubObj: any = Array.isArray((mgr as any).clubs) ? (mgr as any).clubs[0] : (mgr as any).clubs
+      const countryObj: any = Array.isArray(clubObj?.countries) ? clubObj.countries[0] : clubObj?.countries
+      const winStatus = getTransferWindowStatus(countryObj?.code, save.current_date || '2026-01-01')
+      if (!winStatus.isOpen) {
+        return {
+          error: `Janela de transferência fechada (${winStatus.countryName}). Próxima abertura em ${winStatus.nextOpenDateFormatted}. Pré-contratos (Lei Bosman) continuam liberados!`,
+        }
+      }
+    }
+
+    if (dealType === 'LOAN_WITH_OPTION') {
+      const { data: sp } = await supabase
+        .from('save_players')
+        .select('player_id, club_id, players(first_name, last_name, value), clubs!club_id(name)')
+        .eq('save_id', save.id)
+        .eq('player_id', parsed.data.playerId)
+        .maybeSingle()
+
+      if (!sp) return { error: 'Jogador não encontrado.' }
+      if (sp.club_id === mgr.club_id) return { error: 'Este jogador já pertence ao seu elenco.' }
+
+      const pInfo: any = Array.isArray(sp.players) ? sp.players[0] : sp.players
+      const oldClub: any = Array.isArray(sp.clubs) ? sp.clubs[0] : sp.clubs
+      const baseVal = Number(pInfo?.value || 1_000_000)
+      const loanFee = Math.max(50_000, Math.round(baseVal * 0.12))
+      const buyOptionEur = Math.max(250_000, Math.round(baseVal * 0.9))
+      const balance = Number((sc as any)?.finance_balance || 0)
+
+      if (balance < loanFee) {
+        return { error: 'Saldo insuficiente para pagar a taxa de empréstimo.' }
+      }
+
+      const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
+      await Promise.all([
+        supabase
+          .from('save_clubs')
+          .update({ finance_balance: balance - loanFee })
+          .eq('save_id', save.id)
+          .eq('club_id', mgr.club_id),
+        supabase
+          .from('save_players')
+          .update({ club_id: mgr.club_id, squad_status: 'RESERVE' })
+          .eq('save_id', save.id)
+          .eq('player_id', parsed.data.playerId),
+        supabase.from('save_finances_ledger').insert({
+          save_id: save.id,
+          club_id: mgr.club_id,
+          entry_date: save.current_date,
+          category: 'TRANSFERS',
+          amount: -loanFee,
+          description: `Empréstimo c/ Opção de Compra (€ ${(buyOptionEur / 1_000_000).toFixed(1)}M): ${playerName} (ex-${oldClub?.name || 'Clube'})`,
+        }),
+        supabase.from('save_news_events').insert({
+          save_id: save.id,
+          event_date: save.current_date,
+          category: 'TRANSFER',
+          title: `Empréstimo com Opção de Compra: ${playerName}`,
+          body: `${playerName} chega por empréstimo vindo do ${oldClub?.name || 'clube anterior'} com cláusula de opção de compra fixada em € ${(buyOptionEur / 1_000_000).toFixed(1)} milhões.`,
+        }),
+      ])
+
+      revalidatePath(`/play/${save.id}`, 'layout')
+      return { success: true, playerName, fee: loanFee }
     }
 
     // LEI BOSMAN (FIFA): Pré-contrato GRATUITO (€ 0) direto com o jogador nos últimos 6 meses de contrato!
@@ -422,7 +504,23 @@ export async function triggerReleaseClauseAction(saveId: string, playerId: strin
   try {
     const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
     if (!parsed.success) return { error: 'Dados inválidos.' }
-    const { supabase } = await requireAuthenticatedUser()
+    const { supabase, user } = await requireAuthenticatedUser()
+    const save = await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
+
+    const { data: mgr } = await supabase
+      .from('managers')
+      .select('club_id, clubs(countries(code))')
+      .eq('save_id', parsed.data.saveId)
+      .maybeSingle()
+    const clubObj: any = Array.isArray((mgr as any)?.clubs) ? (mgr as any).clubs[0] : (mgr as any)?.clubs
+    const countryObj: any = Array.isArray(clubObj?.countries) ? clubObj.countries[0] : clubObj?.countries
+    const winStatus = getTransferWindowStatus(countryObj?.code, save.current_date || '2026-01-01')
+    if (!winStatus.isOpen) {
+      return {
+        error: `Janela de transferência fechada (${winStatus.countryName}). Multas rescisórias só podem ser ativadas a partir de ${winStatus.nextOpenDateFormatted}.`,
+      }
+    }
+
     const { data, error } = await supabase.rpc('trigger_release_clause', {
       p_save_id: parsed.data.saveId,
       p_player_id: parsed.data.playerId,

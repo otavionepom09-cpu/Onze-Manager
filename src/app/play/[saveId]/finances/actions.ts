@@ -127,3 +127,149 @@ export async function launchSocioCampaignAction(saveId: string) {
     return { error: err?.message || 'Erro ao lançar campanha de Sócio-Torcedor.' }
   }
 }
+
+/**
+ * Recebe a cota anual oficial de Direitos de Transmissão (TV) da temporada atual (1x por temporada).
+ */
+export async function claimTvRightsAction(saveId: string, amountEur: number) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success || !Number.isFinite(amountEur) || amountEur <= 0) {
+      return { error: 'Dados inválidos.' }
+    }
+    const { supabase, user } = await requireAuthenticatedUser()
+    const { data: save } = await supabase
+      .from('saves')
+      .select('id, current_date, current_season, managers!inner(club_id, clubs(name))')
+      .eq('id', saveId)
+      .eq('user_id', user.id)
+      .single()
+
+    if (!save || !save.managers?.[0]?.club_id) return { error: 'Carreira não encontrada.' }
+    const clubId = (save.managers[0] as any).club_id
+    const season = save.current_season || 2026
+    const tvTag = `Direitos de TV — Temporada ${season}`
+
+    const [{ data: already }, { data: clubState }] = await Promise.all([
+      supabase
+        .from('save_finances_ledger')
+        .select('id')
+        .eq('save_id', saveId)
+        .eq('club_id', clubId)
+        .ilike('description', `%${tvTag}%`)
+        .limit(1),
+      supabase
+        .from('save_clubs')
+        .select('finance_balance')
+        .eq('save_id', saveId)
+        .eq('club_id', clubId)
+        .single(),
+    ])
+
+    if (already && already.length > 0) {
+      return { error: `A cota de Direitos de TV da temporada ${season} já foi creditada!` }
+    }
+
+    const safeAmount = Math.min(180_000_000, Math.round(amountEur))
+    const nextBalance = Number(clubState?.finance_balance || 0) + safeAmount
+
+    await Promise.all([
+      supabase
+        .from('save_clubs')
+        .update({ finance_balance: nextBalance })
+        .eq('save_id', saveId)
+        .eq('club_id', clubId),
+      supabase.from('save_finances_ledger').insert({
+        save_id: saveId,
+        club_id: clubId,
+        entry_date: save.current_date || `${season}-01-01`,
+        category: 'TV_RIGHTS',
+        amount: safeAmount,
+        description: `${tvTag} (Cota Oficial da Liga)`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: saveId,
+        event_date: save.current_date || `${season}-01-01`,
+        category: 'FINANCE',
+        title: `Direitos de TV creditados (${season})`,
+        body: `A liga oficial depositou a cota anual de direitos de transmissão da temporada ${season} diretamente no caixa do clube.`,
+      }),
+    ])
+
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, amountEur: safeAmount }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao receber cota de TV.' }
+  }
+}
+
+/**
+ * Amplia a capacidade do estádio em +5.000 lugares (até o máximo de 100.000).
+ */
+export async function expandStadiumAction(saveId: string) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
+    const { supabase, user } = await requireAuthenticatedUser()
+    const { data: save } = await supabase
+      .from('saves')
+      .select('id, current_date, managers!inner(club_id, clubs(stadium_name))')
+      .eq('id', saveId)
+      .eq('user_id', user.id)
+      .single()
+
+    if (!save || !save.managers?.[0]?.club_id) return { error: 'Carreira não encontrada.' }
+    const clubId = (save.managers[0] as any).club_id
+    const clubMeta = Array.isArray((save.managers[0] as any).clubs)
+      ? (save.managers[0] as any).clubs[0]
+      : (save.managers[0] as any).clubs
+
+    const { data: clubState } = await supabase
+      .from('save_clubs')
+      .select('finance_balance, stadium_capacity')
+      .eq('save_id', saveId)
+      .eq('club_id', clubId)
+      .single()
+
+    const currentCap = Number(clubState?.stadium_capacity || 15000)
+    if (currentCap >= 100000) {
+      return { error: 'Seu estádio já atingiu a capacidade máxima de 100.000 torcedores!' }
+    }
+
+    const expansionSeats = Math.min(5000, 100000 - currentCap)
+    const costEur = Math.max(4_000_000, Math.round((currentCap / 1000) * 280_000 / 100_000) * 100_000)
+    const balance = Number(clubState?.finance_balance || 0)
+
+    if (balance < costEur) {
+      return { error: 'Saldo insuficiente em caixa para financiar a ampliação do estádio.' }
+    }
+
+    const newCapacity = currentCap + expansionSeats
+
+    await Promise.all([
+      supabase
+        .from('save_clubs')
+        .update({ finance_balance: balance - costEur, stadium_capacity: newCapacity })
+        .eq('save_id', saveId)
+        .eq('club_id', clubId),
+      supabase.from('save_finances_ledger').insert({
+        save_id: saveId,
+        club_id: clubId,
+        entry_date: save.current_date || '2026-01-01',
+        category: 'FACILITIES',
+        amount: -costEur,
+        description: `Ampliação do Estádio (+${expansionSeats.toLocaleString('pt-BR')} lugares -> ${newCapacity.toLocaleString('pt-BR')})`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: saveId,
+        event_date: save.current_date || '2026-01-01',
+        category: 'FINANCE',
+        title: `Obras concluídas: ${clubMeta?.stadium_name || 'Estádio'} ampliado!`,
+        body: `O clube investiu na ampliação da arena, que agora comporta ${newCapacity.toLocaleString('pt-BR')} torcedores e aumentará a renda de bilheteria.`,
+      }),
+    ])
+
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, newCapacity, costEur }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao ampliar estádio.' }
+  }
+}

@@ -9,7 +9,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id)')
+    .select('id, managers!inner(club_id, clubs(countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -18,9 +18,13 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
     redirect('/saves')
   }
 
-  const userClubId = save.managers[0].club_id
+  const mgr: any = save.managers[0]
+  const userClubId = mgr.club_id
+  const clubMeta: any = Array.isArray(mgr.clubs) ? mgr.clubs[0] : mgr.clubs
+  const countryMeta: any = Array.isArray(clubMeta?.countries) ? clubMeta.countries[0] : clubMeta?.countries
+  const clubCountryCode: string = countryMeta?.code || 'BRA'
 
-  const [{ data: tactics }, { data: squad }] = await Promise.all([
+  const [{ data: tactics }, { data: squad }, { data: clubState }] = await Promise.all([
     supabase
       .from('save_tactics')
       .select(
@@ -32,10 +36,16 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
     supabase
       .from('save_players')
       .select(
-        'player_id, squad_status, current_overall, fitness, players(first_name, last_name, position, secondary_positions, overall)'
+        'player_id, squad_status, current_overall, fitness, morale, players(first_name, last_name, position, secondary_positions, overall, countries(code))'
       )
       .eq('save_id', saveId)
       .eq('club_id', userClubId),
+    supabase
+      .from('save_clubs')
+      .select('medical_level')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .maybeSingle(),
   ])
 
   const rawDef = tactics?.defensive_line
@@ -80,6 +90,8 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
         saveId={saveId}
         initialTactics={initialTactics}
         players={(squad || []) as any}
+        clubCountryCode={clubCountryCode}
+        medicalLevel={Number((clubState as any)?.medical_level || 1)}
       />
     </main>
   )

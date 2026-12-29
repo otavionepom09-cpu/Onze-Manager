@@ -2,6 +2,7 @@ import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { addDaysISO, getClubCurrency } from '@/lib/formatters'
+import { getTransferWindowStatus } from '@/lib/constants/transferWindows'
 import { MarketBrowser } from './MarketBrowser'
 import { IncomingOffers } from './IncomingOffers'
 
@@ -175,8 +176,47 @@ export default async function MarketPage({
       .order('current_overall', { ascending: false }),
   ])
 
+  const windowStatus = getTransferWindowStatus(userCountryCode, (save as any).current_date || '2026-01-01')
+
   return (
     <main className="flex-1 overflow-auto flex flex-col p-4 md:p-6 space-y-6">
+      {/* Banner Oficial da Janela de Transferência + Deadline Day */}
+      <div
+        className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+          windowStatus.isDeadlineDay
+            ? 'border-amber-500/60 bg-amber-500/15 text-amber-200 animate-pulse'
+            : windowStatus.isOpen
+            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+            : 'border-slate-500/35 bg-slate-800/40 text-slate-300'
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+              windowStatus.isDeadlineDay
+                ? 'bg-amber-400'
+                : windowStatus.isOpen
+                ? 'bg-emerald-400'
+                : 'bg-slate-400'
+            }`}
+          />
+          <div>
+            <span className="font-black uppercase tracking-wider">
+              {windowStatus.isDeadlineDay
+                ? `DEADLINE DAY — ÚLTIMAS HORAS (${windowStatus.countryName})`
+                : windowStatus.isOpen
+                ? `JANELA ABERTA · ${windowStatus.windowName} (${windowStatus.countryName})`
+                : `JANELA FECHADA (${windowStatus.countryName})`}
+            </span>
+            <p className="text-[11px] opacity-85 mt-0.5">
+              {windowStatus.isOpen
+                ? `Encerra em ${windowStatus.closeDateFormatted} (faltam ${windowStatus.daysRemaining} dia(s)). Compras, empréstimos, multas e cláusulas liberados.`
+                : `Próxima abertura (${windowStatus.windowName}) em ${windowStatus.nextOpenDateFormatted}. Pré-contratos gratuitos (Lei Bosman € 0) continuam liberados!`}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {transferBanLevel > 0 && (
         <div className="p-4 rounded-xl border border-destructive/50 bg-destructive/15 text-destructive flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

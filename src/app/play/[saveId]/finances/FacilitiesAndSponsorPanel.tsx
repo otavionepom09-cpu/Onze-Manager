@@ -5,13 +5,19 @@ import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Award, Dumbbell, GraduationCap, HeartPulse, Sparkles } from 'lucide-react'
+import { Award, Building2, Dumbbell, GraduationCap, HeartPulse, Sparkles, Tv } from 'lucide-react'
 import { formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
-import { signSponsorAction, upgradeFacilityAction } from './actions'
+import { claimTvRightsAction, expandStadiumAction, signSponsorAction, upgradeFacilityAction } from './actions'
+import { getAnnualTvRightsEur } from '@/lib/constants/squadRules'
 
 interface Props {
   saveId: string
   currency: CurrencyCode
+  countryCode?: string
+  leagueTier?: number
+  stadiumCapacity?: number
+  stadiumName?: string
+  tvClaimedThisSeason?: boolean
   clubReputation: number
   currentSeason: number
   trainingLevel: number
@@ -25,6 +31,11 @@ interface Props {
 export function FacilitiesAndSponsorPanel({
   saveId,
   currency,
+  countryCode = 'BRA',
+  leagueTier = 1,
+  stadiumCapacity = 25000,
+  stadiumName = 'Estádio',
+  tvClaimedThisSeason = false,
   clubReputation,
   currentSeason,
   trainingLevel,
@@ -109,6 +120,32 @@ export function FacilitiesAndSponsorPanel({
   }
 
   const alreadySigned = sponsorSeason === currentSeason
+  const annualTvEur = getAnnualTvRightsEur(countryCode, leagueTier, clubReputation)
+  const stadiumExpandCost = Math.max(4_000_000, Math.round((stadiumCapacity / 1000) * 280_000 / 100_000) * 100_000)
+
+  const handleClaimTv = async () => {
+    setBusy('TV')
+    setMsg(null)
+    const res = await claimTvRightsAction(saveId, annualTvEur)
+    setBusy(null)
+    if (res?.error) setMsg(`Erro: ${res.error}`)
+    else {
+      setMsg(`Cota de Direitos de TV (${formatMoneyFromEUR(annualTvEur, currency)}) creditada em caixa!`)
+      router.refresh()
+    }
+  }
+
+  const handleExpandStadium = async () => {
+    setBusy('STADIUM')
+    setMsg(null)
+    const res = await expandStadiumAction(saveId)
+    setBusy(null)
+    if (res?.error) setMsg(`Erro: ${res.error}`)
+    else {
+      setMsg(`Obra concluída! ${stadiumName} ampliado para ${res.newCapacity?.toLocaleString('pt-BR')} lugares.`)
+      router.refresh()
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -117,6 +154,74 @@ export function FacilitiesAndSponsorPanel({
           {msg}
         </div>
       )}
+
+      {/* Direitos de Transmissão (TV) + Expansão do Estádio */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className="bg-card/40 border-border">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Tv className="h-5 w-5 text-sky-400" />
+              Direitos de Transmissão (TV) — {currentSeason}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Cota oficial da {leagueTier}ª Divisão proporcional à audiência e reputação do clube
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-2xl font-black text-sky-400">
+                {formatMoneyFromEUR(annualTvEur, currency)}
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                {tvClaimedThisSeason ? 'Cota já recebida nesta temporada' : 'Disponível para resgate anual'}
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={tvClaimedThisSeason || busy === 'TV'}
+              onClick={handleClaimTv}
+              className="font-bold shrink-0"
+            >
+              {tvClaimedThisSeason ? 'Recebido ✓' : busy === 'TV' ? 'Recebendo...' : 'Receber Cota TV'}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/40 border-border">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Building2 className="h-5 w-5 text-emerald-400" />
+              Ampliação de Estádio ({stadiumName})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Capacidade atual: <strong>{stadiumCapacity.toLocaleString('pt-BR')}</strong> lugares (máx. 100.000)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xl font-black text-emerald-400">+5.000 lugares</div>
+              <div className="text-[11px] text-muted-foreground">
+                Custo da obra: {formatMoneyFromEUR(stadiumExpandCost, currency)}
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={stadiumCapacity >= 100000 || busy === 'STADIUM'}
+              onClick={handleExpandStadium}
+              className="font-bold shrink-0"
+            >
+              {stadiumCapacity >= 100000
+                ? 'Capacidade Máxima'
+                : busy === 'STADIUM'
+                ? 'Ampliando...'
+                : 'Ampliar Arena'}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Infraestrutura */}
       <Card className="bg-card/40 border-border">

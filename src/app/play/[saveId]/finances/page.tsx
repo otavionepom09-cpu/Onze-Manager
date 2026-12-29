@@ -23,7 +23,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, current_season, managers!inner(club_id, clubs(countries(code)))')
+    .select('id, current_season, managers!inner(club_id, clubs(countries(code), league:competitions!default_competition_id(tier)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -34,7 +34,9 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
 
   const manager: any = save.managers[0]
   const userClubId = manager.club_id
-  const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
+  const clubMeta: any = unwrapOne(manager.clubs)
+  const userCountryCode = unwrapOne(clubMeta?.countries)?.code || 'BRA'
+  const userLeagueTier = Number(unwrapOne(clubMeta?.league)?.tier || 1)
   const userCurrency = getClubCurrency(userCountryCode)
 
   const [{ data: clubState }, { data: squadWages }, { data: ledger }, { data: bankLoans }] = await Promise.all([
@@ -166,6 +168,13 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
       <FacilitiesAndSponsorPanel
         saveId={saveId}
         currency={userCurrency}
+        countryCode={userCountryCode}
+        leagueTier={userLeagueTier}
+        stadiumCapacity={capacity}
+        stadiumName={(clubState as any)?.clubs?.stadium_name || 'Estádio'}
+        tvClaimedThisSeason={(ledger || []).some((l: any) =>
+          String(l.description || '').includes(`Direitos de TV — Temporada ${save.current_season || 2026}`)
+        )}
         clubReputation={Number(unwrapOne((clubState as any)?.clubs)?.reputation || 65)}
         currentSeason={save.current_season || 2026}
         trainingLevel={Number((clubState as any)?.training_level || 1)}

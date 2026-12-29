@@ -5,23 +5,30 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { ArrowLeftRight, Move, RotateCcw, Save, Shield, Sparkles, Wand2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, Globe2, HeartPulse, Move, RotateCcw, Save, Shield, Sparkles, Wand2 } from 'lucide-react'
 import { saveTactics } from './actions'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { getLocalizedPosition } from '@/lib/i18n/positions'
 import { useToast } from '@/components/ui/ToastProvider'
+import {
+  getForeignLimitRule,
+  getMedicalRecoveryBonusPct,
+  isPlayerForeignForLeague,
+} from '@/lib/constants/squadRules'
 
 interface Player {
   player_id: string
   squad_status: string
   current_overall?: number
   fitness?: number
+  morale?: number
   players: {
     first_name: string
     last_name: string
     position: string
     secondary_positions?: string[]
     overall: number
+    countries?: { code?: string | null } | { code?: string | null }[] | null
   }
 }
 
@@ -182,10 +189,14 @@ export function TacticsBoard({
   saveId,
   initialTactics,
   players,
+  clubCountryCode = 'BRA',
+  medicalLevel = 1,
 }: {
   saveId: string
   initialTactics: TacticsData
   players: Player[]
+  clubCountryCode?: string
+  medicalLevel?: number
 }) {
   const playerMap = useMemo(
     () => new Map(players.map((p) => [p.player_id, p])),
@@ -411,6 +422,77 @@ export function TacticsBoard({
           {feedback}
         </div>
       )}
+
+      {/* Regras de Inscrição (Limite de Estrangeiros) + Departamento Médico & Fadiga */}
+      {(() => {
+        const rule = getForeignLimitRule(clubCountryCode)
+        const starterIds = Object.values(tactics.lineup_slots || {})
+        const starters = starterIds.map((id) => playerMap.get(id)).filter(Boolean) as Player[]
+        const foreignInXI = starters.filter((p) => {
+          const cObj = Array.isArray(p.players?.countries) ? p.players.countries[0] : p.players?.countries
+          return isPlayerForeignForLeague(cObj?.code, clubCountryCode)
+        }).length
+        const overForeignLimit = foreignInXI > rule.maxForeignInXI
+        const fatiguedStarters = starters.filter((p) => Number(p.fitness ?? 100) < 62)
+        const dmBonus = getMedicalRecoveryBonusPct(medicalLevel)
+
+        return (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div
+              className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+                overForeignLimit
+                  ? 'border-destructive/50 bg-destructive/15 text-destructive'
+                  : 'border-border bg-card/40 text-muted-foreground'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Globe2 className={`h-4 w-4 shrink-0 ${overForeignLimit ? 'text-destructive' : 'text-primary'}`} />
+                <div className="min-w-0">
+                  <div className="font-bold text-foreground truncate">
+                    Inscrição &amp; Estrangeiros ({rule.federation})
+                  </div>
+                  <div className="text-[11px] truncate">{rule.ruleLabel}</div>
+                </div>
+              </div>
+              <Badge
+                variant={overForeignLimit ? 'destructive' : 'outline'}
+                className="font-black shrink-0"
+              >
+                {foreignInXI} / {rule.maxForeignInXI}
+              </Badge>
+            </div>
+
+            <div
+              className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+                fatiguedStarters.length > 0
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                  : 'border-border bg-card/40 text-muted-foreground'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                {fatiguedStarters.length > 0 ? (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                ) : (
+                  <HeartPulse className="h-4 w-4 shrink-0 text-emerald-400" />
+                )}
+                <div className="min-w-0">
+                  <div className="font-bold text-foreground truncate">
+                    Departamento Médico ({medicalLevel}★ · -{dmBonus}% tempo de lesão)
+                  </div>
+                  <div className="text-[11px] truncate">
+                    {fatiguedStarters.length > 0
+                      ? `Risco de lesão muscular em ${fatiguedStarters.length} titular(es) desgastado(s) (< 62% físico).`
+                      : 'Elenco titular clinicamente apto e sem suspensões pendentes.'}
+                  </div>
+                </div>
+              </div>
+              <Badge variant="outline" className="font-bold shrink-0">
+                DM {medicalLevel}★
+              </Badge>
+            </div>
+          </div>
+        )
+      })()}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Campo interativo */}

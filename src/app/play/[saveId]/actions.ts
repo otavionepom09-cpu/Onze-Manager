@@ -6,6 +6,7 @@ import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/se
 import { uuidSchema } from '@/lib/validation/schemas'
 import { addDaysISO } from '@/lib/formatters'
 import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
+import { processAutomaticDrawsAndStages } from '@/lib/game/autoDrawCompetitions'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlayerAttributesFM } from '@/lib/constants/football'
 
@@ -512,6 +513,17 @@ async function simulateDateWindow(
     } catch {
       // Não bloqueia avanço do calendário
     }
+  }
+
+  // Sorteios automáticos oficiais das federações (CBF, CONMEBOL, RFEF, FA, UEFA, FIFA) e avanço automático de fases
+  if (userClubId) {
+    await processAutomaticDrawsAndStages(
+      supabase,
+      saveId,
+      userClubId,
+      currentSeason,
+      endDateInclusive
+    )
   }
 
   // Avalia vencimento de empréstimos do Onze Capital Bank e folha salarial mensal

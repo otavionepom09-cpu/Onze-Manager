@@ -5,14 +5,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Crown, Flame, Footprints, Globe2, Play, Sparkles, Swords, Trophy } from 'lucide-react'
+import { CalendarClock, Crown, Flame, Footprints, Globe2, Play, Sparkles, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { CountryFlag } from '@/components/domain/CountryFlag'
 import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
 import { formatDateBR } from '@/lib/formatters'
 import { getLeagueRuleSet, getZoneForPosition } from '@/lib/constants/leagueRules'
 import { getStateChampionshipRule } from '@/lib/constants/stateChampionships'
-import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
+import { getOfficialDrawSchedule, processAutomaticDrawsAndStages } from '@/lib/game/autoDrawCompetitions'
 import {
   advanceCupStageAction,
   advancePreliminaryToMainAction,
@@ -63,11 +63,10 @@ export default async function CompetitionsPage({
   const stateRule = getStateChampionshipRule(userStateCode)
   const currentSeason = save.current_season || 2026
   const currentDate = save.current_date || `${currentSeason}-01-01`
+  const drawSchedule = getOfficialDrawSchedule(currentSeason, userCountryCode)
 
-  // Se for clube brasileiro e o Estadual ainda não estiver sorteado nesta temporada, sorteia automaticamente!
-  if (userCountryCode === 'BRA') {
-    await ensureStateChampionshipDrawn(supabase, saveId, userClubId, currentSeason, currentDate)
-  }
+  // Executa automaticamente qualquer sorteio oficial cuja data já foi atingida + avanço automático de fases concluídas!
+  await processAutomaticDrawsAndStages(supabase, saveId, userClubId, currentSeason, currentDate)
 
   // Carrega TODOS os países do universo que têm ligas ativas (Mundo Vivo!)
   const { data: allCountries } = await supabase
@@ -610,11 +609,10 @@ export default async function CompetitionsPage({
                 </CardDescription>
               </div>
               {(!cupMatches || cupMatches.length === 0) && (
-                <form action={startNationalCupAction.bind(null, saveId)}>
-                  <Button type="submit" size="sm" className="font-bold gap-1.5">
-                    <Swords className="h-4 w-4" /> Sortear Oitavas de Final
-                  </Button>
-                </form>
+                <Badge variant="outline" className="gap-1.5 border-primary/40 bg-primary/10 text-primary px-3 py-1.5 text-xs font-semibold">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Sorteio Oficial {userCountryCode === 'BRA' ? 'da CBF' : userCountryCode === 'ESP' ? 'da RFEF' : 'da FA'}: {formatDateBR(drawSchedule.nationalCupDrawDate)}
+                </Badge>
               )}
               {canAdvanceNationalCup && nationalCup && (
                 <form action={advanceCupStageAction.bind(null, saveId, nationalCup.id)}>
@@ -627,7 +625,8 @@ export default async function CompetitionsPage({
             <CardContent className="space-y-2">
               {!cupMatches || cupMatches.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-8 text-center">
-                  As oitavas de final ainda não foram sorteadas nesta temporada. Clique em &quot;Sortear Oitavas de Final&quot; acima!
+                  O sorteio oficial da <strong>{nationalCup?.name || 'Copa Nacional'}</strong> será realizado automaticamente pela federação em{' '}
+                  <strong className="text-primary">{formatDateBR(drawSchedule.nationalCupDrawDate)}</strong>. Avance o calendário e acompanhe no Jornal e no Celular do Treinador!
                 </p>
               ) : (
                 cupMatches.map((m: any) => {
@@ -686,18 +685,10 @@ export default async function CompetitionsPage({
               </div>
               <div className="flex flex-wrap gap-2">
                 {(!continentalMatches || continentalMatches.length === 0) && (
-                  <>
-                    <form action={startPreliminaryContinentalAction.bind(null, saveId)}>
-                      <Button type="submit" size="sm" variant="outline" className="font-bold gap-1.5 border-teal-500/50 text-teal-300 hover:bg-teal-500/15">
-                        <Swords className="h-4 w-4" /> Iniciar {prelimName}
-                      </Button>
-                    </form>
-                    <form action={startContinentalCupAction.bind(null, saveId)}>
-                      <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
-                        <Globe2 className="h-4 w-4" /> Sortear Oitavas Diretas
-                      </Button>
-                    </form>
-                  </>
+                  <Badge variant="outline" className="gap-1.5 border-amber-500/40 bg-amber-500/10 text-amber-300 px-3 py-1.5 text-xs font-semibold">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Sorteio {userCountryCode === 'BRA' ? 'CONMEBOL' : 'UEFA'} ({prelimName}): {formatDateBR(drawSchedule.prelimContinentalDrawDate)}
+                  </Badge>
                 )}
                 {canAdvancePrelim && (
                   <form action={advancePreliminaryToMainAction.bind(null, saveId)}>
@@ -718,7 +709,9 @@ export default async function CompetitionsPage({
             <CardContent className="space-y-4">
               {!continentalMatches || continentalMatches.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-8 text-center">
-                  Escolha iniciar pela <strong>{prelimName}</strong> (8 clubes disputam 4 vagas na fase principal; eliminados vão para a {secondaryName}) ou sortear diretamente as Oitavas de Final.
+                  O sorteio oficial da <strong>{prelimName}</strong> será realizado automaticamente pela{' '}
+                  <strong>{userCountryCode === 'BRA' ? 'CONMEBOL' : 'UEFA'}</strong> em{' '}
+                  <strong className="text-amber-300">{formatDateBR(drawSchedule.prelimContinentalDrawDate)}</strong>. Os 4 vencedores avançam às Oitavas da {continentalName} e os eliminados caem para a {secondaryName}!
                 </p>
               ) : (
                 <>
@@ -837,12 +830,11 @@ export default async function CompetitionsPage({
                   Classificados da zona azul da liga + clubes eliminados na {prelimName}. Campeão garante vaga direta na {continentalName}!
                 </CardDescription>
               </div>
-              {(!secondaryMatches || secondaryMatches.length === 0) && secondaryCompId && (
-                <form action={startSecondaryContinentalAction.bind(null, saveId)}>
-                  <Button type="submit" size="sm" className="font-bold gap-1.5 bg-sky-500 hover:bg-sky-400 text-black">
-                    <Globe2 className="h-4 w-4" /> Sortear {secondaryName}
-                  </Button>
-                </form>
+              {(!secondaryMatches || secondaryMatches.length === 0) && (
+                <Badge variant="outline" className="gap-1.5 border-sky-500/40 bg-sky-500/10 text-sky-300 px-3 py-1.5 text-xs font-semibold">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Sorteio Automático após a {prelimName} ({formatDateBR(drawSchedule.secondaryContinentalDrawDate)})
+                </Badge>
               )}
               {canAdvanceSecondary && (
                 <form action={advanceCupStageAction.bind(null, saveId, secondaryCompId)}>
@@ -855,7 +847,7 @@ export default async function CompetitionsPage({
             <CardContent className="space-y-2">
               {!secondaryMatches || secondaryMatches.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-8 text-center">
-                  A {secondaryName} ainda não começou nesta temporada. Clique em &quot;Sortear {secondaryName}&quot; ou conclua a {prelimName} para redirecionar os eliminados!
+                  A <strong>{secondaryName}</strong> será sorteada automaticamente pela confederação assim que a fase preliminar da {prelimName} for concluída, recebendo os clubes eliminados!
                 </p>
               ) : (
                 secondaryMatches.map((m: any) => {
@@ -994,8 +986,8 @@ export default async function CompetitionsPage({
             matches: superCupMatches,
             canAdv: canAdvanceSuperCup,
             compId: superCupCompId,
-            startAction: startSuperCupAction.bind(null, saveId),
-            startLabel: 'Agendar Final da Supercopa',
+            drawDate: drawSchedule.superCupDrawDate,
+            federation: userCountryCode === 'BRA' ? 'CBF' : userCountryCode === 'ESP' ? 'RFEF' : 'FA',
             border: 'border-sky-500/25',
             btnClass: '',
           },
@@ -1006,8 +998,8 @@ export default async function CompetitionsPage({
             matches: intercontinentalMatches,
             canAdv: canAdvanceIntercontinental,
             compId: intercontinentalCompId,
-            startAction: startIntercontinentalCupAction.bind(null, saveId),
-            startLabel: 'Sortear Copa Intercontinental',
+            drawDate: drawSchedule.intercontinentalDrawDate,
+            federation: 'FIFA',
             border: 'border-indigo-500/25',
             btnClass: '',
           },
@@ -1018,8 +1010,8 @@ export default async function CompetitionsPage({
             matches: superWorldCupMatches,
             canAdv: canAdvanceSuperWorldCup,
             compId: superWorldCupCompId,
-            startAction: startSuperClubWorldCupAction.bind(null, saveId),
-            startLabel: 'Sortear Super Mundial da FIFA',
+            drawDate: drawSchedule.superWorldCupDrawDate,
+            federation: 'FIFA',
             border: 'border-amber-400/50 bg-gradient-to-br from-card/60 via-card/40 to-amber-500/10',
             btnClass: 'bg-amber-500 hover:bg-amber-400 text-black',
           },
@@ -1035,11 +1027,10 @@ export default async function CompetitionsPage({
                   <CardDescription>{tab.desc}</CardDescription>
                 </div>
                 {(!tab.matches || tab.matches.length === 0) && (
-                  <form action={tab.startAction}>
-                    <Button type="submit" size="sm" className={`font-bold gap-1.5 ${tab.btnClass}`}>
-                      <Trophy className="h-4 w-4" /> {tab.startLabel}
-                    </Button>
-                  </form>
+                  <Badge variant="outline" className="gap-1.5 border-amber-500/40 bg-amber-500/10 text-amber-300 px-3 py-1.5 text-xs font-semibold">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Sorteio Oficial {tab.federation}: {formatDateBR(tab.drawDate)}
+                  </Badge>
                 )}
                 {tab.canAdv && (
                   <form action={advanceCupStageAction.bind(null, saveId, tab.compId)}>
@@ -1052,7 +1043,8 @@ export default async function CompetitionsPage({
               <CardContent className="space-y-2">
                 {!tab.matches || tab.matches.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-8 text-center">
-                    Esta competição ainda não foi iniciada nesta temporada. Clique no botão acima para sortear os confrontos!
+                    O sorteio oficial da <strong>{tab.federation}</strong> acontecerá automaticamente em{' '}
+                    <strong className="text-amber-300">{formatDateBR(tab.drawDate)}</strong>. Continue avançando a temporada!
                   </p>
                 ) : (
                   tab.matches.map((m: any) => {

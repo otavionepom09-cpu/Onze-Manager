@@ -339,13 +339,27 @@ export function NationalTeamsClient({
         </div>
 
         {activeJob && teamInfo && (
-          <div className="flex items-center gap-3 p-3 rounded-xl border border-primary/40 bg-primary/10">
+          <div
+            className={`flex items-center gap-3 p-3 rounded-xl border ${
+              activeJob.gender === 'WOMEN'
+                ? 'border-fuchsia-500/45 bg-fuchsia-500/10'
+                : 'border-emerald-500/45 bg-emerald-500/10'
+            }`}
+          >
             <CountryFlag code={teamInfo.code} className="w-9 h-6" />
             <div>
-              <div className="text-xs font-black text-primary uppercase">
-                Seleção {activeJob.gender === 'WOMEN' ? 'Feminina' : 'Masculina'}
+              <div
+                className={`text-[10px] font-black uppercase tracking-wider ${
+                  activeJob.gender === 'WOMEN' ? 'text-fuchsia-300' : 'text-emerald-400'
+                }`}
+              >
+                {activeJob.gender === 'WOMEN'
+                  ? 'Categoria Feminina • Somente Jogadoras'
+                  : 'Categoria Masculina • Somente Jogadores'}
               </div>
-              <div className="font-bold text-sm">{teamInfo.name}</div>
+              <div className="font-bold text-sm">
+                Seleção {teamInfo.name} {activeJob.gender === 'WOMEN' ? 'Feminina' : 'Masculina'}
+              </div>
             </div>
             <Button size="sm" variant="ghost" onClick={handleResignNational} className="text-xs ml-2">
               Deixar Seleção
@@ -354,9 +368,93 @@ export function NationalTeamsClient({
         )}
       </div>
 
-      {/* Se ainda não comanda seleção: Propostas das Federações (Masculino & Feminino) */}
+      {/* Se ainda não comanda seleção: Propostas Diretas (Masculinas E Femininas separadas) + Catálogo completo */}
       {!activeJob ? (
-        <Card className="bg-card/40 border-border">
+        <div className="space-y-6">
+          {/* Propostas Recebidas na Mesa: Masculina e Feminina lado a lado para você escolher! */}
+          {(() => {
+            const eligibleMen = NATIONAL_TEAMS.filter((t) => managerRep >= t.minManagerRep)
+            const eligibleWomen = NATIONAL_TEAMS.filter((t) => managerRep >= Math.max(5, t.minManagerRep - 8))
+            const pickMen = [
+              eligibleMen.find((t) => t.code === clubCountryCode) || eligibleMen[0],
+              eligibleMen.find((t) => t.code === 'COD') || eligibleMen[1],
+            ].filter(Boolean)
+            const pickWomen = [
+              eligibleWomen.find((t) => t.code === clubCountryCode) || eligibleWomen[0],
+              eligibleWomen.find((t) => t.code === 'RSA') || eligibleWomen[1],
+            ].filter(Boolean)
+
+            const offers: { team: (typeof NATIONAL_TEAMS)[number]; gender: GenderCategory }[] = [
+              ...pickMen.slice(0, 2).map((team) => ({ team: team!, gender: 'MEN' as const })),
+              ...pickWomen.slice(0, 2).map((team) => ({ team: team!, gender: 'WOMEN' as const })),
+            ]
+
+            return (
+              <Card className="bg-gradient-to-br from-card/70 via-card/50 to-primary/5 border-primary/30">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Flag className="h-4 w-4 text-primary" />
+                    Propostas Oficiais de Seleções na Sua Mesa (Masculina &amp; Feminina)
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Você pode escolher entre propostas <strong>Masculinas</strong> (somente jogadores &amp; torneios masculinos) ou <strong>Femininas</strong> (somente jogadoras &amp; torneios femininos), sem perder seu cargo no {clubName}.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {offers.map(({ team, gender }, i) => {
+                    const isW = gender === 'WOMEN'
+                    return (
+                      <div
+                        key={`offer-${team.code}-${gender}-${i}`}
+                        className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${
+                          isW
+                            ? 'border-fuchsia-500/40 bg-fuchsia-500/10'
+                            : 'border-emerald-500/40 bg-emerald-500/10'
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <Badge
+                            variant="outline"
+                            className={`text-[9px] font-black uppercase ${
+                              isW
+                                ? 'border-fuchsia-400/60 text-fuchsia-200'
+                                : 'border-emerald-400/60 text-emerald-200'
+                            }`}
+                          >
+                            {isW ? 'Proposta Seleção Feminina' : 'Proposta Seleção Masculina'}
+                          </Badge>
+                          <div className="flex items-center gap-2.5">
+                            <CountryFlag code={team.code} className="w-9 h-6" />
+                            <div className="min-w-0">
+                              <div className="font-black text-sm truncate">
+                                {team.name} {isW ? 'Feminina' : 'Masculina'}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {team.confederation} • Força {isW ? team.womenRep : team.menRep}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => handleAcceptJob(team.code, gender)}
+                          className={`w-full font-bold text-xs ${
+                            isW
+                              ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-white'
+                              : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                          }`}
+                        >
+                          Aceitar {isW ? 'Seleção Feminina' : 'Seleção Masculina'}
+                        </Button>
+                      </div>
+                    )
+                  })}
+                </CardContent>
+              </Card>
+            )
+          })()}
+
+          <Card className="bg-card/40 border-border">
           <CardHeader>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -489,6 +587,7 @@ export function NationalTeamsClient({
             })}
           </CardContent>
         </Card>
+        </div>
       ) : (
         <Tabs defaultValue="tournaments" className="space-y-4">
           <TabsList>
@@ -648,14 +747,18 @@ export function NationalTeamsClient({
                 <CardTitle className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <Shield className="h-5 w-5 text-primary" />
-                    Lista de Convocados — {teamInfo?.name} ({activeJob.gender === 'WOMEN' ? 'Feminina' : 'Masculina'})
+                    {activeJob.gender === 'WOMEN'
+                      ? `Convocação Feminina (Somente Jogadoras) — ${teamInfo?.name}`
+                      : `Convocação Masculina (Somente Jogadores) — ${teamInfo?.name}`}
                   </span>
                   <Badge variant="outline" className="text-primary font-black">
                     Média {avgSquadOvr} OVR • {calledUpPlayers.length}/23
                   </Badge>
                 </CardTitle>
                 <CardDescription>
-                  Clique em qualquer atleta para convocar ou liberar da lista oficial da Data FIFA.
+                  {activeJob.gender === 'WOMEN'
+                    ? 'Elenco 100% separado para a Seleção Feminina — disputa exclusivamente competições femininas.'
+                    : 'Elenco 100% separado para a Seleção Masculina — disputa exclusivamente competições masculinas.'}
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

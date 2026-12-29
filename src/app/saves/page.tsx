@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { formatDateBR } from '@/lib/formatters'
 import { CloudAccountCard } from './CloudAccountCard'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
+import { DeleteSaveButton } from './DeleteSaveButton'
 
 export default async function SavesPage() {
   const supabase = await createClient()
@@ -111,13 +112,14 @@ export default async function SavesPage() {
                   <p>Clube: {save.managers?.[0]?.clubs?.name || 'N/A'}</p>
                 </div>
               </CardContent>
-              <CardFooter>
-                <Link href={`/play/${save.id}`} className="w-full">
+              <CardFooter className="flex items-center gap-2">
+                <Link href={`/play/${save.id}`} className="flex-1">
                   <Button variant="secondary" className="w-full gap-2">
                     <Play className="h-4 w-4" />
                     Continuar
                   </Button>
                 </Link>
+                <DeleteSaveButton saveId={save.id} saveName={save.name} />
               </CardFooter>
             </Card>
           ))}

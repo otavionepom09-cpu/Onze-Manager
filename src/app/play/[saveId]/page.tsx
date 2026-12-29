@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatters'
 import { StadiumCard } from './StadiumCard'
 import { PressConferenceCard } from './PressConferenceCard'
+import { ManagerOnboardingGuide } from './ManagerOnboardingGuide'
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -170,7 +171,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
 
         {/* Dashboard Content */}
         <div className="p-6 md:p-8 space-y-8 flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-150 fill-mode-both">
-          
+          <ManagerOnboardingGuide saveId={saveId} />
+
           {/* Main KPI Cards */}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl hover:shadow-primary/5 transition-all duration-300 hover:-translate-y-1 group">

@@ -1,8 +1,7 @@
 /**
- * Onze Manager 3D Studio — Modelos Humanos 3D Fotorrealistas (Rocketbox GLB) + Foto Própria.
- * Codificação compacta em `managers.avatar_key` (máx. 32 chars, ZERO migração SQL):
- *  1) Manager 3D Customizado: "m3:<G><skin><hair><hcol><pose><gl><top><tcol><bot><bcol><shoe><scol>:<frame>:<arch>" (19 chars)
- *  2) Foto Própria do Usuário: "pro:custom:<frame>"
+ * Onze Manager 3D Studio Pro — Sistema Completo de Criação de Treinadores 3D.
+ * Arquitetura: Modelos Humanos Fotorrealistas (Rocketbox GLB) + 208 ARKit Blend Shapes +
+ * 6 Categorias (Corpo, Rosto, Cabelo, Pele & Olhos, Vestimentas, Calçados) + Foto Própria.
  */
 
 import { createAvatar } from '@dicebear/core'
@@ -28,39 +27,107 @@ export interface ManagerArchetype {
   stats: { tat: number; ges: number; bas: number; neg: number }
 }
 
+export interface BodyTypePreset {
+  id: number
+  label: string
+  desc: string
+  scaleX: number
+  scaleZ: number
+}
+
+export interface FacialExpressionPreset {
+  id: number
+  label: string
+  morphs: Record<string, number>
+}
+
 export interface Manager3DConfig {
   gender: ManagerGender
-  skin: number // 0..5 (ajuste sutil de tom / iluminação da pele)
-  hair: number // 0..3 (seleciona o modelo facial/cabelo fotorrealista do gênero!)
-  hairColor: number // 0..5 (tint do cabelo)
-  beard: number // 0..3 (pose na beira do campo: Idle, Confident, Clap, Think)
-  glasses: number // 0..2 (reservado)
-  top: number // 0..2 (0 = Traje Executivo/Original, 1 = Camisa Social, 2 = Camiseta/Polo de Treino)
+  // Corpo
+  bodyType: number // 0..4 (Magro, Atlético, Médio, Robusto, Forte)
+  heightCm: number // 160..200
+  pose: number // 0..3 (Idle, Confident, Clap, Think)
+  // Rosto (ARKit Blend Shapes)
+  modelIdx: number // 0..5 (6 fisionomias masculinas / 6 femininas)
+  expression: number // 0..4
+  browHeight: number // -100..100
+  eyeOpenness: number // -100..100
+  cheekVolume: number // 0..100
+  jawProjection: number // 0..100
+  // Cabelo
+  hairColor: number // 0..7
+  grayOverride: number // -1 = automático pela idade, 0..100 = manual
+  // Pele & Olhos
+  skin: number // 0..5
+  eyeTint: number // 0..4
+  // Vestimentas & Calçados
+  top: number // 0..2
   topColor: number // 0..5
-  bottom: number // 0..1
   bottomColor: number // 0..4
-  shoes: number // 0..1
-  shoesColor: number // 0..3
+  shoesColor: number // 0..4
+  // Licença & DNA
   frame: LicenseFrame['id']
   archetype: number // 0..3
 }
 
 export const DEFAULT_MANAGER_3D_CONFIG: Manager3DConfig = {
   gender: 'M',
-  skin: 0,
-  hair: 0,
+  bodyType: 1, // Atlético
+  heightCm: 178,
+  pose: 0,
+  modelIdx: 0,
+  expression: 1, // Confiante
+  browHeight: 0,
+  eyeOpenness: 0,
+  cheekVolume: 0,
+  jawProjection: 0,
   hairColor: 0,
-  beard: 0,
-  glasses: 0,
-  top: 0,
+  grayOverride: -1,
+  skin: 0,
+  eyeTint: 0,
+  top: 0, // Traje Oficial de Gala
   topColor: 1,
-  bottom: 0,
   bottomColor: 0,
-  shoes: 0,
   shoesColor: 0,
   frame: 'emerald',
   archetype: 0,
 }
+
+export const BODY_TYPES: BodyTypePreset[] = [
+  { id: 0, label: 'Magro', desc: 'Silhueta esguia e leve', scaleX: 0.92, scaleZ: 0.91 },
+  { id: 1, label: 'Atlético', desc: 'Equilíbrio esportivo ideal', scaleX: 0.99, scaleZ: 0.98 },
+  { id: 2, label: 'Médio', desc: 'Porte clássico natural', scaleX: 1.03, scaleZ: 1.03 },
+  { id: 3, label: 'Forte', desc: 'Ombros e tronco mais largos', scaleX: 1.08, scaleZ: 1.05 },
+  { id: 4, label: 'Robusto', desc: 'Porte encorpado de veterano', scaleX: 1.11, scaleZ: 1.12 },
+]
+
+export const FACIAL_EXPRESSIONS: FacialExpressionPreset[] = [
+  {
+    id: 0,
+    label: 'Neutro',
+    morphs: {},
+  },
+  {
+    id: 1,
+    label: 'Confiante',
+    morphs: { mouthSmileLeft: 0.28, mouthSmileRight: 0.22, browOuterUpLeft: 0.18, eyeSquintLeft: 0.14, eyeSquintRight: 0.14 },
+  },
+  {
+    id: 2,
+    label: 'Sorridente',
+    morphs: { mouthSmileLeft: 0.62, mouthSmileRight: 0.62, cheekSquintLeft: 0.35, cheekSquintRight: 0.35, browInnerUp: 0.15 },
+  },
+  {
+    id: 3,
+    label: 'Intenso / Sério',
+    morphs: { browDownLeft: 0.45, browDownRight: 0.45, eyeSquintLeft: 0.25, eyeSquintRight: 0.25, mouthFrownLeft: 0.22, mouthFrownRight: 0.22 },
+  },
+  {
+    id: 4,
+    label: 'Analítico',
+    morphs: { browDownLeft: 0.22, browOuterUpRight: 0.32, eyeSquintLeft: 0.18, mouthPressLeft: 0.25, mouthPressRight: 0.25 },
+  },
+]
 
 export const SKIN_TONES = [
   { label: 'Natural', hex: 'ffffff' },
@@ -71,13 +138,23 @@ export const SKIN_TONES = [
   { label: 'Retinto', hex: '8c6148' },
 ]
 
+export const EYE_TINTS = [
+  { label: 'Natural', hex: 'ffffff' },
+  { label: 'Castanho Escuro', hex: '4a3525' },
+  { label: 'Mel / Âmbar', hex: '9c6b30' },
+  { label: 'Verde Esmeralda', hex: '2e7d5a' },
+  { label: 'Azul Claro', hex: '3b82c4' },
+]
+
 export const HAIR_COLORS = [
   { label: 'Natural', hex: 'ffffff' },
   { label: 'Preto', hex: '3a3635' },
-  { label: 'Castanho', hex: '7d583e' },
+  { label: 'Castanho Escuro', hex: '5a3d2b' },
+  { label: 'Castanho Claro', hex: '8c6344' },
   { label: 'Loiro', hex: 'd9b87a' },
   { label: 'Ruivo', hex: 'b85c38' },
   { label: 'Grisalho', hex: 'c5cbd4' },
+  { label: 'Platinado', hex: 'e5e7eb' },
 ]
 
 export const TOP_COLORS = [
@@ -98,30 +175,36 @@ export const BOTTOM_COLORS = [
 ]
 
 export const SHOES_COLORS = [
-  { label: 'Preto', hex: '22242c' },
+  { label: 'Preto Social', hex: '20222a' },
   { label: 'Marrom Couro', hex: '6e4128' },
-  { label: 'Branco Pro', hex: 'eef2f6' },
+  { label: 'Branco Casual', hex: 'eef2f6' },
   { label: 'Esmeralda Sport', hex: '0a8a63' },
+  { label: 'Grafite Escuro', hex: '4b5563' },
 ]
 
 export interface ModelPreset {
   label: string
+  tag: string
   glbPath: string
   personasHair: 'shortCombover' | 'fade' | 'curlyHighTop' | 'long' | 'bobCut' | 'straightBun' | 'curly'
 }
 
 export const MALE_MODELS: ModelPreset[] = [
-  { label: 'Perfil Clássico', glbPath: '/models/pro/m_formal.glb', personasHair: 'shortCombover' },
-  { label: 'Perfil Executivo', glbPath: '/models/pro/m_exec.glb', personasHair: 'fade' },
-  { label: 'Perfil Moderno', glbPath: '/models/pro/m_smart.glb', personasHair: 'shortCombover' },
-  { label: 'Perfil Latino', glbPath: '/models/pro/m_casual.glb', personasHair: 'curlyHighTop' },
+  { label: 'Clássico', tag: 'Europeu', glbPath: '/models/pro/m_formal.glb', personasHair: 'shortCombover' },
+  { label: 'Executivo', tag: 'Forte', glbPath: '/models/pro/m_exec.glb', personasHair: 'fade' },
+  { label: 'Moderno', tag: 'Jovem', glbPath: '/models/pro/m_smart.glb', personasHair: 'shortCombover' },
+  { label: 'Latino', tag: 'Sul-Americano', glbPath: '/models/pro/m_casual.glb', personasHair: 'curlyHighTop' },
+  { label: 'Experiente', tag: 'Veterano', glbPath: '/models/pro/m_veteran.glb', personasHair: 'shortCombover' },
+  { label: 'Oriental', tag: 'Asiático', glbPath: '/models/pro/m_asian.glb', personasHair: 'fade' },
 ]
 
 export const FEMALE_MODELS: ModelPreset[] = [
-  { label: 'Perfil Clássico', glbPath: '/models/pro/f_formal.glb', personasHair: 'long' },
-  { label: 'Perfil Executiva', glbPath: '/models/pro/f_exec.glb', personasHair: 'straightBun' },
-  { label: 'Perfil Moderna', glbPath: '/models/pro/f_smart.glb', personasHair: 'bobCut' },
-  { label: 'Perfil Esportiva', glbPath: '/models/pro/f_casual.glb', personasHair: 'curly' },
+  { label: 'Clássica', tag: 'Executiva', glbPath: '/models/pro/f_formal.glb', personasHair: 'long' },
+  { label: 'Líder', tag: 'Forte', glbPath: '/models/pro/f_exec.glb', personasHair: 'straightBun' },
+  { label: 'Moderna', tag: 'Estrategista', glbPath: '/models/pro/f_smart.glb', personasHair: 'bobCut' },
+  { label: 'Esportiva', tag: 'Dinâmica', glbPath: '/models/pro/f_casual.glb', personasHair: 'curly' },
+  { label: 'Europeia', tag: 'Elegante', glbPath: '/models/pro/f_classic.glb', personasHair: 'long' },
+  { label: 'Internacional', tag: 'Visionária', glbPath: '/models/pro/f_south.glb', personasHair: 'straightBun' },
 ]
 
 export const SIDELINE_POSES = [
@@ -134,7 +217,7 @@ export const SIDELINE_POSES = [
 export const TOP_STYLES_MALE = [
   { label: 'Traje Oficial de Gala', mode: 'original' as const },
   { label: 'Camisa Social', mode: 'shirt' as const },
-  { label: 'Camiseta de Treino', mode: 'tee' as const },
+  { label: 'Camiseta / Polo de Treino', mode: 'tee' as const },
 ]
 
 export const TOP_STYLES_FEMALE = [
@@ -145,14 +228,8 @@ export const TOP_STYLES_FEMALE = [
 
 export function getGenderOptions(gender: ManagerGender) {
   return gender === 'F'
-    ? {
-        models: FEMALE_MODELS,
-        tops: TOP_STYLES_FEMALE,
-      }
-    : {
-        models: MALE_MODELS,
-        tops: TOP_STYLES_MALE,
-      }
+    ? { models: FEMALE_MODELS, tops: TOP_STYLES_FEMALE }
+    : { models: MALE_MODELS, tops: TOP_STYLES_MALE }
 }
 
 export const MANAGER_ARCHETYPES: ManagerArchetype[] = [
@@ -227,28 +304,35 @@ export const LICENSE_FRAMES: LicenseFrame[] = [
 
 export const CUSTOM_AVATAR_STORAGE_KEY = 'onze_manager_custom_photo'
 
+/**
+ * 6 faixas etárias oficiais (20 a 80 anos) com envelhecimento progressivo natural:
+ * - Cabelo grisalho progressivo
+ * - Sutis linhas de expressão (via ARKit brow/eye squint)
+ * - Postura e maturidade sem jamais deformar a anatomia!
+ */
 export function getAgeVisualProfile(rawAge: number) {
   const age = Math.max(20, Math.min(80, Number.isFinite(rawAge) ? rawAge : 35))
   const t = (age - 20) / 60
 
-  let stageLabel = 'Porte Atlético'
-  if (age >= 60) stageLabel = 'Lenda Veterana'
-  else if (age >= 48) stageLabel = 'Porte Experiente'
-  else if (age >= 33) stageLabel = 'Auge Profissional'
+  let stageLabel = 'Jovem'
+  if (age >= 70) stageLabel = 'Idoso Avançado'
+  else if (age >= 60) stageLabel = 'Idoso'
+  else if (age >= 50) stageLabel = 'Maduro'
+  else if (age >= 40) stageLabel = 'Meia-idade'
+  else if (age >= 30) stageLabel = 'Adulto'
 
-  // Proporção física suave e realista sem distorcer o rig
-  const scaleX = 0.96 + t * 0.1
-  const scaleY = 1.01 - Math.max(0, t - 0.55) * 0.04
-  const scaleZ = 0.95 + Math.pow(t, 1.3) * 0.14
-  const grayBlend = age <= 48 ? 0 : Math.min(0.65, ((age - 48) / 30) * 0.65)
+  const grayBlend = age < 45 ? 0 : Math.min(0.82, ((age - 45) / 32) * 0.82)
+  const maturitySquint = age < 50 ? 0 : Math.min(0.18, ((age - 50) / 30) * 0.18)
+  const ageScaleZ = 1 + Math.max(0, t - 0.35) * 0.06
+  const ageScaleY = 1 - Math.max(0, t - 0.65) * 0.025
 
   return {
     age,
     stageLabel,
-    scaleX,
-    scaleY,
-    scaleZ,
     grayBlend,
+    maturitySquint,
+    ageScaleZ,
+    ageScaleY,
   }
 }
 
@@ -288,15 +372,15 @@ export function encodeManager3DConfig(c: Manager3DConfig): string {
   const payload = [
     c.gender === 'F' ? 'F' : 'M',
     toHexChar(c.skin, SKIN_TONES.length - 1),
-    toHexChar(c.hair, gOpts.models.length - 1),
+    toHexChar(c.modelIdx, gOpts.models.length - 1),
     toHexChar(c.hairColor, HAIR_COLORS.length - 1),
-    toHexChar(c.beard, SIDELINE_POSES.length - 1),
-    toHexChar(c.glasses, 2),
+    toHexChar(c.pose, SIDELINE_POSES.length - 1),
+    toHexChar(c.bodyType, BODY_TYPES.length - 1),
     toHexChar(c.top, gOpts.tops.length - 1),
     toHexChar(c.topColor, TOP_COLORS.length - 1),
-    toHexChar(c.bottom, 1),
+    toHexChar(c.expression, FACIAL_EXPRESSIONS.length - 1),
     toHexChar(c.bottomColor, BOTTOM_COLORS.length - 1),
-    toHexChar(c.shoes, 1),
+    toHexChar(c.eyeTint, EYE_TINTS.length - 1),
     toHexChar(c.shoesColor, SHOES_COLORS.length - 1),
   ].join('')
   return `m3:${payload}:${frameObj.code}:${toHexChar(c.archetype, MANAGER_ARCHETYPES.length - 1)}`
@@ -311,17 +395,18 @@ export function decodeManager3DConfig(key: string): Manager3DConfig | null {
   const gOpts = getGenderOptions(gender)
   const frameObj = LICENSE_FRAMES.find((f) => f.code === parts[2]) || LICENSE_FRAMES[0]
   return {
+    ...DEFAULT_MANAGER_3D_CONFIG,
     gender,
     skin: fromHexChar(p[1], SKIN_TONES.length - 1, 0),
-    hair: fromHexChar(p[2], gOpts.models.length - 1, 0),
+    modelIdx: fromHexChar(p[2], gOpts.models.length - 1, 0),
     hairColor: fromHexChar(p[3], HAIR_COLORS.length - 1, 0),
-    beard: fromHexChar(p[4], SIDELINE_POSES.length - 1, 0),
-    glasses: fromHexChar(p[5], 2, 0),
-    top: fromHexChar(p[6], gOpts.tops.length - 1, 1),
+    pose: fromHexChar(p[4], SIDELINE_POSES.length - 1, 0),
+    bodyType: fromHexChar(p[5], BODY_TYPES.length - 1, 1),
+    top: fromHexChar(p[6], gOpts.tops.length - 1, 0),
     topColor: fromHexChar(p[7], TOP_COLORS.length - 1, 1),
-    bottom: fromHexChar(p[8], 1, 0),
+    expression: fromHexChar(p[8], FACIAL_EXPRESSIONS.length - 1, 1),
     bottomColor: fromHexChar(p[9], BOTTOM_COLORS.length - 1, 0),
-    shoes: fromHexChar(p[10], 1, 0),
+    eyeTint: fromHexChar(p[10], EYE_TINTS.length - 1, 0),
     shoesColor: fromHexChar(p[11], SHOES_COLORS.length - 1, 0),
     frame: frameObj.id,
     archetype: fromHexChar(parts[3], MANAGER_ARCHETYPES.length - 1, 0),
@@ -333,24 +418,29 @@ export function randomizeManager3DConfig(current: Manager3DConfig): Manager3DCon
   const gOpts = getGenderOptions(current.gender)
   return {
     ...current,
-    hair: rand(gOpts.models.length),
+    bodyType: rand(BODY_TYPES.length),
+    heightCm: 165 + rand(28),
+    modelIdx: rand(gOpts.models.length),
+    expression: rand(FACIAL_EXPRESSIONS.length),
     hairColor: rand(HAIR_COLORS.length),
-    beard: rand(SIDELINE_POSES.length),
+    pose: rand(SIDELINE_POSES.length),
     top: rand(gOpts.tops.length),
     topColor: rand(TOP_COLORS.length),
     bottomColor: rand(BOTTOM_COLORS.length),
     shoesColor: rand(SHOES_COLORS.length),
+    eyeTint: rand(EYE_TINTS.length),
   }
 }
 
 export function generate2DAvatarFrom3D(config: Manager3DConfig, age = 35): string {
   const gOpts = getGenderOptions(config.gender)
-  const model = gOpts.models[config.hair] || gOpts.models[0]
+  const model = gOpts.models[config.modelIdx] || gOpts.models[0]
   const topColor = TOP_COLORS[config.topColor] || TOP_COLORS[0]
   const skinPalette = ['f3d4be', 'e6b896', 'cf956a', 'af6f45', '844c2c', '56311d']
   const skinHex = skinPalette[config.skin] || 'cf956a'
   const ageProf = getAgeVisualProfile(age)
-  const hairHex = ageProf.grayBlend > 0 ? blendHexColor('2c221e', 'd1d5db', ageProf.grayBlend) : '2c221e'
+  const gray = config.grayOverride >= 0 ? config.grayOverride / 100 : ageProf.grayBlend
+  const hairHex = gray > 0 ? blendHexColor('2c221e', 'd1d5db', gray) : '2c221e'
 
   const bgGradient =
     config.frame === 'gold'
@@ -362,7 +452,7 @@ export function generate2DAvatarFrom3D(config: Manager3DConfig, age = 35): strin
       : ['071411', '064e3b']
 
   return createAvatar(personas, {
-    seed: `onze-${config.gender}-${config.hair}`,
+    seed: `onze-${config.gender}-${config.modelIdx}`,
     size: 256,
     backgroundColor: bgGradient,
     backgroundType: ['gradientLinear'],

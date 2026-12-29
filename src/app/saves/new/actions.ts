@@ -50,6 +50,20 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
       }
     }
 
+    // Persiste a configuração 3D estruturada (JSONB) se enviada — tolerante caso a migração opcional ainda não tenha sido executada
+    const rawAppearance = formData.get('appearanceConfig')
+    if (typeof rawAppearance === 'string' && rawAppearance.trim().startsWith('{')) {
+      try {
+        const appearanceObj = JSON.parse(rawAppearance)
+        await supabase
+          .from('managers')
+          .update({ appearance_config: appearanceObj })
+          .eq('save_id', String(saveId))
+      } catch {
+        // fallback silencioso — avatar_key compacto já garante a identidade completa
+      }
+    }
+
     revalidatePath('/saves')
     return { success: true, saveId: String(saveId) }
   } catch (err) {

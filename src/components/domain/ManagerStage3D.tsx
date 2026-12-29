@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { Eye, Loader2, Maximize2, RotateCw } from 'lucide-react'
+import { Eye, Loader2, Maximize2, RotateCw, User } from 'lucide-react'
 import {
   blendHexColor,
+  BODY_TYPES,
   BOTTOM_COLORS,
+  FACIAL_EXPRESSIONS,
   getAgeVisualProfile,
   getGenderOptions,
   HAIR_COLORS,
@@ -60,17 +62,65 @@ function setNodeColor(node: THREE.Object3D, hex: string, frontBias = false) {
   })
 }
 
+function applyFacialBlendShapes(
+  root: THREE.Object3D,
+  config: Manager3DConfig,
+  maturitySquint: number,
+  blinkVal: number
+) {
+  const expr = FACIAL_EXPRESSIONS[config.expression] || FACIAL_EXPRESSIONS[0]
+  const brow = config.browHeight / 100 // -1..1
+  const eyeOpen = config.eyeOpenness / 100 // -1..1
+  const cheek = config.cheekVolume / 100 // 0..1
+  const jaw = config.jawProjection / 100 // 0..1
+
+  const targets: Record<string, number> = {
+    ...expr.morphs,
+    browInnerUp: Math.max(0, (expr.morphs.browInnerUp || 0) + (brow > 0 ? brow * 0.65 : 0)),
+    browOuterUpLeft: Math.max(0, (expr.morphs.browOuterUpLeft || 0) + (brow > 0 ? brow * 0.55 : 0)),
+    browOuterUpRight: Math.max(0, (expr.morphs.browOuterUpRight || 0) + (brow > 0 ? brow * 0.55 : 0)),
+    browDownLeft: Math.max(0, (expr.morphs.browDownLeft || 0) + (brow < 0 ? -brow * 0.6 : 0)),
+    browDownRight: Math.max(0, (expr.morphs.browDownRight || 0) + (brow < 0 ? -brow * 0.6 : 0)),
+    eyeWideLeft: Math.max(0, eyeOpen > 0 ? eyeOpen * 0.45 : 0),
+    eyeWideRight: Math.max(0, eyeOpen > 0 ? eyeOpen * 0.45 : 0),
+    eyeSquintLeft: Math.min(0.65, (expr.morphs.eyeSquintLeft || 0) + maturitySquint + (eyeOpen < 0 ? -eyeOpen * 0.45 : 0)),
+    eyeSquintRight: Math.min(0.65, (expr.morphs.eyeSquintRight || 0) + maturitySquint + (eyeOpen < 0 ? -eyeOpen * 0.45 : 0)),
+    cheekPuff: cheek * 0.35,
+    jawForward: jaw * 0.38,
+    eyeBlinkLeft: blinkVal,
+    eyeBlinkRight: blinkVal,
+  }
+
+  root.traverse((node) => {
+    if ((node as THREE.Mesh).isMesh) {
+      const m = node as THREE.Mesh
+      const dict = m.morphTargetDictionary
+      const inf = m.morphTargetInfluences
+      if (!dict || !inf) return
+      for (let i = 0; i < inf.length; i++) inf[i] = 0
+      for (const [k, v] of Object.entries(targets)) {
+        const idx = dict[k]
+        if (idx !== undefined) inf[idx] = Math.max(0, Math.min(1, v))
+      }
+    }
+  })
+}
+
 export function ManagerStage3D({ config, age, managerName, nationality }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null)
-  const [cameraMode, setCameraMode] = useState<'full' | 'face'>('full')
+  const [cameraMode, setCameraMode] = useState<'full' | 'torso' | 'face'>('full')
   const [autoRotate, setAutoRotate] = useState(true)
   const [loading, setLoading] = useState(true)
   const [webglError, setWebglError] = useState(false)
 
   const cameraModeRef = useRef(cameraMode)
   const autoRotateRef = useRef(autoRotate)
+  const configRef = useRef(config)
+  const ageRef = useRef(age)
   cameraModeRef.current = cameraMode
   autoRotateRef.current = autoRotate
+  configRef.current = config
+  ageRef.current = age
 
   const loaderRef = useRef<GLTFLoader | null>(null)
   const holderRef = useRef<THREE.Group | null>(null)
@@ -86,12 +136,13 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
 
   const frameObj = LICENSE_FRAMES.find((f) => f.id === config.frame) || LICENSE_FRAMES[0]
   const ageProfile = getAgeVisualProfile(age)
+  const bodyPreset = BODY_TYPES[config.bodyType] || BODY_TYPES[1]
   const gOpts = getGenderOptions(config.gender)
-  const activeModel = gOpts.models[config.hair] || gOpts.models[0]
-  const activeTop = gOpts.tops[config.top] || gOpts.tops[1]
-  const activePose = SIDELINE_POSES[config.beard] || SIDELINE_POSES[0]
+  const activeModel = gOpts.models[config.modelIdx] || gOpts.models[0]
+  const activeTop = gOpts.tops[config.top] || gOpts.tops[0]
+  const activePose = SIDELINE_POSES[config.pose] || SIDELINE_POSES[0]
 
-  // 1. Inicializa Cena WebGL 3D + Iluminação de Estúdio + Rotação 360°
+  // 1. Inicializa Cena WebGL 3D + Iluminação Profissional + Rotação 360° + Piscar Natural
   useEffect(() => {
     const container = mountRef.current
     if (!container) return
@@ -109,7 +160,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     }
 
     const width = container.clientWidth || 340
-    const height = container.clientHeight || 500
+    const height = container.clientHeight || 520
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(width, height)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -124,7 +175,6 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     camera.position.set(0, 1.05, 3.3)
     camera.lookAt(0, 0.9, 0)
 
-    // Iluminação 3-Point de Estúdio
     const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 1.2)
     scene.add(hemi)
 
@@ -139,7 +189,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     fillLight.position.set(-2.4, 2.0, 2.2)
     scene.add(fillLight)
 
-    const frontFaceLight = new THREE.PointLight(0xffffff, 0.75, 6)
+    const frontFaceLight = new THREE.PointLight(0xffffff, 0.78, 6)
     frontFaceLight.position.set(0, 1.65, 2.1)
     scene.add(frontFaceLight)
 
@@ -148,7 +198,6 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     scene.add(rimLight)
     rimLightRef.current = rimLight
 
-    // Pedestal Metálico Giratório
     const pedestal = new THREE.Mesh(
       new THREE.CylinderGeometry(0.62, 0.7, 0.07, 48),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.7 })
@@ -170,11 +219,10 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
 
     loaderRef.current = new GLTFLoader()
 
-    // Rotação 360° no mouse e toque
     let isDragging = false
     let lastX = 0
-    let targetRotY = -0.12
-    let currentRotY = -0.12
+    let targetRotY = -0.1
+    let currentRotY = -0.1
 
     const onPointerDown = (e: PointerEvent) => {
       isDragging = true
@@ -201,7 +249,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     const handleResize = () => {
       if (!container) return
       const w = container.clientWidth || 340
-      const h = container.clientHeight || 500
+      const h = container.clientHeight || 520
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
@@ -213,24 +261,45 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     const clock = new THREE.Clock()
     const targetLook = new THREE.Vector3(0, 0.9, 0)
     const currentLook = new THREE.Vector3(0, 0.9, 0)
+    let nextBlinkAt = 2.8
 
     const animate = () => {
       rafId = requestAnimationFrame(animate)
       const delta = Math.min(clock.getDelta(), 0.05)
+      const elapsed = clock.elapsedTime
       if (mixerRef.current) mixerRef.current.update(delta)
 
+      // Piscar natural ARKit a cada ~3.5s
+      let blinkVal = 0
+      const blinkDelta = elapsed - nextBlinkAt
+      if (blinkDelta >= 0 && blinkDelta < 0.16) {
+        blinkVal = Math.sin((blinkDelta / 0.16) * Math.PI)
+      } else if (blinkDelta >= 0.16) {
+        nextBlinkAt = elapsed + 2.8 + Math.random() * 2.5
+      }
+      if (currentModelRef.current) {
+        const ap = getAgeVisualProfile(ageRef.current)
+        applyFacialBlendShapes(currentModelRef.current, configRef.current, ap.maturitySquint, blinkVal)
+      }
+
       if (autoRotateRef.current && !isDragging) {
-        targetRotY += 0.0038
+        targetRotY += 0.0036
       }
       currentRotY += (targetRotY - currentRotY) * 0.1
       holder.rotation.y = currentRotY
 
       const h = modelHeightRef.current
-      const desiredCamPos =
-        cameraModeRef.current === 'face'
-          ? new THREE.Vector3(0, h * 0.88, 0.86)
-          : new THREE.Vector3(0, h * 0.54, h * 1.92)
-      targetLook.set(0, cameraModeRef.current === 'face' ? h * 0.86 : h * 0.5, 0)
+      let desiredCamPos: THREE.Vector3
+      if (cameraModeRef.current === 'face') {
+        desiredCamPos = new THREE.Vector3(0, h * 0.89, 0.96)
+        targetLook.set(0, h * 0.86, 0)
+      } else if (cameraModeRef.current === 'torso') {
+        desiredCamPos = new THREE.Vector3(0, h * 0.72, 1.55)
+        targetLook.set(0, h * 0.68, 0)
+      } else {
+        desiredCamPos = new THREE.Vector3(0, h * 0.54, h * 1.92)
+        targetLook.set(0, h * 0.5, 0)
+      }
 
       camera.position.lerp(desiredCamPos, 0.09)
       currentLook.lerp(targetLook, 0.09)
@@ -250,7 +319,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     }
   }, [])
 
-  // 2. Carrega/troca o modelo 3D fotorrealista e aplica vestimenta, cores, idade e pose
+  // 2. Carrega/troca modelo 3D e aplica Corpo, Rosto, Cabelo, Pele, Vestimenta e Pose
   useEffect(() => {
     const applyAll = async () => {
       const loader = loaderRef.current
@@ -280,7 +349,6 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
             }
           })
 
-          // Centraliza e apoia os pés exatamente no pedestal (y = 0)
           root.scale.set(1, 1, 1)
           root.position.set(0, 0, 0)
           root.updateMatrixWorld(true)
@@ -312,16 +380,20 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
       const root = currentModelRef.current
       if (!root) return
 
-      // Iluminação do estúdio conforme Licença Pro
       const accentColor = new THREE.Color(frameObj.swatch)
       if (rimLightRef.current) rimLightRef.current.color.copy(accentColor)
       if (ringMatRef.current) ringMatRef.current.color.copy(accentColor)
 
-      // Porte físico pela idade (20..80 anos) sem distorcer o esqueleto
+      // Corpo (Biotipo + Altura + Idade — proporcional e sem deformar articulações)
       const prof = getAgeVisualProfile(age)
-      root.scale.set(prof.scaleX, prof.scaleY, prof.scaleZ)
+      const bt = BODY_TYPES[config.bodyType] || BODY_TYPES[1]
+      const heightRatio = Math.max(0.92, Math.min(1.08, config.heightCm / 178))
+      root.scale.set(
+        bt.scaleX,
+        heightRatio * prof.ageScaleY,
+        bt.scaleZ * prof.ageScaleZ
+      )
 
-      // Alterna os 3 trajes reais embutidos no modelo (Original vs Camisa Social vs Camiseta)
       const mode = activeTop.mode
       const showOriginal = mode === 'original'
       const showShirt = mode === 'shirt'
@@ -332,8 +404,9 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
       const shoeHex = (SHOES_COLORS[config.shoesColor] || SHOES_COLORS[0]).hex
       const skinHex = (SKIN_TONES[config.skin] || SKIN_TONES[0]).hex
       const rawHairHex = (HAIR_COLORS[config.hairColor] || HAIR_COLORS[0]).hex
+      const grayRatio = config.grayOverride >= 0 ? config.grayOverride / 100 : prof.grayBlend
       const effectiveHairHex =
-        prof.grayBlend > 0 ? blendHexColor(rawHairHex, 'd8dce3', prof.grayBlend) : rawHairHex
+        grayRatio > 0 ? blendHexColor(rawHairHex, 'dce0e6', grayRatio) : rawHairHex
 
       root.traverse((node) => {
         switch (node.name) {
@@ -375,11 +448,31 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
           case 'Hair':
             node.visible = true
             setNodeColor(node, effectiveHairHex)
+            node.traverse((child) => {
+              if ((child as THREE.Mesh).isMesh) {
+                const m = child as THREE.Mesh
+                const mats = Array.isArray(m.material) ? m.material : [m.material]
+                mats.forEach((mat) => {
+                  const std = mat as THREE.MeshStandardMaterial
+                  if (std && 'emissive' in std) {
+                    if (grayRatio > 0.05) {
+                      std.emissive.setHex(0x9ca3af)
+                      std.emissiveIntensity = grayRatio * 0.45
+                    } else {
+                      std.emissive.setHex(0x000000)
+                      std.emissiveIntensity = 0
+                    }
+                    std.needsUpdate = true
+                  }
+                })
+              }
+            })
             break
         }
       })
 
-      // Toca animação de beira de campo selecionada (Idle, Confident, Clap, Think)
+      applyFacialBlendShapes(root, config, prof.maturitySquint, 0)
+
       if (mixerRef.current && clipsRef.current.length > 0 && activePoseRef.current !== activePose.anim) {
         const clip =
           clipsRef.current.find((c) => c.name === activePose.anim) ||
@@ -422,7 +515,9 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
           <div className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
             {config.gender === 'F' ? 'Treinadora' : 'Treinador'} • {ageProfile.age} anos
           </div>
-          <div className="text-[10px] text-slate-300 font-medium">{ageProfile.stageLabel}</div>
+          <div className="text-[10px] text-slate-300 font-medium">
+            {ageProfile.stageLabel} • {bodyPreset.label} ({(config.heightCm / 100).toFixed(2)}m)
+          </div>
         </div>
 
         <div className="flex items-center gap-1 pointer-events-auto">
@@ -437,6 +532,18 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
             }`}
           >
             <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            title="Plano Médio / Tronco"
+            onClick={() => setCameraMode('torso')}
+            className={`p-1.5 rounded-lg border text-xs transition-all ${
+              cameraMode === 'torso'
+                ? 'bg-primary text-primary-foreground border-primary'
+                : 'bg-black/60 text-slate-300 border-white/15 hover:text-white'
+            }`}
+          >
+            <User className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -469,7 +576,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
       </div>
 
       {/* Canvas 3D Full-Body */}
-      <div ref={mountRef} className="w-full h-[460px] lg:h-[520px] touch-none" />
+      <div ref={mountRef} className="w-full h-[470px] lg:h-[540px] touch-none" />
 
       {/* Rodapé com Nome + Dica de Rotação */}
       <div className="absolute bottom-3 left-3 right-3 z-10 flex items-end justify-between gap-2 pointer-events-none">

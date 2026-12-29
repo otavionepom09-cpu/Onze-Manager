@@ -12,6 +12,8 @@ import {
   getDualCurrencyDisplay,
   type CurrencyCode,
 } from '@/lib/formatters'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { getLocalizedPosition } from '@/lib/i18n/positions'
 
 interface CountryInfo {
   code?: string | null
@@ -40,6 +42,7 @@ export function IncomingOffers({
   offers: Offer[]
   userCurrency?: CurrencyCode
 }) {
+  const { locale } = useLocale()
   const [busyId, setBusyId] = useState<string | null>(null)
 
   if (!offers || offers.length === 0) return null
@@ -75,7 +78,7 @@ export function IncomingOffers({
             >
               <div className="space-y-0.5 text-sm">
                 <div className="font-bold flex items-center gap-2 flex-wrap">
-                  <Badge variant="outline">{offer.players.position}</Badge>
+                  <Badge variant="outline">{getLocalizedPosition(offer.players.position, locale)}</Badge>
                   {offer.players.first_name} {offer.players.last_name}
                   <span className="text-xs text-muted-foreground">(OVR {offer.players.overall})</span>
                 </div>

@@ -2,6 +2,8 @@
 
 import { useMemo } from 'react'
 import type { MatchEvent, Player } from '@/engine/match/simulator'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { getLocalizedPosition } from '@/lib/i18n/positions'
 
 interface LivePitch2DProps {
   homeName: string
@@ -40,6 +42,7 @@ export function LivePitch2D({
   homeTeamId,
   homePossession,
 }: LivePitch2DProps) {
+  const { locale } = useLocale()
   const hColor = homeColor || '#10b981'
   const aColor = awayColor && awayColor !== hColor ? awayColor : '#ef4444'
 
@@ -124,7 +127,7 @@ export function LivePitch2D({
             <div
               key={`h-${idx}`}
               style={{ left: `${x}%`, top: `${y}%`, backgroundColor: hColor }}
-              title={p ? `${p.first_name} ${p.last_name} (${p.position})` : homeName}
+              title={p ? `${p.first_name} ${p.last_name} (${getLocalizedPosition(p.position, locale)})` : homeName}
               className="absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border-2 border-white shadow-md transition-all duration-500 ease-out"
             />
           )
@@ -141,7 +144,7 @@ export function LivePitch2D({
             <div
               key={`a-${idx}`}
               style={{ left: `${x}%`, top: `${y}%`, backgroundColor: aColor }}
-              title={p ? `${p.first_name} ${p.last_name} (${p.position})` : awayName}
+              title={p ? `${p.first_name} ${p.last_name} (${getLocalizedPosition(p.position, locale)})` : awayName}
               className="absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border-2 border-white shadow-md transition-all duration-500 ease-out"
             />
           )

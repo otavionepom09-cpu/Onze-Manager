@@ -532,7 +532,7 @@ export function TacticsBoard({
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Badge variant="outline" className="w-10 justify-center text-[10px]">
-                        {p.players.position}
+                        {getLocalizedPosition(p.players.position, locale)}
                       </Badge>
                       <span className="font-medium truncate">
                         {p.players.first_name} {p.players.last_name}
@@ -649,7 +649,7 @@ export function TacticsBoard({
                       <option value="">Automático</option>
                       {players.map((p) => (
                         <option key={p.player_id} value={p.player_id}>
-                          {p.players.last_name || p.players.first_name} ({p.players.position})
+                          {p.players.last_name || p.players.first_name} ({getLocalizedPosition(p.players.position, locale)})
                         </option>
                       ))}
                     </select>

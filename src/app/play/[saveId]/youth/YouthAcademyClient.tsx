@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { GraduationCap, Loader2, Sparkles, UserPlus } from 'lucide-react'
 import { promoteYouthPlayer, triggerYouthIntake } from './actions'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { getLocalizedPosition } from '@/lib/i18n/positions'
 
 interface Prospect {
   id: string
@@ -30,6 +32,7 @@ export function YouthAcademyClient({
   prospects: Prospect[]
 }) {
   const router = useRouter()
+  const { locale } = useLocale()
   const [isPending, startTransition] = useTransition()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -126,7 +129,7 @@ export function YouthAcademyClient({
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="outline" className="font-black">
-                    {p.position}
+                    {getLocalizedPosition(p.position, locale)}
                   </Badge>
                   <Badge variant="secondary">{p.age} anos</Badge>
                 </div>

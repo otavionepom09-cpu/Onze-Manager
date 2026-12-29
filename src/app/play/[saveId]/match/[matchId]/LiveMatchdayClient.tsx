@@ -34,6 +34,8 @@ import {
   type TeamTactics,
 } from '@/engine/match/simulator'
 import { finalizeLiveMatch } from '../../actions'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { getLocalizedPosition } from '@/lib/i18n/positions'
 
 interface ClubSetup {
   id: string
@@ -71,6 +73,7 @@ export function LiveMatchdayClient({
   awayClub: ClubSetup
 }) {
   const router = useRouter()
+  const { locale } = useLocale()
   const [isSaving, startSaving] = useTransition()
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -565,7 +568,7 @@ export function LiveMatchdayClient({
                 <option value="">Quem sai (em campo)...</option>
                 {userTeam.players.map((p) => (
                   <option key={p.id} value={p.id}>
-                    [{p.position}] {p.first_name} {p.last_name} — {Math.round(p.fitness ?? 90)}% cond.
+                    [{getLocalizedPosition(p.position, locale)}] {p.first_name} {p.last_name} — {Math.round(p.fitness ?? 90)}% cond.
                   </option>
                 ))}
               </select>
@@ -579,7 +582,7 @@ export function LiveMatchdayClient({
                 <option value="">Quem entra (banco)...</option>
                 {userBench.map((p) => (
                   <option key={p.id} value={p.id}>
-                    [{p.position}] {p.first_name} {p.last_name} (OVR {p.overall})
+                    [{getLocalizedPosition(p.position, locale)}] {p.first_name} {p.last_name} (OVR {p.overall})
                   </option>
                 ))}
               </select>

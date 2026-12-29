@@ -39,6 +39,8 @@ import {
   getDualCurrencyDisplay,
   type CurrencyCode,
 } from '@/lib/formatters'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { getLocalizedPosition } from '@/lib/i18n/positions'
 
 interface CountryInfo {
   code?: string | null
@@ -105,6 +107,7 @@ export function MarketBrowser({
   pageSize: number
 }) {
   const router = useRouter()
+  const { locale } = useLocale()
   const [q, setQ] = useState(filters.q)
   const [pos, setPos] = useState(filters.pos)
   const [country, setCountry] = useState(filters.country || 'ALL')
@@ -331,17 +334,11 @@ export function MarketBrowser({
                     className="h-9 rounded-md border border-input bg-background px-3"
                   >
                     <option value="ALL">Todas posições</option>
-                    <option value="GK">GK</option>
-                    <option value="CB">CB</option>
-                    <option value="LB">LB</option>
-                    <option value="RB">RB</option>
-                    <option value="DM">DM</option>
-                    <option value="CM">CM</option>
-                    <option value="AM">AM</option>
-                    <option value="LW">LW</option>
-                    <option value="RW">RW</option>
-                    <option value="CF">CF</option>
-                    <option value="ST">ST</option>
+                    {['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'CF', 'ST'].map((code) => (
+                      <option key={code} value={code}>
+                        {getLocalizedPosition(code, locale)}
+                      </option>
+                    ))}
                   </select>
                   <label className="flex items-center gap-2">
                     <span className="text-muted-foreground">OVR mín:</span>
@@ -460,7 +457,7 @@ export function MarketBrowser({
                               variant="outline"
                               className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}
                             >
-                              {player.players.position}
+                              {getLocalizedPosition(player.players.position, locale)}
                             </Badge>
                           </td>
                           <td className="p-3.5 text-center">{player.players.age}</td>
@@ -556,7 +553,7 @@ export function MarketBrowser({
                           </td>
                           <td className="p-3.5 text-center">
                             <Badge variant="outline" className={getPositionColor(p.players.position)}>
-                              {p.players.position}
+                              {getLocalizedPosition(p.players.position, locale)}
                             </Badge>
                           </td>
                           <td className="p-3.5 text-center">{p.players.age}</td>
@@ -599,7 +596,7 @@ export function MarketBrowser({
                 </DialogTitle>
                 <DialogDescription>
                   {negPlayer.clubs?.name || 'Sem Clube'}
-                  {negSellerCountry?.name ? ` (${negSellerCountry.name})` : ''} • {negPlayer.players.position} • OVR{' '}
+                  {negSellerCountry?.name ? ` (${negSellerCountry.name})` : ''} • {getLocalizedPosition(negPlayer.players.position, locale)} • OVR{' '}
                   {negPlayer.current_overall || negPlayer.players.overall} • {negPlayer.players.age} anos
                 </DialogDescription>
               </DialogHeader>

@@ -386,7 +386,7 @@ export function SquadManager({
               return (
                 <div key={lp.player_id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-background/40 text-xs">
                   <div>
-                    <span className="font-bold">[{pObj?.position}] {pObj?.first_name} {pObj?.last_name}</span>
+                    <span className="font-bold">[{getLocalizedPosition(pObj?.position || '', locale)}] {pObj?.first_name} {pObj?.last_name}</span>
                     <span className="text-muted-foreground ml-2">
                       Emprestado ao {cObj?.name || 'Clube'} • OVR {lp.current_overall}
                     </span>
@@ -416,7 +416,7 @@ export function SquadManager({
               <DialogHeader>
                 <DialogTitle className="text-2xl flex flex-wrap items-center gap-2.5">
                   <Badge variant="outline" className={getPositionColor(selectedPlayer.players.position)}>
-                    {selectedPlayer.players.position}
+                    {getLocalizedPosition(selectedPlayer.players.position, locale)}
                   </Badge>
                   <span>
                     {selectedPlayer.players.full_name || `${selectedPlayer.players.first_name} ${selectedPlayer.players.last_name}`}
@@ -627,7 +627,7 @@ export function SquadManager({
             >
               {players.map((p) => (
                 <option key={p.player_id} value={p.player_id}>
-                  [{p.players.position}] {p.players.first_name} {p.players.last_name} ({p.current_overall || p.players.overall})
+                  [{getLocalizedPosition(p.players.position, locale)}] {p.players.first_name} {p.players.last_name} ({p.current_overall || p.players.overall})
                 </option>
               ))}
             </select>
@@ -638,7 +638,7 @@ export function SquadManager({
             >
               {players.map((p) => (
                 <option key={p.player_id} value={p.player_id}>
-                  [{p.players.position}] {p.players.first_name} {p.players.last_name} ({p.current_overall || p.players.overall})
+                  [{getLocalizedPosition(p.players.position, locale)}] {p.players.first_name} {p.players.last_name} ({p.current_overall || p.players.overall})
                 </option>
               ))}
             </select>

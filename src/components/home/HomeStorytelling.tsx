@@ -395,11 +395,11 @@ export function HomeStorytelling() {
           <div className="relative z-10 border-t border-white/10 bg-[#060A12]/80 backdrop-blur-md">
             <div className="container mx-auto max-w-6xl px-4 sm:px-6 py-4 grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
               {[
-                { val: '16', label: 'Países Jogáveis' },
+                { val: '16', label: 'Países Jogáveis (Clubes)' },
+                { val: '91', label: 'Seleções FIFA (M & F)' },
                 { val: '756', label: 'Clubes Reais' },
                 { val: '16.800+', label: 'Jogadores Reais' },
-                { val: '99', label: 'Competições Oficiais' },
-                { val: '283+', label: 'Técnicos Reais' },
+                { val: '115+', label: 'Competições Oficiais' },
               ].map((stat) => (
                 <div key={stat.label} className="last:col-span-2 sm:last:col-span-1">
                   <div className="text-xl sm:text-2xl font-black text-emerald-400">{stat.val}</div>
@@ -546,9 +546,9 @@ export function HomeStorytelling() {
 
                   <div className="space-y-2.5 text-sm">
                     {[
-                      { icon: Shield, text: 'Arraste os 11 jogadores livremente para mudar o estilo de jogo' },
-                      { icon: Activity, text: 'Campo 2D ao vivo com substituições e palestra no intervalo' },
-                      { icon: Star, text: 'Comissão Técnica 5★ faz suas joias superarem o potencial' },
+                      { icon: Shield, text: 'Arraste os 11 titulares livremente + limite oficial de estrangeiros por liga' },
+                      { icon: Activity, text: 'Campo 2D ao vivo com VAR, acréscimos reais, clima e público pagante' },
+                      { icon: Star, text: 'Comissão Técnica & Departamento Médico 5★ para evoluir joias e evitar lesões' },
                     ].map((feat) => {
                       const Icon = feat.icon
                       return (
@@ -615,21 +615,21 @@ export function HomeStorytelling() {
               {[
                 {
                   icon: SearchCheck,
-                  tag: 'OLHEIRO 2 DIAS',
-                  title: 'Valores Ocultos & Relatórios',
-                  desc: 'Clubes menores escondem o preço de suas joias. Envie seu olheiro por 2 dias no calendário para descobrir salário, valor real e pedida mínima.',
+                  tag: 'JANELAS & DEADLINE DAY',
+                  title: 'Janelas Oficiais & Olheiro 2 Dias',
+                  desc: 'Janelas de transferência reais em cada um dos 16 países com Deadline Day. Envie seu olheiro por 2 dias para revelar valores ocultos de joias.',
                 },
                 {
                   icon: Handshake,
-                  tag: 'SALA DE NEGOCIAÇÃO',
-                  title: 'CEO x Diretor ao Vivo',
-                  desc: 'Converse diretamente com o outro clube com medidor de confiança de 0 a 100%. Propostas absurdas irritam o diretor; ofertas inteligentes fecham o negócio.',
+                  tag: 'CLÁUSULAS & MULTA',
+                  title: 'Sala CEO, % Revenda & Empréstimo',
+                  desc: 'Negocie ao vivo com medidor de confiança, ofereça % de mais-valia futura para baixar o preço, pague multas rescisórias ou feche empréstimo c/ opção.',
                 },
                 {
                   icon: Globe2,
                   tag: 'LEI BOSMAN (€ 0)',
                   title: 'Pré-Contratos Gratuitos',
-                  desc: 'Monitore atletas nos últimos 6 meses de contrato e assine pré-contrato de graça (€ 0) direto com o jogador antes que os gigantes europeus cheguem.',
+                  desc: 'Mesmo com a janela fechada, monitore atletas nos últimos 6 meses de contrato e assine pré-contrato de graça (€ 0) direto com o jogador.',
                 },
               ].map((card) => {
                 const Icon = card.icon
@@ -677,20 +677,20 @@ export function HomeStorytelling() {
                 {
                   icon: Landmark,
                   color: 'text-rose-400',
-                  title: 'Banco & Transfer Ban',
-                  desc: 'Peça empréstimo no Onze Capital Bank se precisar, mas se atrasar: 3m Transfer Ban, 6m Ban Total, 9m -6 pts e 12m rebaixamento administrativo.',
+                  title: 'Fair Play (FFP) & Transfer Ban',
+                  desc: 'Semáforo oficial de Fair Play Financeiro 2026, Direitos de TV, ampliação de estádio (+5.000 lugares) e Transfer Ban para dívidas bancárias.',
                 },
                 {
                   icon: AlertTriangle,
                   color: 'text-orange-400',
-                  title: 'Salários & Justiça Desportiva',
-                  desc: 'Folha salarial mensal real. Com 3 meses de atraso, seus atletas acionam a Justiça Desportiva e saem de graça do clube.',
+                  title: 'Coletiva de Imprensa & Vestiário',
+                  desc: 'Responda a perguntas de jornalistas pré e pós-jogo para mexer na moral do elenco, confiança da diretoria e apoio da torcida.',
                 },
                 {
                   icon: Smartphone,
                   color: 'text-emerald-400',
                   title: 'Celular do Treinador',
-                  desc: 'Receba propostas reais de clubes compatíveis com sua reputação e ofertas por seus jogadores direto no celular do manager.',
+                  desc: 'Receba propostas orgânicas de clubes e seleções (Masculinas e Femininas) compatíveis com sua reputação e ofertas por seus atletas.',
                 },
                 {
                   icon: UserCheck,
@@ -733,6 +733,29 @@ export function HomeStorytelling() {
               </p>
             </div>
 
+            {/* Bloco Destaque: 91 Seleções FIFA (Masculino & Feminino) + Copa do Mundo 2026 */}
+            <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-500/[0.08] via-[#0B1220] to-emerald-500/[0.08] p-6 sm:p-8 space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-amber-300">
+                    <Crown className="h-4 w-4" />
+                    91 Seleções FIFA · Masculino &amp; Feminino (6 Confederações)
+                  </div>
+                  <h3 className="text-2xl sm:text-3xl font-black text-white">
+                    Comande Clube + Seleção ao mesmo tempo rumo à Copa do Mundo 2026
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                    Receba convites orgânicos de seleções Masculinas e Femininas (100% separadas), faça sua convocação oficial de 23 atletas reais, reponha cortes por lesão e dispute Copa do Mundo, Copa América, UEFA Euro, AFCON, Copa da Ásia, Copa Ouro, Nations League e Finalíssima.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  {['BRA', 'ARG', 'ESP', 'ENG', 'FRA', 'GER', 'USA', 'JPN', 'MAR', 'COD', 'RSA', 'NZL'].map((code) => (
+                    <CountryFlag key={code} code={code} className="w-8 h-5 rounded shadow" />
+                  ))}
+                </div>
+              </div>
+            </div>
+
             {/* Destaque rápido de Taças & Cerimônia */}
             <div className="grid gap-4 md:grid-cols-3">
               {[
@@ -743,8 +766,8 @@ export function HomeStorytelling() {
                 },
                 {
                   icon: Trophy,
-                  title: 'Galeria Real por Clube e Ano',
-                  desc: 'Cada taça conquistada registra o clube, o ano e o total da sua carreira — da Série D à Champions League e Libertadores.',
+                  title: 'Tela de Campeão & Galeria Real',
+                  desc: 'Celebração especial com o troféu oficial quando você é campeão antecipado na liga ou vence uma final — pronto para compartilhar!',
                 },
                 {
                   icon: Crown,

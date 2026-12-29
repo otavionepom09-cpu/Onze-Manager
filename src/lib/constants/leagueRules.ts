@@ -483,89 +483,146 @@ export function getLeagueRuleSet(
     }
   }
 
-  // ==================== OUTRAS LIGAS EUROPEIAS + KSA & JPN (CHAMPIONS LEAGUE) ====================
-  if (['ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN'].includes(cc)) {
+  // ==================== ITÁLIA (SERIE A / SERIE B) ====================
+  if (cc === 'ITA') {
     if (tier && tier >= 2) {
       return {
         zones: [
-          {
-            id: 'promo-direct',
-            label: 'Acesso Direto à Divisão Superior',
-            shortBadge: 'ACESSO',
-            from: 1,
-            to: 2,
-            ...ZONE_STYLES.greenBright,
-          },
-          {
-            id: 'promo-playoff',
-            label: 'Play-offs de Acesso',
-            shortBadge: 'PLAY-OFF',
-            from: 3,
-            to: 6,
-            ...ZONE_STYLES.greenDark,
-          },
-          {
-            id: 'relegation-lower',
-            label: 'Zona de Rebaixamento',
-            shortBadge: 'Z-3',
-            from: -3,
-            to: totalTeams,
-            ...ZONE_STYLES.red,
-          },
+          { id: 'promo-ita', label: 'Acesso Direto à Serie A', shortBadge: 'SERIE A', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+          { id: 'playoff-ita', label: 'Play-offs de Acesso (3º ao 8º)', shortBadge: 'PLAY-OFF', from: 3, to: 8, ...ZONE_STYLES.greenDark },
+          { id: 'rel-ita', label: 'Rebaixamento (Serie C)', shortBadge: 'DESC', from: -3, to: totalTeams, ...ZONE_STYLES.red },
         ],
+        cupQualificationNote: '1º e 2º sobem direto à Serie A; 3º ao 8º disputam os Play-offs italianos por 1 vaga. 3 últimos caem à Serie C.',
       }
     }
+    return {
+      zones: [
+        { id: 'ucl', label: 'UEFA Champions League (Fase Principal)', shortBadge: 'UCL', from: 1, to: 4, ...ZONE_STYLES.greenBright },
+        { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 5, to: 5, ...ZONE_STYLES.blue },
+        { id: 'uecl', label: 'UEFA Conference League', shortBadge: 'UECL', from: 6, to: 6, ...ZONE_STYLES.indigo },
+        { id: 'rel', label: 'Rebaixamento (Serie B)', shortBadge: 'Z-3', from: -3, to: totalTeams, ...ZONE_STYLES.red },
+      ],
+      cupQualificationNote: 'Campeão da Coppa Italia garante vaga na UEFA Europa League. Supercoppa Italiana reúne os melhores da Serie A e Coppa Italia.',
+    }
+  }
 
-    const uclDirect = cc === 'POR' || cc === 'NED' || cc === 'KSA' || cc === 'JPN' ? 2 : cc === 'FRA' ? 3 : 4
-    const uclQual = cc === 'FRA' ? 4 : cc === 'POR' || cc === 'NED' || cc === 'KSA' || cc === 'JPN' ? 3 : 0
-    const zones: TableZone[] = [
-      {
-        id: 'ucl',
-        label: 'UEFA Champions League (Fase Principal)',
-        shortBadge: 'UCL',
-        from: 1,
-        to: uclDirect,
-        ...ZONE_STYLES.greenBright,
-      },
-    ]
-    if (uclQual > 0) {
-      zones.push({
-        id: 'ucl-qual',
-        label: 'Play-off da UEFA Champions League',
-        shortBadge: 'PRÉ-UCL',
-        from: uclDirect + 1,
-        to: uclQual,
-        ...ZONE_STYLES.greenDark,
-      })
-    }
-    const nextPos = (uclQual || uclDirect) + 1
-    zones.push(
-      {
-        id: 'uel',
-        label: 'UEFA Europa League',
-        shortBadge: 'UEL',
-        from: nextPos,
-        to: nextPos,
-        ...ZONE_STYLES.blue,
-      },
-      {
-        id: 'uecl',
-        label: 'UEFA Conference League',
-        shortBadge: 'UECL',
-        from: nextPos + 1,
-        to: nextPos + 1,
-        ...ZONE_STYLES.indigo,
-      },
-      {
-        id: 'relegation',
-        label: 'Zona de Rebaixamento',
-        shortBadge: 'Z-3',
-        from: -3,
-        to: totalTeams,
-        ...ZONE_STYLES.red,
+  // ==================== ALEMANHA (BUNDESLIGA / 2. BUNDESLIGA / 3. LIGA) ====================
+  if (cc === 'GER') {
+    if (tier && tier >= 2) {
+      return {
+        zones: [
+          { id: 'promo-ger', label: tier === 2 ? 'Acesso Direto à Bundesliga' : 'Acesso Direto à 2. Bundesliga', shortBadge: 'ACESSO', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+          { id: 'playoff-ger', label: 'Play-off de Acesso (Relegation)', shortBadge: 'PLAY-OFF', from: 3, to: 3, ...ZONE_STYLES.greenDark },
+          { id: 'rel-ger', label: 'Rebaixamento Direto', shortBadge: 'DESC', from: tier === 2 ? -2 : -4, to: totalTeams, ...ZONE_STYLES.red },
+        ],
+        cupQualificationNote: '1º e 2º sobem direto; o 3º disputa o Play-off de acesso (ida e volta) contra o 16º da divisão superior.',
       }
-    )
-    return { zones }
+    }
+    return {
+      zones: [
+        { id: 'ucl', label: 'UEFA Champions League (Fase Principal)', shortBadge: 'UCL', from: 1, to: 4, ...ZONE_STYLES.greenBright },
+        { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 5, to: 5, ...ZONE_STYLES.blue },
+        { id: 'uecl', label: 'UEFA Conference League (Play-off)', shortBadge: 'UECL', from: 6, to: 6, ...ZONE_STYLES.indigo },
+        { id: 'relegation-po', label: 'Play-off de Permanência (16º)', shortBadge: 'PLAY-OUT', from: 16, to: 16, ...ZONE_STYLES.greenDark },
+        { id: 'rel', label: 'Rebaixamento Direto (2. Bundesliga)', shortBadge: 'Z-2', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+      ],
+      cupQualificationNote: 'Campeão da DFB-Pokal vai à UEFA Europa League e disputa a DFL-Supercup contra o campeão da Bundesliga.',
+    }
+  }
+
+  // ==================== FRANÇA (LIGUE 1 / LIGUE 2 / NATIONAL) ====================
+  if (cc === 'FRA') {
+    if (tier && tier >= 2) {
+      return {
+        zones: [
+          { id: 'promo-fra', label: 'Acesso Direto', shortBadge: 'ACESSO', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+          { id: 'playoff-fra', label: 'Play-offs de Acesso (Barrages)', shortBadge: 'PLAY-OFF', from: 3, to: 5, ...ZONE_STYLES.greenDark },
+          { id: 'rel-fra', label: 'Zona de Rebaixamento', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+        ],
+        cupQualificationNote: '1º e 2º sobem direto; 3º ao 5º disputam os Barrages de acesso.',
+      }
+    }
+    return {
+      zones: [
+        { id: 'ucl', label: 'UEFA Champions League (Fase Principal)', shortBadge: 'UCL', from: 1, to: 3, ...ZONE_STYLES.greenBright },
+        { id: 'ucl-qual', label: 'Play-off da UEFA Champions League', shortBadge: 'PRÉ-UCL', from: 4, to: 4, ...ZONE_STYLES.greenDark },
+        { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 5, to: 5, ...ZONE_STYLES.blue },
+        { id: 'uecl', label: 'UEFA Conference League', shortBadge: 'UECL', from: 6, to: 6, ...ZONE_STYLES.indigo },
+        { id: 'rel', label: 'Rebaixamento (Ligue 2)', shortBadge: 'Z-2', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+      ],
+      cupQualificationNote: 'Campeão da Coupe de France vai à UEFA Europa League e disputa o Trophée des Champions contra o campeão da Ligue 1.',
+    }
+  }
+
+  // ==================== PORTUGAL (PRIMEIRA LIGA / LIGA 2 / LIGA 3) ====================
+  if (cc === 'POR') {
+    if (tier && tier >= 2) {
+      return {
+        zones: [
+          { id: 'promo-por', label: 'Acesso Direto', shortBadge: 'ACESSO', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+          { id: 'playoff-por', label: 'Play-off de Acesso (3º)', shortBadge: 'PLAY-OFF', from: 3, to: 3, ...ZONE_STYLES.greenDark },
+          { id: 'rel-por', label: 'Zona de Rebaixamento', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+        ],
+        cupQualificationNote: '1º e 2º sobem direto; o 3º disputa o Play-off contra o 16º da divisão superior.',
+      }
+    }
+    return {
+      zones: [
+        { id: 'ucl', label: 'UEFA Champions League (Fase Principal)', shortBadge: 'UCL', from: 1, to: 1, ...ZONE_STYLES.greenBright },
+        { id: 'ucl-qual', label: 'Play-off da UEFA Champions League', shortBadge: 'PRÉ-UCL', from: 2, to: 2, ...ZONE_STYLES.greenDark },
+        { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 3, to: 3, ...ZONE_STYLES.blue },
+        { id: 'uecl', label: 'UEFA Conference League', shortBadge: 'UECL', from: 4, to: 4, ...ZONE_STYLES.indigo },
+        { id: 'rel', label: 'Rebaixamento (Liga Portugal 2)', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+      ],
+      cupQualificationNote: 'Campeão da Taça de Portugal vai à UEFA Europa League e disputa a Supertaça Cândido de Oliveira.',
+    }
+  }
+
+  // ==================== PAÍSES BAIXOS (EREDIVISIE / EERSTE DIVISIE) ====================
+  if (cc === 'NED') {
+    if (tier && tier >= 2) {
+      return {
+        zones: [
+          { id: 'promo-ned', label: 'Acesso Direto à Eredivisie', shortBadge: 'ACESSO', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+          { id: 'playoff-ned', label: 'Play-offs de Acesso', shortBadge: 'PLAY-OFF', from: 3, to: 8, ...ZONE_STYLES.greenDark },
+        ],
+        cupQualificationNote: '1º e 2º sobem diretamente à Eredivisie; 3º ao 8º disputam os Play-offs de Acesso.',
+      }
+    }
+    return {
+      zones: [
+        { id: 'ucl', label: 'UEFA Champions League (Fase Principal)', shortBadge: 'UCL', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+        { id: 'ucl-qual', label: 'Play-off da UEFA Champions League', shortBadge: 'PRÉ-UCL', from: 3, to: 3, ...ZONE_STYLES.greenDark },
+        { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 4, to: 4, ...ZONE_STYLES.blue },
+        { id: 'uecl', label: 'Play-offs da Conference League', shortBadge: 'UECL', from: 5, to: 8, ...ZONE_STYLES.indigo },
+        { id: 'rel', label: 'Rebaixamento (Eerste Divisie)', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+      ],
+      cupQualificationNote: 'Campeão da KNVB Beker garante vaga na UEFA Europa League e disputa a Johan Cruyff Shield (Supercopa).',
+    }
+  }
+
+  // ==================== ARÁBIA SAUDITA & JAPÃO (CHAMPIONS LEAGUE) ====================
+  if (['KSA', 'JPN'].includes(cc)) {
+    if (tier && tier >= 2) {
+      return {
+        zones: [
+          { id: 'promo-as', label: 'Acesso Direto à 1ª Divisão', shortBadge: 'ACESSO', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+          { id: 'playoff-as', label: 'Play-offs de Acesso', shortBadge: 'PLAY-OFF', from: 3, to: 6, ...ZONE_STYLES.greenDark },
+        ],
+        cupQualificationNote: 'Os 2 primeiros sobem direto à elite; 3º ao 6º disputam os Play-offs.',
+      }
+    }
+    const cupName = cc === 'KSA' ? "King's Cup" : "Emperor's Cup"
+    const superName = cc === 'KSA' ? 'Saudi Super Cup' : 'Japanese Super Cup'
+    return {
+      zones: [
+        { id: 'ucl', label: 'UEFA Champions League (Fase Principal)', shortBadge: 'UCL', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+        { id: 'ucl-qual', label: 'Play-off da Champions League', shortBadge: 'PRÉ-UCL', from: 3, to: 3, ...ZONE_STYLES.greenDark },
+        { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 4, to: 4, ...ZONE_STYLES.blue },
+        { id: 'rel', label: 'Zona de Rebaixamento', shortBadge: 'Z-3', from: -3, to: totalTeams, ...ZONE_STYLES.red },
+      ],
+      cupQualificationNote: `Campeão da ${cupName} garante vaga na Champions League e disputa a ${superName} contra o campeão da liga.`,
+    }
   }
 
   // ==================== AMÉRICAS (ARG, MEX, USA, COL, URU, CHI -> LIBERTADORES) ====================
@@ -573,69 +630,33 @@ export function getLeagueRuleSet(
     if (tier && tier >= 2) {
       return {
         zones: [
-          {
-            id: 'promo-am',
-            label: 'Acesso Direto à 1ª Divisão',
-            shortBadge: 'ACESSO',
-            from: 1,
-            to: 2,
-            ...ZONE_STYLES.greenBright,
-          },
-          {
-            id: 'playoff-am',
-            label: 'Play-offs de Acesso',
-            shortBadge: 'PLAY-OFF',
-            from: 3,
-            to: 6,
-            ...ZONE_STYLES.greenDark,
-          },
-          {
-            id: 'relegation-am',
-            label: 'Zona de Rebaixamento',
-            shortBadge: 'DESC',
-            from: -2,
-            to: totalTeams,
-            ...ZONE_STYLES.red,
-          },
+          { id: 'promo-am', label: 'Acesso Direto à 1ª Divisão', shortBadge: 'ACESSO', from: 1, to: 2, ...ZONE_STYLES.greenBright },
+          { id: 'playoff-am', label: 'Play-offs de Acesso', shortBadge: 'PLAY-OFF', from: 3, to: 6, ...ZONE_STYLES.greenDark },
+          { id: 'relegation-am', label: 'Zona de Rebaixamento', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
         ],
+        cupQualificationNote: 'Os melhores avançam à 1ª Divisão nacional.',
       }
     }
 
+    const cupLabels: Record<string, { cup: string; supercup: string }> = {
+      ARG: { cup: 'Copa Argentina', supercup: 'Supercopa Argentina' },
+      MEX: { cup: 'Copa MX', supercup: 'Campeón de Campeones' },
+      USA: { cup: 'US Open Cup', supercup: 'MLS Supercup' },
+      COL: { cup: 'Copa Colombia', supercup: 'Superliga Colombiana' },
+      URU: { cup: 'Copa AUF Uruguay', supercup: 'Supercopa Uruguaya' },
+      CHI: { cup: 'Copa Chile', supercup: 'Supercopa de Chile' },
+    }
+    const info = cupLabels[cc] || { cup: 'Copa Nacional', supercup: 'Supercopa Nacional' }
+
     return {
       zones: [
-        {
-          id: 'libertadores',
-          label: 'Copa Libertadores (Fase de Grupos)',
-          shortBadge: 'LIB',
-          from: 1,
-          to: 3,
-          ...ZONE_STYLES.greenBright,
-        },
-        {
-          id: 'pre-libertadores',
-          label: 'Pré-Libertadores',
-          shortBadge: 'PRÉ-LIB',
-          from: 4,
-          to: 4,
-          ...ZONE_STYLES.greenDark,
-        },
-        {
-          id: 'sul-americana',
-          label: 'Copa Sul-Americana',
-          shortBadge: 'SULA',
-          from: 5,
-          to: 8,
-          ...ZONE_STYLES.blue,
-        },
-        {
-          id: 'relegation',
-          label: 'Rebaixamento',
-          shortBadge: 'DESC',
-          from: -2,
-          to: totalTeams,
-          ...ZONE_STYLES.red,
-        },
+        { id: 'libertadores', label: 'Copa Libertadores (Fase de Grupos)', shortBadge: 'LIB', from: 1, to: 3, ...ZONE_STYLES.greenBright },
+        { id: 'pre-libertadores', label: 'Pré-Libertadores (Fase Preliminar)', shortBadge: 'PRÉ-LIB', from: 4, to: 4, ...ZONE_STYLES.greenDark },
+        { id: 'sul-americana', label: 'Copa Sul-Americana', shortBadge: 'SULA', from: 5, to: 8, ...ZONE_STYLES.blue },
+        { id: 'relegation', label: 'Rebaixamento', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
       ],
+      cupQualificationNote: `Campeão da ${info.cup} garante vaga direta na Copa Libertadores e disputa a ${info.supercup} contra o campeão nacional.`,
+      preliminaryNote: 'O 4º colocado disputa a Pré-Libertadores (vencedores vão às Oitavas da Libertadores; eliminados caem para a Sul-Americana).',
     }
   }
 

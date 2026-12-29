@@ -279,16 +279,34 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
     })
   }
 
-  // 4. Supercopa Nacional
+  // 4. Supercopa Nacional (com o nome oficial de cada país!)
   {
+    const superCupNames: Record<string, string> = {
+      BRA: 'Supercopa do Brasil',
+      ESP: 'Supercopa de España',
+      ENG: 'FA Community Shield',
+      ITA: 'Supercoppa Italiana',
+      GER: 'DFL-Supercup',
+      FRA: 'Trophée des Champions',
+      POR: 'Supertaça Cândido de Oliveira',
+      NED: 'Johan Cruyff Shield',
+      ARG: 'Supercopa Argentina',
+      MEX: 'Campeón de Campeones',
+      USA: 'MLS Supercup',
+      KSA: 'Saudi Super Cup',
+      JPN: 'Japanese Super Cup',
+      COL: 'Superliga Colombiana',
+      URU: 'Supercopa Uruguaya',
+      CHI: 'Supercopa de Chile',
+    }
     const ms = knockoutByComp.get(SUPERCUP_COMP_ID) || []
     compTabs.push({
       id: SUPERCUP_COMP_ID,
       kind: 'KNOCKOUT',
-      name: userCountryCode === 'BRA' ? 'Supercopa do Brasil' : userCountryCode === 'ESP' ? 'Supercopa de España' : userCountryCode === 'ENG' ? 'FA Community Shield' : 'Supercopa Nacional',
+      name: superCupNames[userCountryCode] || 'Supercopa Nacional',
       slug: userCountryCode === 'BRA' ? 'br-supercopa' : userCountryCode === 'ESP' ? 'es-supercopa' : userCountryCode === 'ENG' ? 'en-community-shield' : 'supercopa',
       status: ms.length > 0 ? 'Final definida' : `Sorteio ${formatDateBR(drawSched.superCupDrawDate).slice(0, 5)}`,
-      subtitle: 'Decisão em jogo único entre os campeões nacionais',
+      subtitle: 'Decisão em jogo único entre o campeão da liga e o campeão da copa nacional',
       drawDate: drawSched.superCupDrawDate,
       federation: fedName,
       matches: ms,

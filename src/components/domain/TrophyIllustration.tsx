@@ -153,14 +153,14 @@ export function TrophyIllustration({
     if (asset.kind === 'flag') {
       return (
         <div
-          className={`${className} rounded-xl bg-gradient-to-b from-white/[0.08] to-black/60 border border-white/15 p-1.5 flex items-center justify-center overflow-hidden shadow-md`}
+          className={`${className} rounded-xl bg-gradient-to-b from-white to-slate-100 border border-white/80 p-1.5 flex items-center justify-center overflow-hidden shadow-md`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={asset.src}
             alt={name || slug}
             loading="lazy"
-            className="w-full h-full object-contain rounded-[4px] drop-shadow"
+            className="w-full h-full object-contain rounded-[4px]"
           />
         </div>
       )
@@ -168,14 +168,14 @@ export function TrophyIllustration({
 
     return (
       <div
-        className={`${className} relative rounded-2xl bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.22),rgba(15,23,42,0.85)_75%)] border border-white/15 p-2 flex items-center justify-center overflow-hidden shadow-lg`}
+        className={`${className} relative rounded-2xl bg-gradient-to-b from-white to-slate-100 border border-white/80 p-2 flex items-center justify-center overflow-hidden shadow-md`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={asset.src}
           alt={name || slug}
           loading="lazy"
-          className="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+          className="w-full h-full object-contain"
         />
       </div>
     )

@@ -85,6 +85,7 @@ export function NationalTeamsClient({
   const [confedFilter, setConfedFilter] = useState<'ALL' | Confederation>('ALL')
   const [searchTeam, setSearchTeam] = useState('')
   const [onlyEligible, setOnlyEligible] = useState(false)
+  const [offerSeed, setOfferSeed] = useState(0)
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null)
   const [calledUpIds, setCalledUpIds] = useState<string[]>([])
   const [injuredId, setInjuredId] = useState<string | null>(null)
@@ -371,34 +372,98 @@ export function NationalTeamsClient({
       {/* Se ainda não comanda seleção: Propostas Diretas (Masculinas E Femininas separadas) + Catálogo completo */}
       {!activeJob ? (
         <div className="space-y-6">
-          {/* Propostas Recebidas na Mesa: Masculina e Feminina lado a lado para você escolher! */}
+          {/* Propostas Recebidas na Mesa — combinações orgânicas (só M, só F, países diferentes ou mesmo país nas duas!) */}
           {(() => {
-            const eligibleMen = NATIONAL_TEAMS.filter((t) => managerRep >= t.minManagerRep)
-            const eligibleWomen = NATIONAL_TEAMS.filter((t) => managerRep >= Math.max(5, t.minManagerRep - 8))
-            const pickMen = [
-              eligibleMen.find((t) => t.code === clubCountryCode) || eligibleMen[0],
-              eligibleMen.find((t) => t.code === 'COD') || eligibleMen[1],
-            ].filter(Boolean)
-            const pickWomen = [
-              eligibleWomen.find((t) => t.code === clubCountryCode) || eligibleWomen[0],
-              eligibleWomen.find((t) => t.code === 'RSA') || eligibleWomen[1],
-            ].filter(Boolean)
+            const eligibleOffers: { team: (typeof NATIONAL_TEAMS)[number]; gender: GenderCategory }[] = []
+            for (const team of NATIONAL_TEAMS) {
+              if (managerRep >= team.minManagerRep) {
+                eligibleOffers.push({ team, gender: 'MEN' })
+              }
+              if (managerRep >= Math.max(5, team.minManagerRep - 8)) {
+                eligibleOffers.push({ team, gender: 'WOMEN' })
+              }
+            }
 
-            const offers: { team: (typeof NATIONAL_TEAMS)[number]; gender: GenderCategory }[] = [
-              ...pickMen.slice(0, 2).map((team) => ({ team: team!, gender: 'MEN' as const })),
-              ...pickWomen.slice(0, 2).map((team) => ({ team: team!, gender: 'WOMEN' as const })),
-            ]
+            // Hash determinístico por save + temporada + seed para gerar cenários orgânicos e variados
+            let h = currentSeason * 31 + offerSeed * 97
+            for (let i = 0; i < saveId.length; i++) {
+              h = (h * 33 + saveId.charCodeAt(i)) >>> 0
+            }
+            const nextRand = () => {
+              h = (h * 1664525 + 1013904223) >>> 0
+              return h / 0xffffffff
+            }
+
+            // 4 cenários reais de mercado de seleções:
+            // 0 = Misto de países diferentes (ex: Brasil M + Espanha F)
+            // 1 = Mesmo país nas duas + outra seleção (ex: Brasil M + Brasil F + outra M/F)
+            // 2 = Somente propostas Masculinas nesta janela
+            // 3 = Somente propostas Femininas nesta janela
+            const scenario = Math.floor(nextRand() * 4)
+            const menPool = eligibleOffers.filter((o) => o.gender === 'MEN')
+            const womenPool = eligibleOffers.filter((o) => o.gender === 'WOMEN')
+
+            const pickUnique = (
+              pool: { team: (typeof NATIONAL_TEAMS)[number]; gender: GenderCategory }[],
+              count: number,
+              used: Set<string>
+            ) => {
+              const out: { team: (typeof NATIONAL_TEAMS)[number]; gender: GenderCategory }[] = []
+              const copy = [...pool]
+              while (out.length < count && copy.length > 0) {
+                const idx = Math.floor(nextRand() * copy.length)
+                const item = copy.splice(idx, 1)[0]
+                const k = `${item.team.code}-${item.gender}`
+                if (!used.has(k)) {
+                  used.add(k)
+                  out.push(item)
+                }
+              }
+              return out
+            }
+
+            const usedKeys = new Set<string>()
+            let offers: { team: (typeof NATIONAL_TEAMS)[number]; gender: GenderCategory }[] = []
+            const targetCount = 2 + Math.floor(nextRand() * 3) // 2 a 4 propostas na mesa
+
+            if (scenario === 2 && menPool.length >= 2) {
+              offers = pickUnique(menPool, targetCount, usedKeys)
+            } else if (scenario === 3 && womenPool.length >= 2) {
+              offers = pickUnique(womenPool, targetCount, usedKeys)
+            } else if (scenario === 1 && menPool.length > 0 && womenPool.length > 0) {
+              const shared = menPool.find((m) => womenPool.some((w) => w.team.code === m.team.code))
+              if (shared) {
+                usedKeys.add(`${shared.team.code}-MEN`)
+                usedKeys.add(`${shared.team.code}-WOMEN`)
+                offers.push({ team: shared.team, gender: 'MEN' }, { team: shared.team, gender: 'WOMEN' })
+              }
+              offers.push(...pickUnique(eligibleOffers, Math.max(0, targetCount - offers.length), usedKeys))
+            } else {
+              // Misto orgânico de países independentes
+              offers = pickUnique(eligibleOffers, targetCount, usedKeys)
+            }
 
             return (
               <Card className="bg-gradient-to-br from-card/70 via-card/50 to-primary/5 border-primary/30">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Flag className="h-4 w-4 text-primary" />
-                    Propostas Oficiais de Seleções na Sua Mesa (Masculina &amp; Feminina)
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Você pode escolher entre propostas <strong>Masculinas</strong> (somente jogadores &amp; torneios masculinos) ou <strong>Femininas</strong> (somente jogadoras &amp; torneios femininos), sem perder seu cargo no {clubName}.
-                  </CardDescription>
+                <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Flag className="h-4 w-4 text-primary" />
+                      Propostas Oficiais de Seleções na Sua Mesa ({offers.length})
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Convites orgânicos das federações conforme sua reputação — podem chegar propostas masculinas, femininas, de países diferentes ou da mesma federação.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setOfferSeed((s) => s + 1)}
+                    className="gap-1.5 text-xs shrink-0"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Verificar Novos Convites
+                  </Button>
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {offers.map(({ team, gender }, i) => {

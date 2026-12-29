@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { AlertTriangle, Building, CheckCircle2, CreditCard, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, Building, CheckCircle2, CreditCard, Minus, Plus, ShieldAlert } from 'lucide-react'
 import { formatDateBR, formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
+import { useToast } from '@/components/ui/ToastProvider'
 import { payBankLoanAction, takeBankLoanAction } from './actions'
 
 export interface BankLoanRow {
@@ -64,6 +65,7 @@ export function BankLoanPanel({
   loans: BankLoanRow[]
 }) {
   const router = useRouter()
+  const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [customMillionsEur, setCustomMillionsEur] = useState<number>(25)
@@ -71,22 +73,17 @@ export function BankLoanPanel({
   const activeLoans = loans.filter((l) => l.status !== 'PAID')
 
   const handleTakeLoan = async (amountEur: number) => {
-    const formatted = formatMoneyFromEUR(amountEur, currency)
-    const dueFormatted = formatMoneyFromEUR(Math.round(amountEur * 1.12), currency)
-    if (
-      !confirm(
-        `Contratar empréstimo de ${formatted} no Onze Capital Bank?\n\nTotal a pagar em 1 ano (12% juros): ${dueFormatted}.\nSe atrasar: 3m Transfer Ban compra, 6m Ban total, 9m -6 pts, 12m -12 pts e rebaixamento.`
-      )
-    ) {
-      return
-    }
     setBusy(`take-${amountEur}`)
     setMsg(null)
     const res = await takeBankLoanAction(saveId, amountEur)
     setBusy(null)
-    if (res?.error) setMsg(`Erro: ${res.error}`)
-    else {
-      setMsg(`Empréstimo aprovado! Valor creditado em caixa. Vencimento: ${formatDateBR(res.dueDate)}.`)
+    if (res?.error) {
+      setMsg(`Erro: ${res.error}`)
+      toast.error(res.error, 'Erro no empréstimo')
+    } else {
+      const text = `Empréstimo de ${formatMoneyFromEUR(amountEur, currency)} aprovado! Vencimento: ${formatDateBR(res.dueDate)}.`
+      setMsg(text)
+      toast.success(text, 'Onze Capital Bank')
       router.refresh()
     }
   }
@@ -96,13 +93,16 @@ export function BankLoanPanel({
     setMsg(null)
     const res = await payBankLoanAction(saveId, loan.id, amountEur)
     setBusy(null)
-    if (res?.error) setMsg(`Erro: ${res.error}`)
-    else {
-      setMsg(
+    if (res?.error) {
+      setMsg(`Erro: ${res.error}`)
+      toast.error(res.error, 'Erro no pagamento')
+    } else {
+      const text =
         res.remaining === 0
           ? 'Dívida quitada integralmente! Eventuais Transfer Bans deste contrato foram removidos.'
           : `Pagamento registrado! Saldo devedor restante: ${formatMoneyFromEUR(res.remaining || 0, currency)}.`
-      )
+      setMsg(text)
+      toast.success(text, 'Pagamento confirmado')
       router.refresh()
     }
   }
@@ -262,38 +262,87 @@ export function BankLoanPanel({
             ))}
           </div>
 
-          {/* Valor Personalizado Livre (até € 50M / R$ 300M) */}
-          <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1.5 flex-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-foreground">Valor Personalizado (Aporte Variado)</span>
-                <span className="font-black text-primary text-sm">
-                  {formatMoneyFromEUR(customMillionsEur * 1_000_000, currency)}
-                </span>
+          {/* Valor Personalizado Livre — 100% Mobile-Friendly (sem precisar arrastar!) */}
+          <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="font-bold text-sm text-foreground">Valor Personalizado (Aporte Variado)</div>
+                <div className="text-xs text-muted-foreground">
+                  Pagar em 1 ano (12% juros):{' '}
+                  <strong className="text-foreground">
+                    {formatMoneyFromEUR(Math.round(customMillionsEur * 1_000_000 * 1.12), currency)}
+                  </strong>
+                </div>
               </div>
-              <input
-                type="range"
-                min={1}
-                max={50}
-                step={1}
-                value={customMillionsEur}
-                onChange={(e) => setCustomMillionsEur(Number(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer"
-              />
-              <div className="flex justify-between text-[10px] text-muted-foreground">
-                <span>{formatMoneyFromEUR(1_000_000, currency)}</span>
-                <span>Pagar em 1 ano (12% juros): {formatMoneyFromEUR(Math.round(customMillionsEur * 1_000_000 * 1.12), currency)}</span>
-                <span>{formatMoneyFromEUR(50_000_000, currency)}</span>
+              <div className="font-black text-primary text-lg sm:text-xl">
+                {formatMoneyFromEUR(customMillionsEur * 1_000_000, currency)}
               </div>
             </div>
-            <Button
-              type="button"
-              disabled={busy !== null || activeLoans.length >= 2}
-              onClick={() => handleTakeLoan(customMillionsEur * 1_000_000)}
-              className="font-bold shrink-0"
-            >
-              {busy === `take-${customMillionsEur * 1_000_000}` ? 'Aprovando...' : 'Solicitar Valor Escolhido'}
-            </Button>
+
+            {/* Botões rápidos de toque (ideal para celular) */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {[1, 5, 15, 25, 35, 50].map((m) => (
+                <Button
+                  key={m}
+                  type="button"
+                  size="sm"
+                  variant={customMillionsEur === m ? 'default' : 'outline'}
+                  onClick={() => setCustomMillionsEur(m)}
+                  className="h-9 text-xs font-bold"
+                >
+                  {formatMoneyFromEUR(m * 1_000_000, currency).replace(/,00$/, '').replace('.000.000', 'M')}
+                </Button>
+              ))}
+            </div>
+
+            {/* Controle +/- + digitação direta */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="flex items-center gap-2 flex-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 shrink-0"
+                  onClick={() => setCustomMillionsEur((v) => Math.max(1, v - 1))}
+                  aria-label="Diminuir valor"
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <div className="flex-1 flex items-center justify-center gap-1.5 h-10 rounded-lg border border-input bg-background px-3">
+                  <span className="text-xs text-muted-foreground">€</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={customMillionsEur}
+                    onChange={(e) => {
+                      const val = Math.max(1, Math.min(50, Number(e.target.value) || 1))
+                      setCustomMillionsEur(val)
+                    }}
+                    className="w-16 text-center font-black text-base bg-transparent focus:outline-none"
+                  />
+                  <span className="text-xs text-muted-foreground">M (base EUR)</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 shrink-0"
+                  onClick={() => setCustomMillionsEur((v) => Math.min(50, v + 1))}
+                  aria-label="Aumentar valor"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              <Button
+                type="button"
+                disabled={busy !== null || activeLoans.length >= 2}
+                onClick={() => handleTakeLoan(customMillionsEur * 1_000_000)}
+                className="h-10 font-bold sm:px-6"
+              >
+                {busy === `take-${customMillionsEur * 1_000_000}` ? 'Aprovando...' : 'Solicitar Valor Escolhido'}
+              </Button>
+            </div>
           </div>
 
           <p className="text-[11px] text-muted-foreground">

@@ -186,13 +186,11 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
               }`}
             >
               <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                <div className="p-1.5 rounded-xl bg-background/70 border border-border shrink-0">
-                  <TrophyIllustration
-                    slug={comp.slug || comp.id}
-                    name={comp.name}
-                    className="w-14 h-14"
-                  />
-                </div>
+                <TrophyIllustration
+                  slug={comp.slug || comp.id}
+                  name={comp.name}
+                  className="w-14 h-14 shrink-0"
+                />
                 <div className="min-w-0">
                   <CardTitle className="text-base leading-tight truncate">{comp.name}</CardTitle>
                   <CardDescription className="text-xs mt-0.5">

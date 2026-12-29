@@ -73,7 +73,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
   )
 
   return (
-    <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
+    <main className="flex-1 overflow-auto flex flex-col p-4 md:p-6 space-y-6">
       {unpaidWageMonths > 0 && (
         <div className="p-4 rounded-xl border border-destructive/50 bg-destructive/15 text-destructive flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

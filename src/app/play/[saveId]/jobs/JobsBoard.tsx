@@ -58,6 +58,9 @@ export function JobsBoard({
   managerRep,
   boardConfidence,
   fanConfidence,
+  monthsInCharge = 0,
+  matchesPlayed = 0,
+  isEligibleForOffers = false,
   currentClub,
   incomingOffers,
   clubs,
@@ -67,6 +70,9 @@ export function JobsBoard({
   managerRep: number
   boardConfidence: number
   fanConfidence: number
+  monthsInCharge?: number
+  matchesPlayed?: number
+  isEligibleForOffers?: boolean
   currentClub: CurrentClubInfo
   incomingOffers: JobClub[]
   clubs: JobClub[]
@@ -307,9 +313,58 @@ export function JobsBoard({
         <div className="grid gap-4 md:grid-cols-2">
           {visibleOffers.length === 0 ? (
             <Card className="md:col-span-2 bg-card/40 border-border">
-              <CardContent className="p-8 text-center text-muted-foreground">
-                Você recusou todas as propostas atuais. Avance a temporada ou acesse a aba{' '}
-                <strong className="text-foreground">Enviar Proposta a Clubes</strong> para buscar novos desafios.
+              <CardContent className="p-6 md:p-8 space-y-4">
+                {!isEligibleForOffers ? (
+                  <>
+                    <div className="space-y-1">
+                      <Badge variant="outline" className="border-amber-500/40 text-amber-300 bg-amber-500/10 text-[10px] uppercase tracking-wider">
+                        Período de Avaliação no Mercado
+                      </Badge>
+                      <h4 className="text-lg font-extrabold text-foreground pt-1">
+                        Nenhuma proposta oficial ainda — os clubes estão observando seu trabalho no {currentClub.name}
+                      </h4>
+                      <p className="text-sm text-muted-foreground">
+                        No futebol real, clubes só enviam propostas concretas após acompanhar pelo menos{' '}
+                        <strong className="text-foreground">6 meses de temporada</strong> ou{' '}
+                        <strong className="text-foreground">15 partidas comandadas</strong>, sempre compatíveis com a sua reputação atual (Rep. {managerRep}).
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 pt-2">
+                      <div className="p-3.5 rounded-xl bg-background/50 border border-border/70 space-y-1.5">
+                        <div className="flex justify-between text-xs font-bold">
+                          <span className="text-muted-foreground">Tempo no Cargo</span>
+                          <span className="text-primary">{Math.min(6, monthsInCharge)} / 6 meses</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-all"
+                            style={{ width: `${Math.min(100, Math.round((monthsInCharge / 6) * 100))}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-background/50 border border-border/70 space-y-1.5">
+                        <div className="flex justify-between text-xs font-bold">
+                          <span className="text-muted-foreground">Jogos Comandados</span>
+                          <span className="text-emerald-400">{Math.min(15, matchesPlayed)} / 15 jogos</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500 transition-all"
+                            style={{ width: `${Math.min(100, Math.round((matchesPlayed / 15) * 100))}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Dica: você ainda pode acessar a aba <strong className="text-foreground">Enviar Proposta a Clubes</strong> se quiser se candidatar proativamente a alguma vaga compatível com sua reputação.
+                    </p>
+                  </>
+                ) : (
+                  <div className="text-center text-muted-foreground">
+                    Você recusou todas as propostas atuais. Avance a temporada ou acesse a aba{' '}
+                    <strong className="text-foreground">Enviar Proposta a Clubes</strong> para buscar novos desafios.
+                  </div>
+                )}
               </CardContent>
             </Card>
           ) : (

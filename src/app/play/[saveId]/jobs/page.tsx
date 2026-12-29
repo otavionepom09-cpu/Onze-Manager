@@ -18,7 +18,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, current_season, managers!inner(club_id, name, reputation, clubs(id, name, short_name, reputation, countries(name, code), competitions:default_competition_id(name)))')
+    .select('id, current_date, current_season, managers!inner(club_id, name, reputation, clubs(id, name, short_name, reputation, countries(name, code), competitions:default_competition_id(name)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -35,7 +35,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
   const currentClubRep = Number(currentClubObj?.reputation || 70)
   const currentSalaryEur = estimateMonthlySalaryEur(currentClubRep)
 
-  const [{ data: braClubs }, { data: espClubs }, { data: engClubs }, { data: myClubStatus }] = await Promise.all([
+  const [{ data: braClubs }, { data: espClubs }, { data: engClubs }, { data: myClubStatus }, { count: playedMatchesCount }] = await Promise.all([
     supabase
       .from('save_clubs')
       .select(`
@@ -53,7 +53,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       `)
       .eq('save_id', saveId)
       .eq('clubs.countries.code', 'BRA')
-      .limit(40),
+      .limit(50),
     supabase
       .from('save_clubs')
       .select(`
@@ -71,7 +71,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       `)
       .eq('save_id', saveId)
       .eq('clubs.countries.code', 'ESP')
-      .limit(35),
+      .limit(40),
     supabase
       .from('save_clubs')
       .select(`
@@ -89,13 +89,19 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       `)
       .eq('save_id', saveId)
       .eq('clubs.countries.code', 'ENG')
-      .limit(35),
+      .limit(40),
     supabase
       .from('save_clubs')
       .select('board_confidence, fan_confidence, finance_balance')
       .eq('save_id', saveId)
       .eq('club_id', manager.club_id)
       .maybeSingle(),
+    supabase
+      .from('save_matches')
+      .select('id', { count: 'exact', head: true })
+      .eq('save_id', saveId)
+      .eq('played', true)
+      .or(`home_team_id.eq.${manager.club_id},away_team_id.eq.${manager.club_id}`),
   ])
 
   const clubRows = [...(braClubs || []), ...(espClubs || []), ...(engClubs || [])]
@@ -141,27 +147,43 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
     })
     .filter((c: any) => c && c.id !== manager.club_id) as any[]
 
-  // Seleciona 4 propostas recebidas orgânicas e atrativas:
-  // 1) Clube ambicioso de divisão inferior (salário menor, mas bônus gordo + autonomia)
-  // 2) Clube rival/mesmo país com projeto competitivo
-  // 3) Clube da Espanha ou Inglaterra com oferta em Euro/Libra
-  // 4) Clube emergente com bom caixa
+  // Regra Realista de Propostas:
+  // O treinador só começa a receber propostas reais após pelo menos 6 meses de trabalho
+  // (a partir de Julho/2026) OU 15+ partidas comandadas — e APENAS de clubes compatíveis com sua reputação REAL!
+  const currentDate = save.current_date || '2026-01-01'
+  const startMs = Date.parse('2026-01-01T00:00:00Z')
+  const currMs = Date.parse(`${currentDate}T00:00:00Z`)
+  const monthsInCharge = Number.isNaN(currMs)
+    ? 0
+    : Math.max(0, Math.floor((currMs - startMs) / (1000 * 60 * 60 * 24 * 30)))
+  const matchesPlayed = Number(playedMatchesCount || 0)
+  const isEligibleForOffers = monthsInCharge >= 6 || matchesPlayed >= 15
+
   const incomingOffers: any[] = []
-  const usedIds = new Set<string>()
-  const pickOne = (predicate: (c: any) => boolean) => {
-    const found = allClubs.find((c) => !usedIds.has(c.id) && predicate(c))
-    if (found) {
-      usedIds.add(found.id)
-      incomingOffers.push(found)
+  if (isEligibleForOffers) {
+    // Teto estrito pela reputação REAL do treinador (ex: rep 15 -> clubes até rep 52 de divisões menores;
+    // rep 50 -> clubes até rep 65; rep 80 -> gigantes até rep 92!)
+    const maxRealisticRep = Math.min(98, Math.max(55, managerRep + 15))
+    const realisticPool = [...allClubs]
+      .filter((c) => c.reputation <= maxRealisticRep)
+      .sort((a, b) => Math.abs(a.reputation - managerRep) - Math.abs(b.reputation - managerRep))
+
+    const usedIds = new Set<string>()
+    const pickOne = (predicate: (c: any) => boolean) => {
+      const found = realisticPool.find((c) => !usedIds.has(c.id) && predicate(c))
+      if (found) {
+        usedIds.add(found.id)
+        incomingOffers.push(found)
+      }
     }
+
+    pickOne((c) => c.countryCode === (currentCountry?.code || 'BRA') && c.isLowerTier)
+    pickOne((c) => c.countryCode === (currentCountry?.code || 'BRA'))
+    pickOne((c) => c.countryCode !== (currentCountry?.code || 'BRA'))
+    pickOne(() => true)
   }
 
-  pickOne((c) => c.countryCode === (currentCountry?.code || 'BRA') && c.isLowerTier && c.reputation <= currentClubRep - 5)
-  pickOne((c) => c.countryCode === (currentCountry?.code || 'BRA') && Math.abs(c.reputation - currentClubRep) <= 10)
-  pickOne((c) => c.countryCode !== (currentCountry?.code || 'BRA') && c.reputation <= Math.max(currentClubRep, managerRep + 22))
-  pickOne((c) => c.finance_balance >= 15_000_000 && c.reputation <= Math.max(currentClubRep + 4, managerRep + 22))
-
-  // Ordena catálogo completo de vagas para candidatura por proximidade de reputação + destaque
+  // Ordena catálogo completo de vagas para candidatura por reputação
   const marketClubs = [...allClubs].sort((a, b) => b.reputation - a.reputation).slice(0, 60)
 
   return (
@@ -172,6 +194,9 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
         managerRep={managerRep}
         boardConfidence={boardConfidence}
         fanConfidence={fanConfidence}
+        monthsInCharge={monthsInCharge}
+        matchesPlayed={matchesPlayed}
+        isEligibleForOffers={isEligibleForOffers}
         currentClub={{
           id: manager.club_id,
           name: currentClubObj?.name || 'Seu Clube',

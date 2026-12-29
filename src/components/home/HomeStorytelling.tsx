@@ -95,7 +95,7 @@ const SHOWCASE_CLUBS: ShowcaseClub[] = [
     countryCode: 'BRA',
     league: 'Brasileirão Série A • Brasil',
     currency: 'R$',
-    budget: 'R$ 150 mi',
+    budget: 'R$ 270 mi',
     coach: 'Técnico Real ou Seu Manager',
     xi: [
       { pos: 'GOL', name: 'Hugo Souza', ovr: 76 },
@@ -117,7 +117,7 @@ const SHOWCASE_CLUBS: ShowcaseClub[] = [
     countryCode: 'ESP',
     league: 'LaLiga • Espanha',
     currency: '€',
-    budget: '€ 210 mi',
+    budget: '€ 700 mi',
     coach: 'Técnico Real ou Seu Manager',
     xi: [
       { pos: 'GOL', name: 'Courtois', ovr: 89 },
@@ -139,7 +139,7 @@ const SHOWCASE_CLUBS: ShowcaseClub[] = [
     countryCode: 'ENG',
     league: 'Premier League • Inglaterra',
     currency: '£',
-    budget: '£ 165 mi',
+    budget: '£ 380 mi',
     coach: 'Técnico Real ou Seu Manager',
     xi: [
       { pos: 'GOL', name: 'David Raya', ovr: 86 },
@@ -161,7 +161,7 @@ const SHOWCASE_CLUBS: ShowcaseClub[] = [
     countryCode: 'GER',
     league: 'Bundesliga • Alemanha',
     currency: '€',
-    budget: '€ 175 mi',
+    budget: '€ 680 mi',
     coach: 'Técnico Real ou Seu Manager',
     xi: [
       { pos: 'GOL', name: 'Neuer', ovr: 85 },
@@ -183,7 +183,7 @@ const SHOWCASE_CLUBS: ShowcaseClub[] = [
     countryCode: 'ARG',
     league: 'Liga Profesional • Argentina',
     currency: '€',
-    budget: '€ 42 mi',
+    budget: '€ 75 mi',
     coach: 'Técnico Real ou Seu Manager',
     xi: [
       { pos: 'GOL', name: 'Armani', ovr: 76 },

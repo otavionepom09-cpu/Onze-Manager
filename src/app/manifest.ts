@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Onze Manager — Tactical Football Studio',
     short_name: 'Onze Manager',
     description:
-      'Simulador tático de gestão de futebol com 404 clubes de 16 países, 10.160+ jogadores reais, Super Mundial de Clubes e carreiras infinitas.',
+      'Simulador tático de gestão de futebol com 16 países jogáveis, 756 clubes de 40 nações, 16.800+ jogadores reais, Super Mundial de Clubes e carreiras infinitas.',
     start_url: '/saves',
     display: 'standalone',
     background_color: '#090D16',

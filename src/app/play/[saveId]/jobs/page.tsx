@@ -47,12 +47,13 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
           name,
           short_name,
           reputation,
-          countries!inner(name, code),
+          countries!inner(name, code, is_playable),
           competitions:default_competition_id(name)
         )
       `)
       .eq('save_id', saveId)
-      .limit(450),
+      .eq('clubs.countries.is_playable', true)
+      .limit(800),
     supabase
       .from('save_clubs')
       .select('board_confidence, fan_confidence, finance_balance')

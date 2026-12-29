@@ -41,7 +41,7 @@ export default async function RankingPage({ params }: { params: Promise<{ saveId
     .from('clubs')
     .select('id, name, reputation, countries!inner(name, code)')
     .order('reputation', { ascending: false })
-    .limit(420)
+    .limit(800)
 
   const aiEntries: {
     name: string
@@ -145,7 +145,7 @@ export default async function RankingPage({ params }: { params: Promise<{ saveId
       <Card className="bg-card/40 border-border">
         <CardHeader>
           <CardTitle>Classificação Global por Reputação</CardTitle>
-          <CardDescription>Técnicos reais de todos os 404 clubes de 16 países + agentes livres</CardDescription>
+          <CardDescription>Técnicos reais dos 756 clubes de 40 países + agentes livres</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="relative w-full overflow-auto max-h-[65vh]">

@@ -29,7 +29,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'home.title1': 'Não é só um jogo.',
     'home.title2': 'É o seu clube, a sua era.',
     'home.subtitle':
-      'Assuma o vestiário, controle finanças sob pressão real, monte sua comissão técnica 5★ e dispute do Estadual ao Super Mundial de Clubes da FIFA com mais de 10.160 jogadores reais.',
+      'Assuma o vestiário em 16 países jogáveis, controle finanças sob pressão real, negocie ao vivo com olheiro e Lei Bosman, e dispute do Estadual ao Super Mundial da FIFA com 16.800+ jogadores reais.',
     'home.ctaStart': 'Iniciar Carreira Gratuita',
     'home.ctaContinue': 'Continuar Carreira Salva',
     'home.ctaEnter': 'Entrar no Campo',
@@ -68,7 +68,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'home.title1': 'More than a game.',
     'home.title2': 'Your club, your era.',
     'home.subtitle':
-      'Take charge of the dressing room, manage finances under real pressure, build a 5★ coaching staff, and compete up to the FIFA Club World Cup with 10,160+ real players.',
+      'Take charge across 16 playable countries, manage finances under real pressure, scout & negotiate with the Bosman Rule, and compete up to the FIFA Club World Cup with 16,800+ real players.',
     'home.ctaStart': 'Start Free Career',
     'home.ctaContinue': 'Continue Saved Career',
     'home.ctaEnter': 'Enter the Pitch',
@@ -106,7 +106,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'home.title1': 'No es solo un juego.',
     'home.title2': 'Es tu club, tu era.',
     'home.subtitle':
-      'Dirige el vestuario, controla las finanzas bajo presión real, forma un cuerpo técnico 5★ y compite hasta el Súper Mundial de Clubes de la FIFA con más de 10.160 jugadores reales.',
+      'Dirige en 16 países jugables, controla las finanzas bajo presión real, negocia en vivo con ojeador y Ley Bosman, y compite hasta el Súper Mundial de Clubes de la FIFA con más de 16.800 jugadores reales.',
     'home.ctaStart': 'Iniciar Carrera Gratis',
     'home.ctaContinue': 'Continuar Carrera',
     'home.ctaEnter': 'Entrar al Campo',

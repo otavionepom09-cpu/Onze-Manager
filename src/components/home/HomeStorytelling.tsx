@@ -7,69 +7,108 @@ import { Badge } from '@/components/ui/badge'
 import {
   Activity,
   AlertTriangle,
+  CalendarCheck2,
   ChevronDown,
   ChevronRight,
   Crown,
-  Flame,
   Globe2,
   Landmark,
+  SearchCheck,
   Shield,
+  Smartphone,
   Sparkles,
   Star,
-  Trophy,
-  Users,
+  UserCheck,
 } from 'lucide-react'
 import { TacticalPitch3DCanvas } from './TacticalPitch3DCanvas'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 import { useLocale } from '@/components/i18n/LocaleProvider'
+import { CountryFlag } from '@/components/domain/CountryFlag'
+import { ClubCrest } from '@/components/domain/ClubCrest'
+
+const PLAYABLE_NATIONS = [
+  { code: 'BRA', name: 'Brasil', leagues: 'Séries A–D + Estaduais' },
+  { code: 'ESP', name: 'Espanha', leagues: '5 Divisões Oficiais' },
+  { code: 'ENG', name: 'Inglaterra', leagues: '5 Divisões Oficiais' },
+  { code: 'ITA', name: 'Itália', leagues: 'Serie A & B' },
+  { code: 'GER', name: 'Alemanha', leagues: 'Bundesliga 1 & 2' },
+  { code: 'FRA', name: 'França', leagues: 'Ligue 1 & 2' },
+  { code: 'POR', name: 'Portugal', leagues: 'Liga Portugal 1 & 2' },
+  { code: 'NED', name: 'Países Baixos', leagues: 'Eredivisie & Eerste' },
+  { code: 'ARG', name: 'Argentina', leagues: 'Primera & Nacional' },
+  { code: 'MEX', name: 'México', leagues: 'Liga MX & Expansión' },
+  { code: 'USA', name: 'Estados Unidos', leagues: 'MLS & USL' },
+  { code: 'KSA', name: 'Arábia Saudita', leagues: 'Pro League & 1ª Div.' },
+  { code: 'COL', name: 'Colômbia', leagues: 'Categoría Primera A' },
+  { code: 'URU', name: 'Uruguai', leagues: 'Primera División' },
+  { code: 'CHI', name: 'Chile', leagues: 'Primera División' },
+  { code: 'JPN', name: 'Japão', leagues: 'J1 & J2 League' },
+]
 
 const SHOWCASE_CLUBS = [
   {
     key: 'corinthians',
     name: 'Corinthians',
-    league: 'Brasileirão Série A • Brasil',
+    countryCode: 'BRA',
+    league: 'Brasileirão Série A • Brasil (Jogável)',
     currency: 'R$',
     players: [
-      { pos: 'GK', name: 'Hugo Souza', age: 27, ovr: 72, pot: 76 },
-      { pos: 'CM', name: 'Rodrigo Garro', age: 28, ovr: 78, pot: 78 },
-      { pos: 'ST', name: 'Memphis Depay', age: 32, ovr: 79, pot: 79 },
-      { pos: 'DM', name: 'Breno Bidon', age: 21, ovr: 77, pot: 86 },
+      { pos: 'GOL', name: 'Hugo Souza', age: 27, ovr: 76, pot: 79 },
+      { pos: 'MEI', name: 'Rodrigo Garro', age: 28, ovr: 78, pot: 79 },
+      { pos: 'ATA', name: 'Memphis Depay', age: 32, ovr: 80, pot: 80 },
+      { pos: 'MC', name: 'Breno Bidon', age: 21, ovr: 78, pot: 86 },
     ],
   },
   {
     key: 'realmadrid',
     name: 'Real Madrid',
-    league: 'LaLiga • Espanha',
+    countryCode: 'ESP',
+    league: 'LaLiga • Espanha (Jogável)',
     currency: '€',
     players: [
-      { pos: 'AM', name: 'Federico Valverde', age: 28, ovr: 92, pot: 92 },
-      { pos: 'LW', name: 'Kylian Mbappé', age: 28, ovr: 90, pot: 92 },
-      { pos: 'DM', name: 'Jude Bellingham', age: 23, ovr: 89, pot: 94 },
-      { pos: 'CM', name: 'Eduardo Camavinga', age: 24, ovr: 89, pot: 93 },
+      { pos: 'ATA', name: 'Kylian Mbappé', age: 28, ovr: 92, pot: 93 },
+      { pos: 'PE', name: 'Vinícius Júnior', age: 26, ovr: 92, pot: 93 },
+      { pos: 'MEI', name: 'Jude Bellingham', age: 23, ovr: 92, pot: 95 },
+      { pos: 'MC', name: 'Federico Valverde', age: 28, ovr: 90, pot: 90 },
     ],
   },
   {
     key: 'arsenal',
     name: 'Arsenal',
-    league: 'Premier League • Inglaterra',
+    countryCode: 'ENG',
+    league: 'Premier League • Inglaterra (Jogável)',
     currency: '£',
     players: [
-      { pos: 'CB', name: 'Gabriel Magalhães', age: 29, ovr: 90, pot: 90 },
-      { pos: 'DM', name: 'Martin Ødegaard', age: 28, ovr: 88, pot: 89 },
-      { pos: 'GK', name: 'David Raya', age: 31, ovr: 86, pot: 86 },
-      { pos: 'CB', name: 'William Saliba', age: 25, ovr: 86, pot: 91 },
+      { pos: 'PD', name: 'Bukayo Saka', age: 25, ovr: 92, pot: 93 },
+      { pos: 'ZAG', name: 'Gabriel Magalhães', age: 29, ovr: 89, pot: 89 },
+      { pos: 'ZAG', name: 'William Saliba', age: 25, ovr: 89, pot: 92 },
+      { pos: 'MEI', name: 'Martin Ødegaard', age: 28, ovr: 89, pot: 89 },
     ],
   },
   {
     key: 'bayern',
     name: 'Bayern Munich',
-    league: 'Bundesliga • Mercado Internacional',
+    countryCode: 'GER',
+    league: 'Bundesliga • Alemanha (Jogável)',
     currency: '€',
     players: [
-      { pos: 'DM', name: 'Joshua Kimmich', age: 31, ovr: 89, pot: 89 },
-      { pos: 'AM', name: 'Aleksandar Pavlović', age: 22, ovr: 89, pot: 93 },
-      { pos: 'CB', name: 'Kim Min-jae', age: 30, ovr: 89, pot: 89 },
-      { pos: 'RW', name: 'Ismael Saibari', age: 25, ovr: 88, pot: 90 },
+      { pos: 'ATA', name: 'Harry Kane', age: 33, ovr: 90, pot: 90 },
+      { pos: 'MEI', name: 'Jamal Musiala', age: 23, ovr: 89, pot: 94 },
+      { pos: 'VOL', name: 'Joshua Kimmich', age: 31, ovr: 88, pot: 88 },
+      { pos: 'PD', name: 'Michael Olise', age: 25, ovr: 87, pot: 91 },
+    ],
+  },
+  {
+    key: 'river',
+    name: 'River Plate',
+    countryCode: 'ARG',
+    league: 'Liga Profesional • Argentina (Jogável)',
+    currency: '€',
+    players: [
+      { pos: 'MEI', name: 'Franco Mastantuono', age: 19, ovr: 78, pot: 89 },
+      { pos: 'ZAG', name: 'Paulo Díaz', age: 32, ovr: 78, pot: 78 },
+      { pos: 'MC', name: 'Kevin Castaño', age: 26, ovr: 77, pot: 81 },
+      { pos: 'ATA', name: 'Miguel Borja', age: 33, ovr: 77, pot: 77 },
     ],
   },
 ]
@@ -257,19 +296,37 @@ export function HomeStorytelling() {
               </p>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-3">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {[
                 {
                   icon: Shield,
                   badge: 'PRANCHETA INTERATIVA',
-                  title: 'Táticas & Entrosamento Real',
-                  desc: 'Configure mentalidade, pressão, linha defensiva e posicionamento no campo. Veja na hora quem joga na posição natural ou improvisado.',
+                  title: 'Táticas Livres & Entrosamento',
+                  desc: 'Arraste qualquer jogador livremente no campo para alterar o estilo de jogo em tempo real, com mentalidade, pressão e linha defensiva.',
                 },
                 {
                   icon: Activity,
                   badge: 'CAMPO 2D AO VIVO',
                   title: 'Dia de Jogo Minuto a Minuto',
                   desc: 'Acompanhe os 22 jogadores e a bola ao vivo no campo 2D, pause no intervalo para dar palestra, troque a tática e faça substituições reais.',
+                },
+                {
+                  icon: UserCheck,
+                  badge: '283+ TÉCNICOS REAIS',
+                  title: 'Jogue com o Técnico Real ou Crie o Seu',
+                  desc: 'Assuma o comando com o treinador real do clube na temporada 2026 ou crie seu próprio manager com foto e estilo tático exclusivo.',
+                },
+                {
+                  icon: SearchCheck,
+                  badge: 'MERCADO REALISTA',
+                  title: 'Olheiro 2 Dias, Sala CEO & Lei Bosman',
+                  desc: 'Envie seu olheiro por 2 dias para descobrir valores ocultos, negocie ao vivo com medidor de confiança e assine pré-contratos grátis (€ 0).',
+                },
+                {
+                  icon: CalendarCheck2,
+                  badge: 'REGRAS OFICIAIS',
+                  title: 'Sorteios Automáticos & Zonas Reais',
+                  desc: 'Estaduais, Copa do Brasil, Pré-Libertadores, Champions e Super Mundial sorteados nas datas reais das federações com tabelas oficiais.',
                 },
                 {
                   icon: Star,
@@ -306,10 +363,10 @@ export function HomeStorytelling() {
           <div className="container mx-auto max-w-6xl px-6 space-y-12">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { val: '404', label: 'Clubes no Universo Global' },
-                { val: '16', label: 'Países & Ligas Mundiais' },
-                { val: '10.164', label: 'Jogadores Reais Verificados' },
-                { val: '42', label: 'Atributos Individuais (1–20)' },
+                { val: '756', label: 'Clubes no Universo Global' },
+                { val: '16 + 24', label: 'Países Jogáveis + Continentais' },
+                { val: '16.800+', label: 'Jogadores Reais (Transfermarkt)' },
+                { val: '99', label: 'Ligas, Estaduais & Copas Oficiais' },
               ].map((m) => (
                 <div
                   key={m.label}
@@ -321,18 +378,50 @@ export function HomeStorytelling() {
               ))}
             </div>
 
+            {/* Faixa dos 16 Países Jogáveis + 24 Continentais */}
+            <div className="rounded-2xl border border-white/10 bg-[#0B1120]/80 p-5 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Globe2 className="h-4 w-4 text-emerald-400" />
+                  <span className="text-xs font-black uppercase tracking-[0.2em] text-emerald-300">
+                    16 Países Totalmente Jogáveis
+                  </span>
+                </div>
+                <span className="text-xs text-slate-400">
+                  + 24 nações extras da UEFA, CONMEBOL e FIFA presentes nas copas continentais
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                {PLAYABLE_NATIONS.map((n) => (
+                  <Link
+                    key={n.code}
+                    href="/saves/new"
+                    className="group flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
+                  >
+                    <CountryFlag code={n.code} className="w-5 h-3.5 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-white truncate group-hover:text-emerald-300">
+                        {n.name}
+                      </div>
+                      <div className="text-[9px] text-slate-400 truncate">{n.leagues}</div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
             <div className="grid gap-8 lg:grid-cols-12 items-center">
               <div className="lg:col-span-5 space-y-5">
                 <div className="text-xs font-black uppercase tracking-[0.25em] text-emerald-400">
-                  Ato II — Base Real Verificada
+                  Ato II — Base Real Verificada 2026
                 </div>
                 <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
                   Explore elencos reais antes mesmo de assinar contrato
                 </h2>
                 <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-                  Brasil (Séries A–D), Espanha (5 divisões), Inglaterra (5 divisões) e os maiores
-                  clubes de Itália, Alemanha, França, Portugal, Argentina, Holanda, México e Arábia
-                  Saudita integrados em um mercado multi-moeda (R$, € e £).
+                  Jogue em 16 países com 1ª e 2ª divisões completas (até 5 divisões na Espanha e
+                  Inglaterra, 4 no Brasil + 27 Estaduais), além de 52 clubes continentais da
+                  CONMEBOL, UEFA e FIFA integrados em um mercado multi-moeda (R$, € e £).
                 </p>
                 <div className="flex flex-wrap gap-2 pt-2">
                   {SHOWCASE_CLUBS.map((c) => (
@@ -340,12 +429,13 @@ export function HomeStorytelling() {
                       key={c.key}
                       type="button"
                       onClick={() => setActiveClubKey(c.key)}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all ${
+                      className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all flex items-center gap-2 ${
                         activeClubKey === c.key
                           ? 'bg-emerald-500 text-slate-950 border-emerald-400'
                           : 'bg-white/5 text-slate-300 border-white/10 hover:border-emerald-500/40'
                       }`}
                     >
+                      <CountryFlag code={c.countryCode} className="w-4 h-3 shrink-0" />
                       {c.name}
                     </button>
                   ))}
@@ -354,12 +444,15 @@ export function HomeStorytelling() {
 
               <div className="lg:col-span-7">
                 <div className="rounded-2xl border border-emerald-500/25 bg-[#0B1120] p-6 shadow-2xl space-y-4">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                    <div>
-                      <div className="font-black text-lg text-white">{activeClub.name}</div>
-                      <div className="text-xs text-slate-400">{activeClub.league}</div>
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3 gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ClubCrest name={activeClub.name} size={38} />
+                      <div className="min-w-0">
+                        <div className="font-black text-lg text-white truncate">{activeClub.name}</div>
+                        <div className="text-xs text-slate-400 truncate">{activeClub.league}</div>
+                      </div>
                     </div>
-                    <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
                       Base Real • Moeda {activeClub.currency}
                     </Badge>
                   </div>
@@ -424,10 +517,10 @@ export function HomeStorytelling() {
                   desc: 'Folha salarial mensal real. Com 3 meses de salários atrasados, atletas acionam a Justiça e saem de graça!',
                 },
                 {
-                  icon: Flame,
+                  icon: Smartphone,
                   color: 'text-emerald-400',
-                  title: 'Clássicos & Sócio-Torcedor',
-                  desc: 'Derby Day contra arquirrivais históricos, campanhas de Sócio-Torcedor, preço de ingressos e Bola de Ouro no fim do ano.',
+                  title: 'Celular do Treinador & Clássicos',
+                  desc: 'Receba propostas reais de clubes e ofertas por jogadores no seu celular, viva o Derby Day e a Cerimônia da Bola de Ouro todo dia 03/01.',
                 },
               ].map((item) => {
                 const Icon = item.icon
@@ -457,7 +550,7 @@ export function HomeStorytelling() {
                 O vestiário está esperando
               </h2>
               <p className="text-slate-400 text-sm sm:text-base">
-                Escolha um desafio pronto ou crie sua carreira livre em qualquer um dos 308 clubes jogáveis.
+                Escolha um desafio pronto ou crie sua carreira livre em qualquer um dos 704 clubes jogáveis em 16 países.
               </p>
             </div>
 

@@ -14,7 +14,6 @@ export default async function NewSavePage({
     { data: competitions },
     { data: rules },
     { data: clubs },
-    { data: playersSummary },
   ] = await Promise.all([
     supabase
       .from('countries')
@@ -35,34 +34,20 @@ export default async function NewSavePage({
       .from('clubs')
       .select('id, country_id, default_competition_id, name, short_name, city, state_code, stadium_name, stadium_capacity, reputation, finance_balance')
       .order('reputation', { ascending: false })
-      .order('name'),
-    supabase
-      .from('players')
-      .select('club_id, overall')
-      .eq('is_active', true)
-      .not('club_id', 'is', null),
+      .order('name')
+      .limit(900),
   ])
-
-  // Agrega média de overall do elenco por clube no servidor
-  const clubStats = new Map<string, { sum: number; count: number }>()
-  for (const p of playersSummary || []) {
-    if (!p.club_id) continue
-    const prev = clubStats.get(p.club_id) || { sum: 0, count: 0 }
-    prev.sum += p.overall
-    prev.count += 1
-    clubStats.set(p.club_id, prev)
-  }
 
   const ruleMap = new Map((rules || []).map((r) => [r.competition_id, r]))
 
+  // Estimativa instantânea de força do elenco por reputação (evita scan de 17.000+ atletas no carregamento inicial)
   const enrichedClubs = (clubs || []).map((c) => {
-    const stat = clubStats.get(c.id)
-    const squadAvg = stat && stat.count > 0 ? Math.round(stat.sum / stat.count) : 60
-    const squadCount = stat?.count || 0
+    const rep = Number(c.reputation || 65)
+    const squadAvg = Math.max(56, Math.min(89, Math.round(rep - 2)))
     return {
       ...c,
       squadAvg,
-      squadCount,
+      squadCount: 25,
     }
   })
 

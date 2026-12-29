@@ -1158,7 +1158,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
             <CardHeader>
               <CardTitle>Etapa 6 — Confirmação</CardTitle>
               <CardDescription>
-                Revise sua carreira antes de gerar seu universo isolado com 404 clubes de 16 países e mais de 10.000 jogadores reais verificados.
+                Revise sua carreira antes de gerar seu universo isolado com 756 clubes de 40 países e mais de 16.800 jogadores reais verificados.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

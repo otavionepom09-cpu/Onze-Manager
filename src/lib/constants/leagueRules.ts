@@ -483,10 +483,41 @@ export function getLeagueRuleSet(
     }
   }
 
-  // ==================== OUTRAS LIGAS EUROPEIAS ====================
-  if (['ITA', 'GER', 'FRA', 'POR', 'NED'].includes(cc)) {
-    const uclDirect = cc === 'POR' || cc === 'NED' ? 2 : cc === 'FRA' ? 3 : 4
-    const uclQual = cc === 'FRA' ? 4 : cc === 'POR' || cc === 'NED' ? 3 : 0
+  // ==================== OUTRAS LIGAS EUROPEIAS + KSA & JPN (CHAMPIONS LEAGUE) ====================
+  if (['ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN'].includes(cc)) {
+    if (tier && tier >= 2) {
+      return {
+        zones: [
+          {
+            id: 'promo-direct',
+            label: 'Acesso Direto à Divisão Superior',
+            shortBadge: 'ACESSO',
+            from: 1,
+            to: 2,
+            ...ZONE_STYLES.greenBright,
+          },
+          {
+            id: 'promo-playoff',
+            label: 'Play-offs de Acesso',
+            shortBadge: 'PLAY-OFF',
+            from: 3,
+            to: 6,
+            ...ZONE_STYLES.greenDark,
+          },
+          {
+            id: 'relegation-lower',
+            label: 'Zona de Rebaixamento',
+            shortBadge: 'Z-3',
+            from: -3,
+            to: totalTeams,
+            ...ZONE_STYLES.red,
+          },
+        ],
+      }
+    }
+
+    const uclDirect = cc === 'POR' || cc === 'NED' || cc === 'KSA' || cc === 'JPN' ? 2 : cc === 'FRA' ? 3 : 4
+    const uclQual = cc === 'FRA' ? 4 : cc === 'POR' || cc === 'NED' || cc === 'KSA' || cc === 'JPN' ? 3 : 0
     const zones: TableZone[] = [
       {
         id: 'ucl',
@@ -537,8 +568,39 @@ export function getLeagueRuleSet(
     return { zones }
   }
 
-  // ==================== AMÉRICA DO SUL (ARG, COL, URU, CHI) ====================
-  if (['ARG', 'COL', 'URU', 'CHI'].includes(cc)) {
+  // ==================== AMÉRICAS (ARG, MEX, USA, COL, URU, CHI -> LIBERTADORES) ====================
+  if (['ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI'].includes(cc)) {
+    if (tier && tier >= 2) {
+      return {
+        zones: [
+          {
+            id: 'promo-am',
+            label: 'Acesso Direto à 1ª Divisão',
+            shortBadge: 'ACESSO',
+            from: 1,
+            to: 2,
+            ...ZONE_STYLES.greenBright,
+          },
+          {
+            id: 'playoff-am',
+            label: 'Play-offs de Acesso',
+            shortBadge: 'PLAY-OFF',
+            from: 3,
+            to: 6,
+            ...ZONE_STYLES.greenDark,
+          },
+          {
+            id: 'relegation-am',
+            label: 'Zona de Rebaixamento',
+            shortBadge: 'DESC',
+            from: -2,
+            to: totalTeams,
+            ...ZONE_STYLES.red,
+          },
+        ],
+      }
+    }
+
     return {
       zones: [
         {

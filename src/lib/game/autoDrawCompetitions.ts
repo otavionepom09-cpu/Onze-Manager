@@ -67,11 +67,13 @@ export async function processAutomaticDrawsAndStages(
     const countryObj: any = Array.isArray(club.countries) ? club.countries[0] : club.countries
     const countryCode = countryObj?.code || 'BRA'
     const isBra = countryCode === 'BRA'
-    const isConmebol = ['BRA', 'ARG', 'COL', 'URU', 'CHI'].includes(countryCode)
+    // Regra configurada: Brasil, Argentina, México, EUA, Colômbia, Uruguai e Chile disputam a Libertadores!
+    // Europa + Arábia Saudita e Japão disputam a UEFA Champions League!
+    const isLibertadoresRegion = ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI'].includes(countryCode)
     const sched = getOfficialDrawSchedule(seasonYear, countryCode)
 
-    const mainContId = isConmebol ? LIBERTADORES_COMP_ID : CHAMPIONS_COMP_ID
-    const secSlug = isConmebol ? 'conmebol-sul-americana' : 'uefa-europa-league'
+    const mainContId = isLibertadoresRegion ? LIBERTADORES_COMP_ID : CHAMPIONS_COMP_ID
+    const secSlug = isLibertadoresRegion ? 'conmebol-sul-americana' : 'uefa-europa-league'
 
     const [{ data: natCup }, { data: secComp }, { data: seasonCupMatches }] = await Promise.all([
       supabase
@@ -120,9 +122,9 @@ export async function processAutomaticDrawsAndStages(
 
     // 4. PRÉ-LIBERTADORES / PLAY-OFFS DA CHAMPIONS (05/02)
     if (currentDate >= sched.prelimContinentalDrawDate && !byComp.has(mainContId)) {
-      const regionCodes = isConmebol
-        ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
-        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+      const regionCodes = isLibertadoresRegion
+        ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI']
+        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN']
       const { data: regionClubs } = await supabase
         .from('clubs')
         .select('id, reputation, countries!inner(code)')
@@ -180,9 +182,9 @@ export async function processAutomaticDrawsAndStages(
         }
       }
       const used = new Set([...winners, ...losers])
-      const regionCodes = isConmebol
-        ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
-        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+      const regionCodes = isLibertadoresRegion
+        ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI']
+        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN']
       const { data: topClubs } = await supabase
         .from('clubs')
         .select('id, reputation, countries!inner(code)')

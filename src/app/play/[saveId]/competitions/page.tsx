@@ -85,12 +85,13 @@ export default async function CompetitionsPage({
   const viewCountryId = activeCountry?.id || userCountryId
   const viewCountryCode = activeCountry?.code || userCountryCode
 
-  const continentalCompId =
-    userCountryCode === 'BRA'
-      ? '99999999-9999-4999-a999-000000000001'
-      : '99999999-9999-4999-a999-000000000002'
-  const continentalName =
-    userCountryCode === 'BRA' ? 'Copa Libertadores da América' : 'UEFA Champions League'
+  const isLibertadoresCountry = ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI'].includes(userCountryCode)
+  const continentalCompId = isLibertadoresCountry
+    ? '99999999-9999-4999-a999-000000000001'
+    : '99999999-9999-4999-a999-000000000002'
+  const continentalName = isLibertadoresCountry
+    ? 'Copa Libertadores da América'
+    : 'UEFA Champions League'
 
   const { data: leagues } = await supabase
     .from('competitions')
@@ -142,9 +143,9 @@ export default async function CompetitionsPage({
   const superCupCompId = '99999999-9999-4999-a999-000000000004'
   const intercontinentalCompId = '99999999-9999-4999-a999-000000000005'
   const superWorldCupCompId = '99999999-9999-4999-a999-000000000006'
-  const secondarySlug = userCountryCode === 'BRA' ? 'conmebol-sul-americana' : 'uefa-europa-league'
-  const secondaryName = userCountryCode === 'BRA' ? 'Copa Sul-Americana' : 'UEFA Europa League'
-  const prelimName = userCountryCode === 'BRA' ? 'Pré-Libertadores' : 'Play-offs da Champions'
+  const secondarySlug = isLibertadoresCountry ? 'conmebol-sul-americana' : 'uefa-europa-league'
+  const secondaryName = isLibertadoresCountry ? 'Copa Sul-Americana' : 'UEFA Europa League'
+  const prelimName = isLibertadoresCountry ? 'Pré-Libertadores' : 'Play-offs da Champions'
   const matchSelect =
     'id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)'
 
@@ -366,10 +367,10 @@ export default async function CompetitionsPage({
             <Swords className="h-4 w-4" /> {nationalCup?.name || 'Copa Nacional'}
           </TabsTrigger>
           <TabsTrigger value="continental" className="gap-1.5">
-            <Globe2 className="h-4 w-4 text-amber-400" /> {userCountryCode === 'BRA' ? 'Libertadores / Pré' : 'Champions / Play-off'}
+            <Globe2 className="h-4 w-4 text-amber-400" /> {isLibertadoresCountry ? 'Libertadores / Pré' : 'Champions / Play-off'}
           </TabsTrigger>
           <TabsTrigger value="secondary" className="gap-1.5">
-            <Globe2 className="h-4 w-4 text-sky-400" /> {userCountryCode === 'BRA' ? 'Sul-Americana' : 'Europa League'}
+            <Globe2 className="h-4 w-4 text-sky-400" /> {isLibertadoresCountry ? 'Sul-Americana' : 'Europa League'}
           </TabsTrigger>
           {userCountryCode === 'BRA' && (
             <TabsTrigger value="state" className="gap-1.5">

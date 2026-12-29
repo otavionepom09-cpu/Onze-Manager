@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, GraduationCap, History, Home, Landmark, Newspaper, Shield, Trophy, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 
 interface GameShellProps {
   saveId: string
@@ -24,95 +26,96 @@ export function GameShell({
   children,
 }: GameShellProps) {
   const pathname = usePathname()
+  const { t } = useLocale()
 
   const navItems = [
     {
       href: `/play/${saveId}`,
-      label: 'Visão Geral',
+      label: t('nav.overview'),
       icon: Activity,
       active: pathname === `/play/${saveId}`,
     },
     {
       href: `/play/${saveId}/squad`,
-      label: 'Elenco',
+      label: t('nav.squad'),
       icon: Users,
       active: pathname.startsWith(`/play/${saveId}/squad`),
     },
     {
       href: `/play/${saveId}/tactics`,
-      label: 'Táticas',
+      label: t('nav.tactics'),
       icon: Shield,
       active: pathname.startsWith(`/play/${saveId}/tactics`),
     },
     {
       href: `/play/${saveId}/training`,
-      label: 'Treinamento',
+      label: t('nav.training'),
       icon: Dumbbell,
       active: pathname.startsWith(`/play/${saveId}/training`),
     },
     {
       href: `/play/${saveId}/youth`,
-      label: 'Base (Sub-20)',
+      label: t('nav.youth'),
       icon: GraduationCap,
       active: pathname.startsWith(`/play/${saveId}/youth`),
     },
     {
       href: `/play/${saveId}/calendar`,
-      label: 'Calendário',
+      label: t('nav.calendar'),
       icon: Calendar,
       active: pathname.startsWith(`/play/${saveId}/calendar`),
     },
     {
       href: `/play/${saveId}/competitions`,
-      label: 'Competições',
+      label: t('nav.competitions'),
       icon: Trophy,
       active: pathname.startsWith(`/play/${saveId}/competitions`),
     },
     {
       href: `/play/${saveId}/market`,
-      label: 'Mercado',
+      label: t('nav.market'),
       icon: Euro,
       active: pathname.startsWith(`/play/${saveId}/market`),
     },
     {
       href: `/play/${saveId}/finances`,
-      label: 'Finanças',
+      label: t('nav.finances'),
       icon: Landmark,
       active: pathname.startsWith(`/play/${saveId}/finances`),
     },
     {
       href: `/play/${saveId}/news`,
-      label: 'Notícias',
+      label: t('nav.news'),
       icon: Newspaper,
       active: pathname.startsWith(`/play/${saveId}/news`),
     },
     {
       href: `/play/${saveId}/trophies`,
-      label: 'Troféus',
+      label: t('nav.trophies'),
       icon: Award,
       active: pathname.startsWith(`/play/${saveId}/trophies`),
     },
     {
       href: `/play/${saveId}/ranking`,
-      label: 'Ranking Técnicos',
+      label: t('nav.ranking'),
       icon: Crown,
       active: pathname.startsWith(`/play/${saveId}/ranking`),
     },
     {
       href: `/play/${saveId}/jobs`,
-      label: 'Empregos',
+      label: t('nav.jobs'),
       icon: Briefcase,
       active: pathname.startsWith(`/play/${saveId}/jobs`),
     },
     {
       href: `/play/${saveId}/history`,
-      label: 'Histórico',
+      label: t('nav.history'),
       icon: History,
       active: pathname.startsWith(`/play/${saveId}/history`),
     },
     {
       href: '/saves',
-      label: 'Trocar Carreira',
+      label: t('nav.saves'),
       icon: Home,
       active: false,
     },
@@ -123,9 +126,9 @@ export function GameShell({
       {/* Desktop Sidebar */}
       <aside className="w-64 border-r border-border bg-sidebar hidden md:flex flex-col shrink-0">
         <div className="p-4 border-b border-border flex items-center gap-2.5">
-          <Trophy className="h-6 w-6 text-primary shrink-0" />
+          <img src="/logo.png" alt="Onze Manager" className="h-8 w-8 rounded-lg shrink-0" />
           <div className="min-w-0">
-            <div className="font-bold text-base leading-tight truncate">Onze Manager</div>
+            <div className="font-black text-sm leading-tight truncate">ONZE MANAGER</div>
             <div className="text-[11px] text-muted-foreground truncate">{clubName}</div>
           </div>
         </div>
@@ -147,7 +150,8 @@ export function GameShell({
           })}
         </nav>
 
-        <div className="p-4 border-t border-border text-xs text-muted-foreground space-y-1">
+        <div className="p-4 border-t border-border text-xs text-muted-foreground space-y-2">
+          <LanguageSwitcher compact />
           <div className="font-medium text-foreground truncate">{managerName}</div>
           <div className="truncate">{saveName}</div>
           <div className="text-primary font-semibold">{currentDateFormatted}</div>

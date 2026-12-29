@@ -5,6 +5,7 @@ import { PlusCircle, Play, Calendar as CalendarIcon, Trophy } from 'lucide-react
 import Link from 'next/link'
 import { formatDateBR } from '@/lib/formatters'
 import { CloudAccountCard } from './CloudAccountCard'
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 
 export default async function SavesPage() {
   const supabase = await createClient()
@@ -44,12 +45,15 @@ export default async function SavesPage() {
               </span>
             </div>
           </Link>
-          <Link href="/saves/new">
-            <Button size="sm" className="gap-1.5 font-bold">
-              <PlusCircle className="h-4 w-4" />
-              Nova Carreira
-            </Button>
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Link href="/saves/new">
+              <Button size="sm" className="gap-1.5 font-bold">
+                <PlusCircle className="h-4 w-4" />
+                Nova Carreira
+              </Button>
+            </Link>
+          </div>
         </div>
       </header>
 

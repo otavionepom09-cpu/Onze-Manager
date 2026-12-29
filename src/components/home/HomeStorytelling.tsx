@@ -20,6 +20,8 @@ import {
   Users,
 } from 'lucide-react'
 import { TacticalPitch3DCanvas } from './TacticalPitch3DCanvas'
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
+import { useLocale } from '@/components/i18n/LocaleProvider'
 
 const SHOWCASE_CLUBS = [
   {
@@ -104,6 +106,7 @@ const CHALLENGES = [
 ]
 
 export function HomeStorytelling() {
+  const { t } = useLocale()
   const [scrollPct, setScrollPct] = useState(0)
   const [activeClubKey, setActiveClubKey] = useState('corinthians')
 
@@ -163,14 +166,15 @@ export function HomeStorytelling() {
           </nav>
 
           <div className="flex items-center gap-2.5">
+            <LanguageSwitcher />
             <Link href="/saves">
               <Button variant="ghost" className="hidden sm:inline-flex text-sm text-slate-200">
-                Carreiras
+                {t('home.careers')}
               </Button>
             </Link>
             <Link href="/saves/new">
               <Button className="font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/30 gap-1">
-                Entrar no Campo
+                {t('home.ctaEnter')}
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </Link>
@@ -191,22 +195,19 @@ export function HomeStorytelling() {
           <div className="container relative z-10 mx-auto max-w-5xl px-6 py-16 text-center space-y-8">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 backdrop-blur-md px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">
               <Sparkles className="h-3.5 w-3.5" />
-              Edição Definitiva 10.0 • Base Real 2026
+              {t('home.badge')}
             </div>
 
             <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.03] text-white drop-shadow-2xl">
-              Não é só um jogo.
+              {t('home.title1')}
               <br />
               <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 bg-clip-text text-transparent">
-                É o seu clube, a sua era.
+                {t('home.title2')}
               </span>
             </h1>
 
             <p className="max-w-2xl mx-auto text-base sm:text-xl text-slate-300 leading-relaxed">
-              Assuma o vestiário, controle finanças sob pressão real, monte sua comissão
-              técnica 5★ e dispute do <strong className="text-white">Estadual</strong> ao{' '}
-              <strong className="text-amber-300">Super Mundial de Clubes da FIFA</strong>{' '}
-              com mais de <strong className="text-emerald-300">10.160 jogadores reais</strong>.
+              {t('home.subtitle')}
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
@@ -215,7 +216,7 @@ export function HomeStorytelling() {
                   size="lg"
                   className="h-14 px-10 text-base font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-2xl shadow-emerald-500/35 group"
                 >
-                  Iniciar Carreira Gratuita
+                  {t('home.ctaStart')}
                   <ChevronRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
                 </Button>
               </Link>
@@ -225,13 +226,13 @@ export function HomeStorytelling() {
                   variant="outline"
                   className="h-14 px-8 text-base border-white/20 bg-white/5 hover:bg-white/10 text-white backdrop-blur-md"
                 >
-                  Continuar Carreira Salva
+                  {t('home.ctaContinue')}
                 </Button>
               </Link>
             </div>
 
             <div className="pt-8 flex flex-col items-center gap-2 text-xs text-slate-400">
-              <span>Gratuito • Sem login obrigatório • 100% no navegador</span>
+              <span>{t('home.freeNote')}</span>
               <a href="#ato-tatica" className="animate-bounce text-emerald-400 mt-1" aria-label="Rolar para história">
                 <ChevronDown className="h-5 w-5" />
               </a>

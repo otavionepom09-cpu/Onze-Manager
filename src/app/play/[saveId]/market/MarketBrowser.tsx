@@ -25,7 +25,13 @@ import {
   Tag,
   TrendingUp,
 } from 'lucide-react'
-import { acquirePlayerDealAction, negotiateTransfer, sellPlayer, type NegotiateResult } from './actions'
+import {
+  acquirePlayerDealAction,
+  negotiateTransfer,
+  sellPlayer,
+  triggerReleaseClauseAction,
+  type NegotiateResult,
+} from './actions'
 import {
   EUR_TO_BRL_RATE,
   formatMoneyFromEUR,
@@ -173,6 +179,23 @@ export function MarketBrowser({
           dealType === 'LOAN'
             ? `Empréstimo fechado! ${res.playerName} chegou ao elenco com opção de compra.`
             : `Pré-contrato assinado! ${res.playerName} reforça seu elenco sem taxa de transferência.`,
+      })
+      router.refresh()
+    }
+  }
+
+  const handleReleaseClause = async () => {
+    if (!negPlayer) return
+    setNegBusy(true)
+    const res = await triggerReleaseClauseAction(saveId, negPlayer.player_id)
+    setNegBusy(false)
+    if (res?.error) {
+      setNegResult({ status: 'ERROR', message: res.error })
+    } else {
+      setNegResult({
+        status: 'ACCEPTED',
+        finalPriceEur: res.clause || 0,
+        message: `Multa rescisória paga! ${res.playerName} chegou imediatamente ao seu elenco sem negociação!`,
       })
       router.refresh()
     }
@@ -677,6 +700,15 @@ export function MarketBrowser({
                       className="text-xs"
                     >
                       Pré-Contrato (8%)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={negBusy}
+                      onClick={handleReleaseClause}
+                      className="text-xs font-bold"
+                    >
+                      Pagar Multa (1.45x)
                     </Button>
                     <Button
                       type="button"

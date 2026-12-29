@@ -8,7 +8,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Flame, Footprints, Globe2, Play, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { formatDateBR } from '@/lib/formatters'
-import { advanceCupStageAction, startContinentalCupAction, startNationalCupAction } from '../actions'
+import {
+  advanceCupStageAction,
+  startContinentalCupAction,
+  startNationalCupAction,
+  startStateChampionshipAction,
+} from '../actions'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -94,7 +99,8 @@ export default async function CompetitionsPage({
       .maybeSingle(),
   ])
 
-  const [{ data: cupMatches }, { data: continentalMatches }] = await Promise.all([
+  const stateCompId = '99999999-9999-4999-a999-000000000003'
+  const [{ data: cupMatches }, { data: continentalMatches }, { data: stateMatches }] = await Promise.all([
     nationalCup
       ? supabase
           .from('save_matches')
@@ -111,6 +117,15 @@ export default async function CompetitionsPage({
       .eq('competition_id', continentalCompId)
       .eq('season_year', currentSeason)
       .order('match_date', { ascending: true }),
+    userCountryCode === 'BRA'
+      ? supabase
+          .from('save_matches')
+          .select('id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+          .eq('save_id', saveId)
+          .eq('competition_id', stateCompId)
+          .eq('season_year', currentSeason)
+          .order('match_date', { ascending: true })
+      : Promise.resolve({ data: [] }),
   ])
 
   const STAGE_LABELS: Record<string, string> = {
@@ -126,6 +141,9 @@ export default async function CompetitionsPage({
   const canAdvanceContinental =
     (continentalMatches || []).length > 0 &&
     (continentalMatches || []).every((m: any) => m.played)
+  const canAdvanceState =
+    (stateMatches || []).length > 0 &&
+    (stateMatches || []).every((m: any) => m.played)
 
   const clubNameMap = new Map<string, { name: string; short_name?: string | null }>()
   for (const row of (standings || []) as any[]) {
@@ -216,6 +234,11 @@ export default async function CompetitionsPage({
           <TabsTrigger value="continental" className="gap-1.5">
             <Globe2 className="h-4 w-4 text-amber-400" /> {userCountryCode === 'BRA' ? 'Libertadores' : 'Champions League'}
           </TabsTrigger>
+          {userCountryCode === 'BRA' && (
+            <TabsTrigger value="state" className="gap-1.5">
+              <Trophy className="h-4 w-4 text-emerald-400" /> Estadual
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="standings">
@@ -502,6 +525,81 @@ export default async function CompetitionsPage({
             </CardContent>
           </Card>
         </TabsContent>
+
+        {userCountryCode === 'BRA' && (
+          <TabsContent value="state">
+            <Card className="bg-card/40 border-emerald-500/20">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle>Campeonato Estadual — {currentSeason}</CardTitle>
+                  <CardDescription>Torneio tradicional do 1º trimestre (Jan–Mar)</CardDescription>
+                </div>
+                {(!stateMatches || stateMatches.length === 0) && (
+                  <form action={startStateChampionshipAction.bind(null, saveId)}>
+                    <Button type="submit" size="sm" className="font-bold gap-1.5">
+                      <Trophy className="h-4 w-4" /> Sortear Estadual
+                    </Button>
+                  </form>
+                )}
+                {canAdvanceState && (
+                  <form action={advanceCupStageAction.bind(null, saveId, stateCompId)}>
+                    <Button type="submit" size="sm" className="font-bold gap-1.5">
+                      <Trophy className="h-4 w-4" /> Avançar Fase / Coroar Campeão
+                    </Button>
+                  </form>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {!stateMatches || stateMatches.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-8 text-center">
+                    O Campeonato Estadual ainda não foi sorteado nesta temporada. Clique em &quot;Sortear Estadual&quot; acima!
+                  </p>
+                ) : (
+                  stateMatches.map((m: any) => {
+                    const h = unwrapOne(m.home_team)
+                    const a = unwrapOne(m.away_team)
+                    const isUser = m.home_team_id === userClubId || m.away_team_id === userClubId
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
+                          isUser ? 'border-emerald-400/60 bg-emerald-500/10' : 'border-border bg-background/40'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 flex-wrap font-semibold">
+                          <Badge variant="outline" className="text-[10px]">
+                            {STAGE_LABELS[m.stage] || m.stage}
+                          </Badge>
+                          <ClubCrest name={h?.name || 'Casa'} shortName={h?.short_name} size={22} />
+                          <span>{h?.name}</span>
+                          {m.played ? (
+                            <Badge variant="secondary" className="font-black">
+                              {m.home_score} × {m.away_score}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">vs</span>
+                          )}
+                          <ClubCrest name={a?.name || 'Fora'} shortName={a?.short_name} size={22} />
+                          <span>{a?.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {!m.played && isUser && (
+                            <Link href={`/play/${saveId}/match/${m.id}`}>
+                              <Button size="sm" className="h-7 gap-1 text-xs font-bold">
+                                <Play className="h-3 w-3" /> Jogar
+                              </Button>
+                            </Link>
+                          )}
+                          <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
     </main>
   )

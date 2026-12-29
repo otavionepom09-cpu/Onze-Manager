@@ -7,6 +7,8 @@ import { formatDateBR, formatMoneyFromEUR, getClubCurrency, EUR_TO_BRL_RATE } fr
 import { FinancesChart } from './FinancesChart'
 import { FacilitiesAndSponsorPanel } from './FacilitiesAndSponsorPanel'
 import { BankLoanPanel, type BankLoanRow } from './BankLoanPanel'
+import { payOverdueWagesAction } from './actions'
+import { Button } from '@/components/ui/button'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -63,6 +65,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
 
   const balance = Number(clubState?.finance_balance || 0)
   const capacity = clubState?.stadium_capacity || 10000
+  const unpaidWageMonths = Number((clubState as any)?.unpaid_wage_months || 0)
   const monthlyWageBill = (squadWages || []).reduce(
     (acc: number, row: any) => acc + Number(row.players?.wage || 0),
     0
@@ -70,6 +73,23 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
+      {unpaidWageMonths > 0 && (
+        <div className="p-4 rounded-xl border border-destructive/50 bg-destructive/15 text-destructive flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="font-black text-sm">
+              SALÁRIOS ATRASADOS: {unpaidWageMonths} MÊS(ES) EM ABERTO ({formatMoneyFromEUR(monthlyWageBill * unpaidWageMonths, userCurrency)})
+            </div>
+            <p className="text-xs mt-0.5">
+              Com 3 meses de atraso, atletas podem acionar a Justiça Desportiva e sair de graça do clube!
+            </p>
+          </div>
+          <form action={payOverdueWagesAction.bind(null, saveId)}>
+            <Button type="submit" size="sm" variant="destructive" className="font-bold">
+              Quitar Salários Atrasados
+            </Button>
+          </form>
+        </div>
+      )}
       <div>
         <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
           <Landmark className="h-7 w-7 text-primary" />

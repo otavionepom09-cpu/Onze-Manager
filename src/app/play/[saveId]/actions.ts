@@ -457,11 +457,14 @@ async function simulateDateWindow(
       : Promise.resolve(),
   ])
 
-  // Avalia vencimento de empréstimos do Onze Capital Bank e aplica punições de Transfer Ban
+  // Avalia vencimento de empréstimos do Onze Capital Bank e folha salarial mensal
   try {
-    await supabase.rpc('evaluate_bank_loans_for_save', { p_save_id: saveId })
+    await Promise.all([
+      supabase.rpc('evaluate_bank_loans_for_save', { p_save_id: saveId }),
+      supabase.rpc('process_monthly_wages_for_save', { p_save_id: saveId }),
+    ])
   } catch {
-    // Ignora silenciosamente se migration de banco ainda não foi executada
+    // Ignora silenciosamente se migration ainda não foi executada
   }
 
   // Revalida o layout do save inteiro uma única vez
@@ -904,5 +907,19 @@ export async function advanceCupStageAction(saveId: string, competitionId: strin
     p_save_id: saveId,
     p_competition_id: competitionId,
   })
+  revalidatePath(`/play/${saveId}`, 'layout')
+}
+
+export async function startStateChampionshipAction(saveId: string) {
+  if (!uuidSchema.safeParse(saveId).success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('start_state_championship', { p_save_id: saveId })
+  revalidatePath(`/play/${saveId}`, 'layout')
+}
+
+export async function generateSeasonAwardsAction(saveId: string) {
+  if (!uuidSchema.safeParse(saveId).success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('generate_season_awards', { p_save_id: saveId })
   revalidatePath(`/play/${saveId}`, 'layout')
 }

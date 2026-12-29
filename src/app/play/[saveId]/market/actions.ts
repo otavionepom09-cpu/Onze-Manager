@@ -355,3 +355,21 @@ export async function acquirePlayerDealAction(
     return { error: err?.message || 'Erro ao concluir acordo.' }
   }
 }
+
+export async function triggerReleaseClauseAction(saveId: string, playerId: string) {
+  try {
+    const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
+    if (!parsed.success) return { error: 'Dados inválidos.' }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('trigger_release_clause', {
+      p_save_id: parsed.data.saveId,
+      p_player_id: parsed.data.playerId,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${parsed.data.saveId}`, 'layout')
+    return { success: true, playerName: data?.playerName as string, clause: Number(data?.clause || 0) }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao pagar multa rescisória.' }
+  }
+}

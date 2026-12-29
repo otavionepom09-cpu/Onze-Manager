@@ -82,3 +82,10 @@ export async function payBankLoanAction(saveId: string, loanId: string, amountEu
     return { error: err?.message || 'Erro ao pagar empréstimo.' }
   }
 }
+
+export async function payOverdueWagesAction(saveId: string) {
+  if (!uuidSchema.safeParse(saveId).success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('pay_overdue_wages', { p_save_id: saveId })
+  revalidatePath(`/play/${saveId}`, 'layout')
+}

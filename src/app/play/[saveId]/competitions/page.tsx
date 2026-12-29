@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Flame, Footprints, Globe2, Play, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { formatDateBR } from '@/lib/formatters'
-import { startContinentalCupAction, startNationalCupAction } from '../actions'
+import { advanceCupStageAction, startContinentalCupAction, startNationalCupAction } from '../actions'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -98,7 +98,7 @@ export default async function CompetitionsPage({
     nationalCup
       ? supabase
           .from('save_matches')
-          .select('id, match_date, played, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+          .select('id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
           .eq('save_id', saveId)
           .eq('competition_id', nationalCup.id)
           .eq('season_year', currentSeason)
@@ -106,12 +106,26 @@ export default async function CompetitionsPage({
       : Promise.resolve({ data: [] }),
     supabase
       .from('save_matches')
-      .select('id, match_date, played, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+      .select('id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
       .eq('save_id', saveId)
       .eq('competition_id', continentalCompId)
       .eq('season_year', currentSeason)
       .order('match_date', { ascending: true }),
   ])
+
+  const STAGE_LABELS: Record<string, string> = {
+    ROUND_OF_16: 'Oitavas',
+    QUARTER_FINAL: 'Quartas',
+    SEMI_FINAL: 'Semifinal',
+    FINAL: 'FINAL',
+  }
+  const canAdvanceNationalCup =
+    Boolean(nationalCup) &&
+    (cupMatches || []).length > 0 &&
+    (cupMatches || []).every((m: any) => m.played)
+  const canAdvanceContinental =
+    (continentalMatches || []).length > 0 &&
+    (continentalMatches || []).every((m: any) => m.played)
 
   const clubNameMap = new Map<string, { name: string; short_name?: string | null }>()
   for (const row of (standings || []) as any[]) {
@@ -358,6 +372,13 @@ export default async function CompetitionsPage({
                   </Button>
                 </form>
               )}
+              {canAdvanceNationalCup && nationalCup && (
+                <form action={advanceCupStageAction.bind(null, saveId, nationalCup.id)}>
+                  <Button type="submit" size="sm" className="font-bold gap-1.5">
+                    <Trophy className="h-4 w-4" /> Avançar Fase / Coroar Campeão
+                  </Button>
+                </form>
+              )}
             </CardHeader>
             <CardContent className="space-y-2">
               {!cupMatches || cupMatches.length === 0 ? (
@@ -423,6 +444,13 @@ export default async function CompetitionsPage({
                 <form action={startContinentalCupAction.bind(null, saveId)}>
                   <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
                     <Globe2 className="h-4 w-4" /> Sortear Oitavas Continentais
+                  </Button>
+                </form>
+              )}
+              {canAdvanceContinental && (
+                <form action={advanceCupStageAction.bind(null, saveId, continentalCompId)}>
+                  <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
+                    <Trophy className="h-4 w-4" /> Avançar Fase / Coroar Campeão
                   </Button>
                 </form>
               )}

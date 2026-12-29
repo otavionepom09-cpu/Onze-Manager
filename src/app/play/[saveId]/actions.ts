@@ -889,3 +889,13 @@ export async function startContinentalCupAction(saveId: string) {
   await supabase.rpc('start_continental_cup', { p_save_id: parsed.data })
   revalidatePath(`/play/${parsed.data}`, 'layout')
 }
+
+export async function advanceCupStageAction(saveId: string, competitionId: string) {
+  if (!uuidSchema.safeParse(saveId).success || !uuidSchema.safeParse(competitionId).success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('advance_cup_stage', {
+    p_save_id: saveId,
+    p_competition_id: competitionId,
+  })
+  revalidatePath(`/play/${saveId}`, 'layout')
+}

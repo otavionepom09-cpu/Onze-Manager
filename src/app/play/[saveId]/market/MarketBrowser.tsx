@@ -25,7 +25,7 @@ import {
   Tag,
   TrendingUp,
 } from 'lucide-react'
-import { negotiateTransfer, sellPlayer, type NegotiateResult } from './actions'
+import { acquirePlayerDealAction, negotiateTransfer, sellPlayer, type NegotiateResult } from './actions'
 import {
   EUR_TO_BRL_RATE,
   formatMoneyFromEUR,
@@ -154,6 +154,26 @@ export function MarketBrowser({
     setNegBusy(false)
     setNegResult(res)
     if (res.status === 'ACCEPTED') {
+      router.refresh()
+    }
+  }
+
+  const handleDeal = async (dealType: 'LOAN' | 'PRE_CONTRACT') => {
+    if (!negPlayer) return
+    setNegBusy(true)
+    const res = await acquirePlayerDealAction(saveId, negPlayer.player_id, dealType)
+    setNegBusy(false)
+    if (res?.error) {
+      setNegResult({ status: 'ERROR', message: res.error })
+    } else {
+      setNegResult({
+        status: 'ACCEPTED',
+        finalPriceEur: res.fee || 0,
+        message:
+          dealType === 'LOAN'
+            ? `Empréstimo fechado! ${res.playerName} chegou ao elenco com opção de compra.`
+            : `Pré-contrato assinado! ${res.playerName} reforça seu elenco sem taxa de transferência.`,
+      })
       router.refresh()
     }
   }
@@ -334,6 +354,34 @@ export function MarketBrowser({
                     }}
                   >
                     Joias Sub-21
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs"
+                    onClick={() => {
+                      setCountry('ARG')
+                      setMaxAge(22)
+                      setMinOvr(68)
+                      pushFilters(1, { country: 'ARG', maxAge: 22, minOvr: 68 })
+                    }}
+                  >
+                    Scout: Joias Argentina
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs"
+                    onClick={() => {
+                      setCountry('POR')
+                      setMaxAge(24)
+                      setMinOvr(72)
+                      pushFilters(1, { country: 'POR', maxAge: 24, minOvr: 72 })
+                    }}
+                  >
+                    Scout: Liga Portuguesa
                   </Button>
                   <Button
                     type="button"
@@ -606,25 +654,45 @@ export function MarketBrowser({
                 )}
               </div>
 
-              <DialogFooter>
+              <DialogFooter className="flex-wrap gap-2">
                 <Button type="button" variant="ghost" onClick={() => setNegPlayer(null)}>
                   Fechar
                 </Button>
                 {negResult?.status !== 'ACCEPTED' && (
-                  <Button
-                    type="button"
-                    disabled={negBusy || financeBalance < offerEur}
-                    onClick={() => handleSubmitOffer()}
-                    className="gap-2 font-bold"
-                  >
-                    {negBusy ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" /> Negociando...
-                      </>
-                    ) : (
-                      'Enviar Proposta'
-                    )}
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={negBusy}
+                      onClick={() => handleDeal('LOAN')}
+                      className="text-xs"
+                    >
+                      Empréstimo (15%)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={negBusy}
+                      onClick={() => handleDeal('PRE_CONTRACT')}
+                      className="text-xs"
+                    >
+                      Pré-Contrato (8%)
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={negBusy || financeBalance < offerEur}
+                      onClick={() => handleSubmitOffer()}
+                      className="gap-2 font-bold"
+                    >
+                      {negBusy ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" /> Negociando...
+                        </>
+                      ) : (
+                        'Comprar Definitivo'
+                      )}
+                    </Button>
+                  </>
                 )}
               </DialogFooter>
             </>

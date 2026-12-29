@@ -26,23 +26,34 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
   const manager: any = save.managers[0]
   const managerRep = Number(manager.reputation || 20)
 
-  const { data: clubRows } = await supabase
-    .from('save_clubs')
-    .select(`
-      club_id,
-      finance_balance,
-      stadium_capacity,
-      clubs!inner(
-        id,
-        name,
-        short_name,
-        reputation,
-        countries(name, code),
-        competitions:default_competition_id(name)
-      )
-    `)
-    .eq('save_id', saveId)
-    .limit(90)
+  const [{ data: clubRows }, { data: myClubStatus }] = await Promise.all([
+    supabase
+      .from('save_clubs')
+      .select(`
+        club_id,
+        finance_balance,
+        stadium_capacity,
+        clubs!inner(
+          id,
+          name,
+          short_name,
+          reputation,
+          countries(name, code),
+          competitions:default_competition_id(name)
+        )
+      `)
+      .eq('save_id', saveId)
+      .limit(90),
+    supabase
+      .from('save_clubs')
+      .select('board_confidence, fan_confidence')
+      .eq('save_id', saveId)
+      .eq('club_id', manager.club_id)
+      .maybeSingle(),
+  ])
+
+  const boardConfidence = Number((myClubStatus as any)?.board_confidence ?? 72)
+  const fanConfidence = Number((myClubStatus as any)?.fan_confidence ?? 72)
 
   const clubs = (clubRows || [])
     .map((row: any) => {
@@ -67,7 +78,36 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
     .slice(0, 36)
 
   return (
-    <main className="flex-1 overflow-auto flex flex-col p-6">
+    <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="p-4 rounded-xl border border-border bg-card/40 space-y-2">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <span>Confiança da Diretoria</span>
+            <span className={boardConfidence < 30 ? 'text-destructive' : 'text-primary'}>
+              {boardConfidence}% {boardConfidence < 30 ? '• RISCO DE DEMISSÃO' : ''}
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+            <div
+              className={`h-full transition-all ${boardConfidence < 30 ? 'bg-destructive' : 'bg-primary'}`}
+              style={{ width: `${boardConfidence}%` }}
+            />
+          </div>
+        </div>
+        <div className="p-4 rounded-xl border border-border bg-card/40 space-y-2">
+          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <span>Apoio da Torcida</span>
+            <span className="text-emerald-400">{fanConfidence}%</span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 transition-all"
+              style={{ width: `${fanConfidence}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
       <JobsBoard
         saveId={saveId}
         managerRep={managerRep}

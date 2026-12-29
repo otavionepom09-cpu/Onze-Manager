@@ -301,3 +301,26 @@ export async function respondOffer(saveId: string, offerId: string, accept: bool
   revalidatePath(`/play/${parsedSave.data}`, 'layout')
   return { success: true }
 }
+
+export async function acquirePlayerDealAction(
+  saveId: string,
+  playerId: string,
+  dealType: 'LOAN' | 'PRE_CONTRACT'
+) {
+  try {
+    const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
+    if (!parsed.success) return { error: 'Dados inválidos.' }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('acquire_player_deal', {
+      p_save_id: parsed.data.saveId,
+      p_player_id: parsed.data.playerId,
+      p_deal_type: dealType,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${parsed.data.saveId}`, 'layout')
+    return { success: true, playerName: data?.playerName as string, fee: data?.fee as number }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao concluir acordo.' }
+  }
+}

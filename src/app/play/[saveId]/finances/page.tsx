@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Building2, Landmark, Users, Wallet } from 'lucide-react'
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency, EUR_TO_BRL_RATE } from '@/lib/formatters'
 import { FinancesChart } from './FinancesChart'
+import { FacilitiesAndSponsorPanel } from './FacilitiesAndSponsorPanel'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -18,7 +19,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id, clubs(countries(code)))')
+    .select('id, current_season, managers!inner(club_id, clubs(countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -35,7 +36,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
   const [{ data: clubState }, { data: squadWages }, { data: ledger }] = await Promise.all([
     supabase
       .from('save_clubs')
-      .select('finance_balance, stadium_capacity, clubs(name, reputation, stadium_name)')
+      .select('*, clubs(name, reputation, stadium_name)')
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .single(),
@@ -115,6 +116,19 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
           </CardContent>
         </Card>
       </div>
+
+      <FacilitiesAndSponsorPanel
+        saveId={saveId}
+        currency={userCurrency}
+        clubReputation={Number(unwrapOne((clubState as any)?.clubs)?.reputation || 65)}
+        currentSeason={save.current_season || 2026}
+        trainingLevel={Number((clubState as any)?.training_level || 1)}
+        youthLevel={Number((clubState as any)?.youth_level || 1)}
+        medicalLevel={Number((clubState as any)?.medical_level || 1)}
+        sponsorName={(clubState as any)?.sponsor_name || null}
+        sponsorAnnualEur={Number((clubState as any)?.sponsor_annual_eur || 0)}
+        sponsorSeason={(clubState as any)?.sponsor_season || null}
+      />
 
       <FinancesChart ledger={(ledger || []) as any} currency={userCurrency} />
 

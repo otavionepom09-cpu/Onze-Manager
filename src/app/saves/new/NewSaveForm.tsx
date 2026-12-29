@@ -43,13 +43,12 @@ import {
   generate2DAvatarFrom3D,
   getAgeVisualProfile,
   getGenderOptions,
-  GLASSES_OPTIONS,
   HAIR_COLORS,
   LICENSE_FRAMES,
-  MALE_BEARDS,
   MANAGER_ARCHETYPES,
   randomizeManager3DConfig,
   SHOES_COLORS,
+  SIDELINE_POSES,
   SKIN_TONES,
   TOP_COLORS,
   type LicenseFrame,
@@ -307,7 +306,6 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
       ...prev,
       gender: newGender,
       hair: 0,
-      beard: newGender === 'F' ? 0 : 1,
       top: 0,
       bottom: 0,
       shoes: 0,
@@ -678,6 +676,26 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                     {/* SUB-ABA: ROSTO & CABELO */}
                     {creatorTab === 'face' && (
                       <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Fisionomia &amp; Cabelo ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
+                          </Label>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {genderOpts.models.map((m, idx) => (
+                              <Button
+                                key={m.label}
+                                type="button"
+                                size="sm"
+                                variant={manager3D.hair === idx ? 'default' : 'outline'}
+                                onClick={() => setManager3D((p) => ({ ...p, hair: idx }))}
+                                className="h-8 text-[11px] font-bold"
+                              >
+                                {m.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -703,9 +721,9 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
 
                           <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                              Cor do Cabelo {parsedAge > 45 ? '(+ grisalho natural)' : ''}
+                              Cor do Cabelo {parsedAge > 48 ? '(+ grisalho natural)' : ''}
                             </Label>
-                            <div className="flex flex-wrap gap-1.5">
+                            <div className="flex flex-wrap gap-2">
                               {HAIR_COLORS.map((hc, idx) => (
                                 <button
                                   key={hc.label}
@@ -713,7 +731,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                                   title={hc.label}
                                   onClick={() => setManager3D((p) => ({ ...p, hairColor: idx }))}
                                   style={{ backgroundColor: `#${hc.hex}` }}
-                                  className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                                  className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${
                                     manager3D.hairColor === idx
                                       ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
                                       : 'border-white/25'
@@ -724,54 +742,24 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                           </div>
                         </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div className="space-y-1">
-                            <Label className="text-[11px] text-muted-foreground">
-                              Cabelo ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
-                            </Label>
-                            <select
-                              value={manager3D.hair}
-                              onChange={(e) => setManager3D((p) => ({ ...p, hair: Number(e.target.value) }))}
-                              className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-                            >
-                              {genderOpts.hairs.map((h, idx) => (
-                                <option key={h.label} value={idx}>{h.label}</option>
-                              ))}
-                            </select>
+                        <div className="space-y-1.5">
+                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Postura / Animação na Beira do Campo
+                          </Label>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {SIDELINE_POSES.map((pose, idx) => (
+                              <Button
+                                key={pose.label}
+                                type="button"
+                                size="sm"
+                                variant={manager3D.beard === idx ? 'default' : 'outline'}
+                                onClick={() => setManager3D((p) => ({ ...p, beard: idx }))}
+                                className="h-8 text-[11px]"
+                              >
+                                {pose.label}
+                              </Button>
+                            ))}
                           </div>
-
-                          <div className="space-y-1">
-                            <Label className="text-[11px] text-muted-foreground">Óculos</Label>
-                            <select
-                              value={manager3D.glasses}
-                              onChange={(e) => setManager3D((p) => ({ ...p, glasses: Number(e.target.value) }))}
-                              className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-                            >
-                              {GLASSES_OPTIONS.map((g, idx) => (
-                                <option key={g.label} value={idx}>{g.label}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {manager3D.gender === 'M' && (
-                            <div className="space-y-1 sm:col-span-2">
-                              <Label className="text-[11px] text-muted-foreground">Barba / Bigode</Label>
-                              <div className="grid grid-cols-3 gap-1.5">
-                                {MALE_BEARDS.map((b, idx) => (
-                                  <Button
-                                    key={b.label}
-                                    type="button"
-                                    size="sm"
-                                    variant={manager3D.beard === idx ? 'default' : 'outline'}
-                                    onClick={() => setManager3D((p) => ({ ...p, beard: idx }))}
-                                    className="h-8 text-[11px]"
-                                  >
-                                    {b.label}
-                                  </Button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
                     )}
@@ -785,22 +773,24 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                             <Label className="text-[11px] font-bold">
                               Parte de Cima ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
                             </Label>
-                            <div className="flex items-center gap-1.5">
-                              {TOP_COLORS.map((tc, idx) => (
-                                <button
-                                  key={tc.label}
-                                  type="button"
-                                  title={tc.label}
-                                  onClick={() => setManager3D((p) => ({ ...p, topColor: idx }))}
-                                  style={{ backgroundColor: `#${tc.hex}` }}
-                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
-                                    manager3D.topColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
-                                  }`}
-                                />
-                              ))}
-                            </div>
+                            {manager3D.top !== 0 && (
+                              <div className="flex items-center gap-1.5">
+                                {TOP_COLORS.map((tc, idx) => (
+                                  <button
+                                    key={tc.label}
+                                    type="button"
+                                    title={tc.label}
+                                    onClick={() => setManager3D((p) => ({ ...p, topColor: idx }))}
+                                    style={{ backgroundColor: `#${tc.hex}` }}
+                                    className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                      manager3D.topColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            )}
                           </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                             {genderOpts.tops.map((t, idx) => (
                               <Button
                                 key={t.label}
@@ -820,7 +810,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-card/40">
                           <div className="flex items-center justify-between gap-2">
                             <Label className="text-[11px] font-bold">
-                              Parte de Baixo ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
+                              Cor da Parte de Baixo (Calça)
                             </Label>
                             <div className="flex items-center gap-1.5">
                               {BOTTOM_COLORS.map((bc, idx) => (
@@ -828,28 +818,20 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                                   key={bc.label}
                                   type="button"
                                   title={bc.label}
-                                  onClick={() => setManager3D((p) => ({ ...p, bottomColor: idx }))}
+                                  onClick={() => {
+                                    setManager3D((p) => ({
+                                      ...p,
+                                      top: p.top === 0 ? 1 : p.top,
+                                      bottomColor: idx,
+                                    }))
+                                  }}
                                   style={{ backgroundColor: `#${bc.hex}` }}
-                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                  className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
                                     manager3D.bottomColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
                                   }`}
                                 />
                               ))}
                             </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {genderOpts.bottoms.map((b, idx) => (
-                              <Button
-                                key={b.label}
-                                type="button"
-                                size="sm"
-                                variant={manager3D.bottom === idx ? 'default' : 'outline'}
-                                onClick={() => setManager3D((p) => ({ ...p, bottom: idx }))}
-                                className="h-8 text-[11px]"
-                              >
-                                {b.label}
-                              </Button>
-                            ))}
                           </div>
                         </div>
 
@@ -857,7 +839,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-card/40">
                           <div className="flex items-center justify-between gap-2">
                             <Label className="text-[11px] font-bold">
-                              Calçado ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
+                              Cor do Calçado
                             </Label>
                             <div className="flex items-center gap-1.5">
                               {SHOES_COLORS.map((sc, idx) => (
@@ -865,28 +847,20 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                                   key={sc.label}
                                   type="button"
                                   title={sc.label}
-                                  onClick={() => setManager3D((p) => ({ ...p, shoesColor: idx }))}
+                                  onClick={() => {
+                                    setManager3D((p) => ({
+                                      ...p,
+                                      top: p.top === 0 ? 1 : p.top,
+                                      shoesColor: idx,
+                                    }))
+                                  }}
                                   style={{ backgroundColor: `#${sc.hex}` }}
-                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                  className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
                                     manager3D.shoesColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
                                   }`}
                                 />
                               ))}
                             </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {genderOpts.shoes.map((s, idx) => (
-                              <Button
-                                key={s.label}
-                                type="button"
-                                size="sm"
-                                variant={manager3D.shoes === idx ? 'default' : 'outline'}
-                                onClick={() => setManager3D((p) => ({ ...p, shoes: idx }))}
-                                className="h-8 text-[11px]"
-                              >
-                                {s.label}
-                              </Button>
-                            ))}
                           </div>
                         </div>
                       </div>

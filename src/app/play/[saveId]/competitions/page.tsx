@@ -5,10 +5,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Flame, Footprints, Play, Swords, Trophy } from 'lucide-react'
+import { Flame, Footprints, Globe2, Play, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { formatDateBR } from '@/lib/formatters'
-import { startNationalCupAction } from '../actions'
+import { startContinentalCupAction, startNationalCupAction } from '../actions'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -29,7 +29,7 @@ export default async function CompetitionsPage({
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, current_season, managers!inner(club_id, clubs(country_id, default_competition_id))')
+    .select('id, current_season, managers!inner(club_id, clubs(country_id, default_competition_id, countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -40,7 +40,15 @@ export default async function CompetitionsPage({
 
   const manager: any = save.managers[0]
   const userClubId = manager.club_id
-  const userCountryId = unwrapOne(manager.clubs)?.country_id
+  const userClubObj = unwrapOne(manager.clubs)
+  const userCountryId = userClubObj?.country_id
+  const userCountryCode = unwrapOne(userClubObj?.countries)?.code
+  const continentalCompId =
+    userCountryCode === 'BRA'
+      ? '99999999-9999-4999-a999-000000000001'
+      : '99999999-9999-4999-a999-000000000002'
+  const continentalName =
+    userCountryCode === 'BRA' ? 'Copa Libertadores da América' : 'UEFA Champions League'
   const currentSeason = save.current_season || 2026
 
   const { data: leagues } = await supabase
@@ -86,15 +94,24 @@ export default async function CompetitionsPage({
       .maybeSingle(),
   ])
 
-  const { data: cupMatches } = nationalCup
-    ? await supabase
-        .from('save_matches')
-        .select('id, match_date, played, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
-        .eq('save_id', saveId)
-        .eq('competition_id', nationalCup.id)
-        .eq('season_year', currentSeason)
-        .order('match_date', { ascending: true })
-    : { data: [] }
+  const [{ data: cupMatches }, { data: continentalMatches }] = await Promise.all([
+    nationalCup
+      ? supabase
+          .from('save_matches')
+          .select('id, match_date, played, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+          .eq('save_id', saveId)
+          .eq('competition_id', nationalCup.id)
+          .eq('season_year', currentSeason)
+          .order('match_date', { ascending: true })
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from('save_matches')
+      .select('id, match_date, played, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+      .eq('save_id', saveId)
+      .eq('competition_id', continentalCompId)
+      .eq('season_year', currentSeason)
+      .order('match_date', { ascending: true }),
+  ])
 
   const clubNameMap = new Map<string, { name: string; short_name?: string | null }>()
   for (const row of (standings || []) as any[]) {
@@ -181,6 +198,9 @@ export default async function CompetitionsPage({
           </TabsTrigger>
           <TabsTrigger value="cup" className="gap-1.5">
             <Swords className="h-4 w-4" /> {nationalCup?.name || 'Copa Nacional'}
+          </TabsTrigger>
+          <TabsTrigger value="continental" className="gap-1.5">
+            <Globe2 className="h-4 w-4 text-amber-400" /> {userCountryCode === 'BRA' ? 'Libertadores' : 'Champions League'}
           </TabsTrigger>
         </TabsList>
 
@@ -354,6 +374,74 @@ export default async function CompetitionsPage({
                       key={m.id}
                       className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
                         isUser ? 'border-primary/50 bg-primary/10' : 'border-border bg-background/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 flex-wrap font-semibold">
+                        <ClubCrest name={h?.name || 'Casa'} shortName={h?.short_name} size={22} />
+                        <span>{h?.name}</span>
+                        {m.played ? (
+                          <Badge variant="secondary" className="font-black">
+                            {m.home_score} × {m.away_score}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">vs</span>
+                        )}
+                        <ClubCrest name={a?.name || 'Fora'} shortName={a?.short_name} size={22} />
+                        <span>{a?.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {!m.played && isUser && (
+                          <Link href={`/play/${saveId}/match/${m.id}`}>
+                            <Button size="sm" className="h-7 gap-1 text-xs font-bold">
+                              <Play className="h-3 w-3" /> Jogar
+                            </Button>
+                          </Link>
+                        )}
+                        <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="continental">
+          <Card className="bg-card/40 border-amber-500/20">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Globe2 className="h-5 w-5 text-amber-400" />
+                  {continentalName} — {currentSeason}
+                </CardTitle>
+                <CardDescription>
+                  Oitavas de final contra os maiores clubes reais do continente
+                </CardDescription>
+              </div>
+              {(!continentalMatches || continentalMatches.length === 0) && (
+                <form action={startContinentalCupAction.bind(null, saveId)}>
+                  <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
+                    <Globe2 className="h-4 w-4" /> Sortear Oitavas Continentais
+                  </Button>
+                </form>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {!continentalMatches || continentalMatches.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  As oitavas da {continentalName} ainda não foram sorteadas nesta temporada. Clique em &quot;Sortear Oitavas Continentais&quot; acima para enfrentar gigantes internacionais reais!
+                </p>
+              ) : (
+                continentalMatches.map((m: any) => {
+                  const h = unwrapOne(m.home_team)
+                  const a = unwrapOne(m.away_team)
+                  const isUser = m.home_team_id === userClubId || m.away_team_id === userClubId
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
+                        isUser ? 'border-amber-400/60 bg-amber-500/10' : 'border-border bg-background/40'
                       }`}
                     >
                       <div className="flex items-center gap-2 flex-wrap font-semibold">

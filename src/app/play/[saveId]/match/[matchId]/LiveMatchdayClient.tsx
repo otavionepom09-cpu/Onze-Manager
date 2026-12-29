@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { LivePitch2D } from '@/components/domain/LivePitch2D'
 import { formatDateBR } from '@/lib/formatters'
 import {
   applyLiveSubstitution,
@@ -304,21 +305,21 @@ export function LiveMatchdayClient({
             </div>
           </div>
 
-          {/* 2D Pitch Radar / Ball Zone */}
-          <div className="space-y-1.5">
-            <div className="relative h-12 rounded-lg overflow-hidden border border-emerald-500/30 bg-gradient-to-r from-emerald-950 via-emerald-900/90 to-emerald-950">
-              <div className="absolute inset-y-0 left-1/2 border-l border-white/20" />
-              <div className="absolute inset-y-2 left-0 w-10 border border-l-0 border-white/20" />
-              <div className="absolute inset-y-2 right-0 w-10 border border-r-0 border-white/20" />
-              <div
-                style={{ left: `${state.ballZone}%` }}
-                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
-              >
-                <div className="w-5 h-5 rounded-full bg-white text-[10px] flex items-center justify-center shadow-[0_0_16px_rgba(255,255,255,0.9)]">
-                  ⚽
-                </div>
-              </div>
-            </div>
+          {/* Campo 2D Animado ao Vivo (22 jogadores + bola + flash de gol) */}
+          <div className="space-y-2">
+            <LivePitch2D
+              homeName={homeClub.name}
+              awayName={awayClub.name}
+              homeColor={homeClub.primaryColor}
+              awayColor={awayClub.primaryColor}
+              homePlayers={state.homeTeam.players}
+              awayPlayers={state.awayTeam.players}
+              minute={state.minute}
+              isRunning={isRunning}
+              lastEvent={state.events.length > 0 ? state.events[state.events.length - 1] : null}
+              homeTeamId={homeClub.id}
+              homePossession={state.homeStats.possession}
+            />
             <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full bg-primary transition-all duration-300"

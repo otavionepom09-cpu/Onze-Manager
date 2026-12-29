@@ -881,3 +881,11 @@ export async function startNationalCupAction(saveId: string) {
   await supabase.rpc('start_national_cup', { p_save_id: parsed.data })
   revalidatePath(`/play/${parsed.data}`, 'layout')
 }
+
+export async function startContinentalCupAction(saveId: string) {
+  const parsed = uuidSchema.safeParse(saveId)
+  if (!parsed.success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('start_continental_cup', { p_save_id: parsed.data })
+  revalidatePath(`/play/${parsed.data}`, 'layout')
+}

@@ -12,8 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Eye, FileSignature, Save } from 'lucide-react'
-import { renewPlayerContract, updateSquadStatus } from './actions'
+import { Eye, FileSignature, MessageSquare, Save } from 'lucide-react'
+import { renewPlayerContract, talkToPlayer, updateSquadStatus } from './actions'
 import {
   ATTRIBUTE_GROUPS,
   ATTRIBUTE_LABELS_PT,
@@ -83,7 +83,27 @@ export function SquadManager({
   const [players, setPlayers] = useState(initialPlayers)
   const [isSaving, setIsSaving] = useState(false)
   const [renewingId, setRenewingId] = useState<string | null>(null)
+  const [talking, setTalking] = useState(false)
+  const [talkReply, setTalkReply] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null)
+
+  const handleTalk = async (player: Player, tone: 'PRAISE' | 'DEMAND' | 'ASSURE') => {
+    setTalking(true)
+    setTalkReply(null)
+    const res = await talkToPlayer(saveId, player.player_id, tone)
+    setTalking(false)
+    if (res?.error) {
+      setTalkReply(`Erro: ${res.error}`)
+      return
+    }
+    if (res?.morale !== undefined) {
+      setPlayers((prev) =>
+        prev.map((p) => (p.player_id === player.player_id ? { ...p, morale: res.morale } : p))
+      )
+      setSelectedPlayer((prev) => (prev ? { ...prev, morale: res.morale } : null))
+    }
+    setTalkReply(res?.reply || 'Conversa registrada.')
+  }
 
   const handleRenew = async (player: Player) => {
     setRenewingId(player.player_id)
@@ -302,7 +322,40 @@ export function SquadManager({
                 </div>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={talking}
+                    onClick={() => handleTalk(selectedPlayer, 'PRAISE')}
+                    className="gap-1 text-xs"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-emerald-400" />
+                    Elogiar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={talking}
+                    onClick={() => handleTalk(selectedPlayer, 'DEMAND')}
+                    className="gap-1 text-xs"
+                  >
+                    Cobrar Foco
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={talking}
+                    onClick={() => handleTalk(selectedPlayer, 'ASSURE')}
+                    className="gap-1 text-xs"
+                  >
+                    Garantir Vaga
+                  </Button>
+                </div>
                 <Button
                   type="button"
                   size="sm"
@@ -317,6 +370,11 @@ export function SquadManager({
                     : 'Renovar Contrato (+2 anos)'}
                 </Button>
               </div>
+              {talkReply && (
+                <div className="p-2.5 rounded-lg bg-primary/10 border border-primary/25 text-xs text-foreground">
+                  {talkReply}
+                </div>
+              )}
 
               {selectedAttrs ? (
                 <div className="grid gap-4 md:grid-cols-3 pt-2">

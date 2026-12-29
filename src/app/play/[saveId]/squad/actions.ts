@@ -109,3 +109,67 @@ export async function renewPlayerContract(saveId: string, playerId: string) {
   revalidatePath(`/play/${save.id}/squad`)
   return { success: true, until: nextContractDate }
 }
+
+export async function talkToPlayer(
+  saveId: string,
+  playerId: string,
+  tone: 'PRAISE' | 'DEMAND' | 'ASSURE'
+) {
+  try {
+    const { supabase, user } = await requireAuthenticatedUser()
+    const save = await assertSaveOwnership(supabase, saveId, user.id)
+
+    const { data: manager } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', save.id)
+      .single()
+
+    if (!manager?.club_id) return { error: 'Clube não encontrado.' }
+
+    const { data: sp } = await supabase
+      .from('save_players')
+      .select('morale, players(first_name, last_name)')
+      .eq('save_id', save.id)
+      .eq('club_id', manager.club_id)
+      .eq('player_id', playerId)
+      .single()
+
+    if (!sp) return { error: 'Atleta não encontrado no elenco.' }
+
+    const currentMorale = sp.morale ?? 80
+    const delta = tone === 'PRAISE' ? 8 : tone === 'ASSURE' ? 10 : -3
+    const nextMorale = Math.max(20, Math.min(100, currentMorale + delta))
+
+    const playerObj = Array.isArray(sp.players) ? sp.players[0] : sp.players
+    const playerName = `${playerObj?.first_name || ''} ${playerObj?.last_name || ''}`.trim()
+
+    const reply =
+      tone === 'PRAISE'
+        ? `"Obrigado pela confiança, professor! Vou manter o ritmo nos treinos e nos jogos." (Moral: ${nextMorale}%)`
+        : tone === 'ASSURE'
+        ? `"Fico muito feliz em saber que faço parte dos seus planos principais." (Moral: ${nextMorale}%)`
+        : `"Entendido, treinador. Vou me dedicar mais para responder dentro de campo." (Moral: ${nextMorale}%)`
+
+    await Promise.all([
+      supabase
+        .from('save_players')
+        .update({ morale: nextMorale })
+        .eq('save_id', save.id)
+        .eq('club_id', manager.club_id)
+        .eq('player_id', playerId),
+      supabase.from('save_news_events').insert({
+        save_id: save.id,
+        event_date: save.current_date,
+        category: 'CAREER',
+        title: `Conversa individual com ${playerName}`,
+        body: reply,
+      }),
+    ])
+
+    revalidatePath(`/play/${save.id}/squad`)
+    return { success: true, morale: nextMorale, reply }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao conversar com o atleta.' }
+  }
+}

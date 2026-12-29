@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import {
   Award,
@@ -13,6 +14,7 @@ import {
   Flame,
   Loader2,
   Mail,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
@@ -81,6 +83,7 @@ export function JobsBoard({
   const toast = useToast()
   const [activeTab, setActiveTab] = useState<'OFFERS' | 'APPLY'>('OFFERS')
   const [countryFilter, setCountryFilter] = useState<'ALL' | 'BRA' | 'ESP' | 'ENG'>('ALL')
+  const [clubSearch, setClubSearch] = useState('')
   const [dismissedOffers, setDismissedOffers] = useState<Set<string>>(new Set())
   const [rejectedMap, setRejectedMap] = useState<Record<string, string>>({})
   const [approvedOffer, setApprovedOffer] = useState<{ club: JobClub; terms: ClubOfferProposal } | null>(null)
@@ -91,9 +94,14 @@ export function JobsBoard({
   const userCurr = getClubCurrency(currentClub.countryCode)
 
   const visibleOffers = incomingOffers.filter((c) => !dismissedOffers.has(c.id))
-  const filteredCatalog = clubs.filter(
-    (c) => countryFilter === 'ALL' || c.countryCode === countryFilter
-  )
+  const filteredCatalog = clubs.filter((c) => {
+    if (countryFilter !== 'ALL' && c.countryCode !== countryFilter) return false
+    if (clubSearch.trim()) {
+      const q = clubSearch.trim().toLowerCase()
+      return c.name.toLowerCase().includes(q) || c.leagueName.toLowerCase().includes(q)
+    }
+    return true
+  })
 
   const handleApply = (club: JobClub) => {
     setBusyClubId(club.id)
@@ -499,25 +507,36 @@ export function JobsBoard({
       {/* ABA 2: ENVIAR PROPOSTA / CANDIDATAR-SE A QUALQUER CLUBE */}
       {activeTab === 'APPLY' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {[
-              { code: 'ALL', label: 'Todas as Ligas' },
-              { code: 'BRA', label: 'Brasil' },
-              { code: 'ESP', label: 'Espanha' },
-              { code: 'ENG', label: 'Inglaterra' },
-            ].map((f) => (
-              <Button
-                key={f.code}
-                type="button"
-                size="sm"
-                variant={countryFilter === f.code ? 'default' : 'outline'}
-                onClick={() => setCountryFilter(f.code as any)}
-                className="gap-1.5"
-              >
-                {f.code !== 'ALL' && <CountryFlag code={f.code} className="w-4 h-3" />}
-                {f.label}
-              </Button>
-            ))}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {[
+                { code: 'ALL', label: `Todos (${clubs.length})` },
+                { code: 'BRA', label: 'Brasil' },
+                { code: 'ESP', label: 'Espanha' },
+                { code: 'ENG', label: 'Inglaterra' },
+              ].map((f) => (
+                <Button
+                  key={f.code}
+                  type="button"
+                  size="sm"
+                  variant={countryFilter === f.code ? 'default' : 'outline'}
+                  onClick={() => setCountryFilter(f.code as any)}
+                  className="gap-1.5"
+                >
+                  {f.code !== 'ALL' && <CountryFlag code={f.code} className="w-4 h-3" />}
+                  {f.label}
+                </Button>
+              ))}
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar qualquer clube (ex: Real Madrid)..."
+                className="pl-9 h-9 bg-background/50"
+                value={clubSearch}
+                onChange={(e) => setClubSearch(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

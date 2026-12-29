@@ -81,7 +81,7 @@ export async function applyForClubJob(
   const { supabase, user } = await requireAuthenticatedUser()
   const save = await assertSaveOwnership(supabase, parsedSave.data, user.id)
 
-  const [{ data: manager }, { data: targetRow }] = await Promise.all([
+  const [{ data: manager }, { data: targetRow }, { data: historyRows }] = await Promise.all([
     supabase
       .from('managers')
       .select('id, club_id, name, reputation')
@@ -93,6 +93,10 @@ export async function applyForClubJob(
       .eq('save_id', save.id)
       .eq('club_id', parsedClub.data)
       .maybeSingle(),
+    supabase
+      .from('manager_career_history')
+      .select('club_name, final_position')
+      .eq('save_id', save.id),
   ])
 
   const clubObj: any = Array.isArray(targetRow?.clubs) ? targetRow?.clubs[0] : targetRow?.clubs
@@ -108,19 +112,29 @@ export async function applyForClubJob(
   const clubRep = Number(clubObj.reputation || 50)
   const leagueObj: any = Array.isArray(clubObj.competitions) ? clubObj.competitions[0] : clubObj.competitions
   const leagueName = leagueObj?.name || 'Liga Nacional'
+  const titlesWon = (historyRows || []).filter((h: any) => Number(h.final_position) === 1).length
+  const clubsManaged = new Set((historyRows || []).map((h: any) => h.club_name).filter(Boolean)).size + 1
 
-  // Regra de aceitação realista:
-  // - Clubes até +22 acima da reputação do treinador avaliam positivamente
-  // - Clubes muito acima recusam com justificativa realista
-  const gap = clubRep - managerRep
-  if (gap > 22) {
-    const reqRep = clubRep - 22
-    const reasons = [
-      `A diretoria do ${clubObj.name} agradeceu sua proposta, mas informou que busca um técnico com reputação mínima de ${reqRep} (sua atual: ${managerRep}).`,
-      `O conselho do ${clubObj.name} recusou a candidatura: "Precisamos de um comandante mais rodado no cenário internacional antes de entregar esse projeto."`,
-      `${clubObj.name} declinou seu currículo no momento. Conquiste títulos ou suba sua reputação para ${reqRep}+ para reabrir conversas.`,
-    ]
-    const reason = reasons[(clubRep + managerRep) % reasons.length]
+  // Regra realista baseada em Reputação + Títulos + Experiência em clubes:
+  // - Gigantes (Rep >= 86, ex: Real Madrid, Barcelona, Man City) exigem Rep >= 76 e pelo menos 1 título!
+  // - Clubes grandes (Rep >= 78) exigem Rep >= clubRep - 18
+  // - Demais clubes exigem Rep >= clubRep - 20
+  const isSuperGiant = clubRep >= 86
+  const requiredRep = isSuperGiant ? Math.max(76, clubRep - 14) : Math.max(10, clubRep - 18)
+
+  if (managerRep < requiredRep || (isSuperGiant && titlesWon < 1)) {
+    const reason = isSuperGiant
+      ? `A diretoria do ${clubObj.name} recusou sua proposta: você possui reputação ${managerRep}, ${titlesWon} título(s) e comandou apenas ${clubsManaged} clube(s). Um gigante desse porte exige reputação ${requiredRep}+ e conquistas comprovadas.`
+      : `A diretoria do ${clubObj.name} recusou sua candidatura no momento: sua reputação (${managerRep}) ainda está abaixo do perfil buscado pelo clube (mínimo Rep. ${requiredRep}${titlesWon === 0 ? ' e histórico vencedor' : ''}).`
+
+    await supabase.from('save_news_events').insert({
+      save_id: save.id,
+      event_date: save.current_date,
+      category: 'CAREER',
+      title: `Resposta do ${clubObj.name} à sua candidatura`,
+      body: reason,
+    })
+
     return { accepted: false, reason }
   }
 

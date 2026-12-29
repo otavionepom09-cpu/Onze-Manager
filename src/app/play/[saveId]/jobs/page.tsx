@@ -53,7 +53,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       `)
       .eq('save_id', saveId)
       .eq('clubs.countries.code', 'BRA')
-      .limit(50),
+      .limit(150),
     supabase
       .from('save_clubs')
       .select(`
@@ -71,7 +71,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       `)
       .eq('save_id', saveId)
       .eq('clubs.countries.code', 'ESP')
-      .limit(40),
+      .limit(150),
     supabase
       .from('save_clubs')
       .select(`
@@ -89,7 +89,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       `)
       .eq('save_id', saveId)
       .eq('clubs.countries.code', 'ENG')
-      .limit(40),
+      .limit(150),
     supabase
       .from('save_clubs')
       .select('board_confidence, fan_confidence, finance_balance')
@@ -183,8 +183,8 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
     pickOne(() => true)
   }
 
-  // Ordena catálogo completo de vagas para candidatura por reputação
-  const marketClubs = [...allClubs].sort((a, b) => b.reputation - a.reputation).slice(0, 60)
+  // Carrega TODOS os clubes jogáveis (Brasil, Espanha, Inglaterra) para permitir candidatura a qualquer clube!
+  const marketClubs = [...allClubs].sort((a, b) => b.reputation - a.reputation)
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-4 md:p-6 space-y-6">

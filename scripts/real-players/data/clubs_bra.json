@@ -1,0 +1,1382 @@
+[
+  {
+    "id": "ce80a669-21b0-45e7-9bda-e6f0a83b68a2",
+    "name": "Flamengo",
+    "short_name": "FLA",
+    "reputation": 82,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "02d2b39b-5d55-473c-90f8-6fa1e8fec680",
+    "name": "Palmeiras",
+    "short_name": "PAL",
+    "reputation": 82,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "5fceedd6-17fc-4cef-b1c8-577781c3ebb5",
+    "name": "Botafogo",
+    "short_name": "BOT",
+    "reputation": 79,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "3cdc88d9-3caf-49b8-8f38-358fb2899d68",
+    "name": "Corinthians",
+    "short_name": "COR",
+    "reputation": 79,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "bfadc47b-581f-4fb2-9938-7cb364ec06bf",
+    "name": "Atlético Mineiro",
+    "short_name": "CAM",
+    "reputation": 79,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "2a0e9ce5-c7dc-4d90-9a68-79b5b8ad9a71",
+    "name": "São Paulo",
+    "short_name": "SAO",
+    "reputation": 78,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "e367ef6e-b14f-4163-b731-f96781e33656",
+    "name": "Internacional",
+    "short_name": "INT",
+    "reputation": 77,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "e091fa6d-d873-4d5c-8f99-699f92b1dcae",
+    "name": "Fluminense",
+    "short_name": "FLU",
+    "reputation": 77,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "2ab4de08-f20f-492c-8de6-49ab5824a31d",
+    "name": "Grêmio",
+    "short_name": "GRE",
+    "reputation": 77,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "41a6be6e-2866-46be-a90f-25a7ec3edf81",
+    "name": "Cruzeiro",
+    "short_name": "CRU",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "7ce076fd-5093-4aee-bc28-1bd6f0a12b1b",
+    "name": "Athletico Paranaense",
+    "short_name": "CAP",
+    "reputation": 76,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "c3a7ea6d-0d09-47ba-8f3f-3599b38a0d72",
+    "name": "Fortaleza",
+    "short_name": "FOR",
+    "reputation": 75,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "e5f89ebc-8098-4059-806b-5bfac5b0b403",
+    "name": "Bahia",
+    "short_name": "BAH",
+    "reputation": 75,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "81d36c9e-b112-4ecb-b34d-d2009cfe77d5",
+    "name": "Santos",
+    "short_name": "SAN",
+    "reputation": 74,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "c95f5f21-678c-44e6-9baf-6db706a79915",
+    "name": "Red Bull Bragantino",
+    "short_name": "RBB",
+    "reputation": 74,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "06f134cb-f0d4-4f09-81f1-da7b65526266",
+    "name": "Vasco",
+    "short_name": "VAS",
+    "reputation": 74,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "a3324b42-d8d7-4bf9-a381-37d4399d22af",
+    "name": "Ceará",
+    "short_name": "CEA",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "600c4696-7823-45a8-9982-c31a2ef0dc46",
+    "name": "Sport Recife",
+    "short_name": "SPT",
+    "reputation": 70,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "c99b29b1-19e0-4f54-af29-ea80009e5a82",
+    "name": "América Mineiro",
+    "short_name": "AME",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "4857fdd2-9634-451f-8c2a-645a33263a92",
+    "name": "Coritiba",
+    "short_name": "CFC",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "ceb0d1b7-3e99-441f-83e1-0fee3526f51b",
+    "name": "Goiás",
+    "short_name": "GOI",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "bd683067-86b0-4c13-8467-a32a4f2c5b6d",
+    "name": "Vitória",
+    "short_name": "VIT",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "44444444-4444-4444-4444-444444444441",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1
+    }
+  },
+  {
+    "id": "da834147-1ec7-404e-9a0e-23b508bbd71a",
+    "name": "Cuiabá",
+    "short_name": "CUI",
+    "reputation": 69,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "dcdeded4-b910-4d91-adf2-5f5bb8922803",
+    "name": "Juventude",
+    "short_name": "JUV",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "4403070e-10fe-4b66-9f03-245b181f6768",
+    "name": "Criciúma",
+    "short_name": "CRI",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "2c51f622-afb6-4486-b302-49bc24b2d440",
+    "name": "Mirassol",
+    "short_name": "MIR",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "2f9ef1e4-e96c-4bc4-8d91-545ef4a85c12",
+    "name": "Atlético Goianiense",
+    "short_name": "ACG",
+    "reputation": 68,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "b4732052-f371-4180-85b5-b3f8b8abcd10",
+    "name": "Avaí",
+    "short_name": "AVA",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "1ccbe828-3d98-4c33-99f0-3838fb3907f8",
+    "name": "Novorizontino",
+    "short_name": "NOV",
+    "reputation": 67,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "022c6650-5733-48e7-92f1-427cdcd36bfc",
+    "name": "CRB",
+    "short_name": "CRB",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "c3137f1c-3608-4e81-896d-5d6523ab3e98",
+    "name": "Chapecoense",
+    "short_name": "CHA",
+    "reputation": 66,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "6d2f9a35-5d32-40b1-b225-b3af4ce252ac",
+    "name": "Vila Nova",
+    "short_name": "VNO",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "bfccf7b0-70bc-4a10-aa5c-03c434ab02e8",
+    "name": "Guarani",
+    "short_name": "GUA",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "e8750ba3-ca78-4164-9bd3-47d9c9436407",
+    "name": "Ponte Preta",
+    "short_name": "PON",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "370f2f47-924c-4e6e-b72c-adfccbcad318",
+    "name": "Operário-PR",
+    "short_name": "OPE",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "ee9de7e5-e821-48cc-aaec-8e8173a345f3",
+    "name": "Paysandu",
+    "short_name": "PAY",
+    "reputation": 65,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "8d3abc5d-f002-46f5-9a26-4eee037660e3",
+    "name": "Amazonas",
+    "short_name": "AMZ",
+    "reputation": 64,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "c34fbc8e-af66-42ee-9448-d11f13fbb4c0",
+    "name": "Botafogo-SP",
+    "short_name": "BFC",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "1e4a15c2-ca1f-47aa-b4d7-4b3127cd6197",
+    "name": "Ituano",
+    "short_name": "ITU",
+    "reputation": 63,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "e62bed69-2eb0-4237-aa24-d95c0ba3ffa5",
+    "name": "Brusque",
+    "short_name": "BRU",
+    "reputation": 62,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bda33cb9-f0e7-4e88-a1c6-12e39b1eab66",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série B",
+      "tier": 2
+    }
+  },
+  {
+    "id": "bf49777d-f5f8-4088-b02a-1a6a3149ecc5",
+    "name": "Remo",
+    "short_name": "REM",
+    "reputation": 61,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "62049855-74b8-4933-8a5b-caea64490463",
+    "name": "Figueirense",
+    "short_name": "FIG",
+    "reputation": 60,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "244e4885-86eb-4bdb-af1b-f202fd91804e",
+    "name": "Náutico",
+    "short_name": "NAU",
+    "reputation": 60,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "fa2e3970-c848-49fb-a45d-214045448ce0",
+    "name": "Volta Redonda",
+    "short_name": "VRE",
+    "reputation": 60,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "fd84b0c4-21f4-4289-a5fd-68fb43808bc1",
+    "name": "Ferroviária",
+    "short_name": "FER",
+    "reputation": 60,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "4459a746-8aec-4a98-aa70-c3154143ce20",
+    "name": "São Bernardo",
+    "short_name": "SBE",
+    "reputation": 59,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "0fab1042-730e-41ee-8647-ae408e098bc8",
+    "name": "Botafogo-PB",
+    "short_name": "BPB",
+    "reputation": 59,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "b869e392-ead1-46cc-a17e-2327bba4dde3",
+    "name": "CSA",
+    "short_name": "CSA",
+    "reputation": 59,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "1c48c908-2047-45f9-b8bd-85ba4bc7994b",
+    "name": "Londrina",
+    "short_name": "LEC",
+    "reputation": 59,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "6d911428-f307-4dda-bd9d-573f4a1b5304",
+    "name": "Athletic Club-MG",
+    "short_name": "ATH",
+    "reputation": 59,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "0eec1daf-7029-4db6-adeb-f0c318a72048",
+    "name": "Ypiranga-RS",
+    "short_name": "YPI",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "5605118e-1b2e-4cf6-b335-7b7206ab6214",
+    "name": "Caxias",
+    "short_name": "CAX",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "3ca5e2b1-36f4-42d8-967d-3a388949a157",
+    "name": "ABC",
+    "short_name": "ABC",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "9a7cb506-abdf-4502-9195-0bd682024c77",
+    "name": "Tombense",
+    "short_name": "TOM",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "ffa57e9e-86c3-46c4-9a7c-f451f9fb2a20",
+    "name": "Sampaio Corrêa",
+    "short_name": "SAM",
+    "reputation": 58,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "204cc22d-6834-4d77-986b-8c447cd32b2e",
+    "name": "Santa Cruz",
+    "short_name": "STA",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "4b1f82b7-0fed-4937-95b3-d3c3727369c0",
+    "name": "Confiança",
+    "short_name": "CON",
+    "reputation": 56,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "8eb5d4ff-1975-4e1a-a7fb-3e9f26d3fff9",
+    "name": "Ferroviário",
+    "short_name": "FAC",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "af9b7b22-d627-4a21-97a4-068c137d15a9",
+    "name": "São José-RS",
+    "short_name": "SJO",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "30f703a0-167a-40ac-a00a-d05cf8daaed0",
+    "name": "Portuguesa",
+    "short_name": "POR",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "3c3b7b82-2360-4565-8dd5-77bbd23e5408",
+    "name": "Retrô",
+    "short_name": "RET",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "7779121a-beb8-4b5a-bcf6-40b7fb167c11",
+    "name": "Aparecidense",
+    "short_name": "APA",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "06365e83-5d7f-4a1e-b210-8d2e021b29e9",
+    "name": "Floresta",
+    "short_name": "FLO",
+    "reputation": 55,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "bd97a1af-f0d5-4466-aa30-bec9950c42fe",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série C",
+      "tier": 3
+    }
+  },
+  {
+    "id": "65869959-7251-45f2-a2c8-f3637def7354",
+    "name": "América de Natal",
+    "short_name": "ARN",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "2c16747a-961b-492d-a280-a180024bdd3a",
+    "name": "Maringá",
+    "short_name": "MRG",
+    "reputation": 54,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "dfae447c-5fac-484b-9ada-ccf7f35ca6ad",
+    "name": "Água Santa",
+    "short_name": "AGS",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "c271451c-aaf4-477c-a8ed-ca59e94e9d8e",
+    "name": "Nova Iguaçu",
+    "short_name": "NIG",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "61474f0f-5406-42f1-b185-f8a0d89cfb1e",
+    "name": "Inter de Limeira",
+    "short_name": "ITL",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "b614a13b-9a54-4450-9829-0c8c6776a396",
+    "name": "Anápolis",
+    "short_name": "ANP",
+    "reputation": 53,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "c8d422df-1e1a-4a27-b3d3-380740741868",
+    "name": "Santo André",
+    "short_name": "STA",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "ee381acf-ad7b-4b08-9886-1c8a7952de2a",
+    "name": "Portuguesa-RJ",
+    "short_name": "PRJ",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "942fde07-b0f8-4c5b-8c1a-2e801a37c5d7",
+    "name": "Brasil de Pelotas",
+    "short_name": "GEB",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "0a7fc9a3-bc46-4d08-8785-876c6b943568",
+    "name": "Brasiliense",
+    "short_name": "BRC",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "6c1aba8c-e94c-4087-8d47-5eab9fe5c63f",
+    "name": "Manaus",
+    "short_name": "MAN",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "762ce0f0-4fef-4c64-995b-d7602c54188d",
+    "name": "Treze",
+    "short_name": "TRZ",
+    "reputation": 52,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "95961d04-1f18-4ea7-a990-a395fde17632",
+    "name": "ASA",
+    "short_name": "ASA",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "0b1398ca-396f-4345-a3b7-756a7026d9a7",
+    "name": "Pouso Alegre",
+    "short_name": "POA",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "aae57d60-e073-4fb7-90b4-78cded70877c",
+    "name": "Itabaiana",
+    "short_name": "ITB",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "5f5a9ae4-97da-43f2-91d9-445f7ee8a703",
+    "name": "Joinville",
+    "short_name": "JEC",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "40984af9-7c5c-494f-9d39-c72848e01429",
+    "name": "Sousa",
+    "short_name": "SOU",
+    "reputation": 51,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "7efc8a6b-4256-44e1-96cd-0fa6a1dbef50",
+    "name": "Altos",
+    "short_name": "ALT",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "004c8afa-c1cd-40e5-83cc-6b011cf0d785",
+    "name": "Ceilândia",
+    "short_name": "CEI",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "3d5fd8d8-ec05-4108-9f97-40ea7936aa65",
+    "name": "River-PI",
+    "short_name": "RIV",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "800f68fb-dfc6-4b19-a5d1-5fe684389081",
+    "name": "Maranhão",
+    "short_name": "MAC",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "c1c14d6d-d5d4-44bc-b656-fe4705480880",
+    "name": "Jacuipense",
+    "short_name": "JAC",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "df82da8b-2474-402a-98d9-29c9d8adb0f5",
+    "name": "Juazeirense",
+    "short_name": "JUA",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "d054c89e-80f0-46b0-97db-8db56612bc16",
+    "name": "Hercílio Luz",
+    "short_name": "HER",
+    "reputation": 50,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "f0643ae4-562f-4e91-909a-422844422599",
+    "name": "Águia de Marabá",
+    "short_name": "AGM",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "df739a69-3d76-4bdd-b65b-e247a015636c",
+    "name": "Moto Club",
+    "short_name": "MOT",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "4aebaaca-5491-40c6-9937-d99a2e1001d4",
+    "name": "Democrata-GV",
+    "short_name": "DGV",
+    "reputation": 49,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "87416869-9929-4548-9ee4-81428bf2aa9c",
+    "name": "CSE",
+    "short_name": "CSE",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  },
+  {
+    "id": "dd260fe4-55db-4abe-bf54-45e37ef666cb",
+    "name": "Rio Branco-ES",
+    "short_name": "RBR",
+    "reputation": 48,
+    "country_id": "11111111-1111-1111-1111-111111111111",
+    "default_competition_id": "6415525c-7ccb-4413-9239-8420bfab02a2",
+    "countries": {
+      "code": "BRA"
+    },
+    "competitions": {
+      "name": "Campeonato Brasileiro Série D",
+      "tier": 4
+    }
+  }
+]

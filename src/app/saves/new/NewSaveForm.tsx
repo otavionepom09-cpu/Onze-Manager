@@ -35,25 +35,25 @@ import { ClubCrest } from '@/components/domain/ClubCrest'
 import { ManagerAvatar, ManagerLicenseCard3D } from '@/components/domain/ManagerAvatar'
 import { ManagerStage3D } from '@/components/domain/ManagerStage3D'
 import {
-  BODY_TYPES,
+  BODY_QUICK_PRESETS,
   BOTTOM_COLORS,
   CUSTOM_AVATAR_STORAGE_KEY,
   DEFAULT_MANAGER_3D_CONFIG,
   encodeManager3DConfig,
   encodeProAvatarKey,
-  EYE_TINTS,
-  FACIAL_EXPRESSIONS,
+  EYE_COLORS,
   generate2DAvatarFrom3D,
   getAgeVisualProfile,
-  getGenderOptions,
+  getBottomOptions,
   HAIR_COLORS,
+  HAIR_STYLES,
   LICENSE_FRAMES,
   MANAGER_ARCHETYPES,
-  randomizeManager3DConfig,
+  SHOE_OPTIONS,
   SHOES_COLORS,
-  SIDELINE_POSES,
   SKIN_TONES,
   TOP_COLORS,
+  TOP_OPTIONS,
   type LicenseFrame,
   type Manager3DConfig,
   type ManagerGender,
@@ -275,7 +275,9 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
     activeChallenge?.exp || 'SEMI_PRO'
   )
   const [avatarMode, setAvatarMode] = useState<'3d' | 'custom'>('3d')
-  const [creatorTab, setCreatorTab] = useState<'body' | 'face' | 'hair' | 'skin' | 'clothing' | 'shoes'>('body')
+  const [creatorTab, setCreatorTab] = useState<
+    'body' | 'face' | 'eyes' | 'noseMouth' | 'jaw' | 'hair' | 'skin' | 'clothing' | 'shoes'
+  >('body')
   const [manager3D, setManager3D] = useState<Manager3DConfig>(DEFAULT_MANAGER_3D_CONFIG)
   const [frameId, setFrameId] = useState<LicenseFrame['id']>('emerald')
   const [archetypeId, setArchetypeId] = useState<number>(0)
@@ -284,7 +286,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
 
   const parsedAge = Math.max(20, Math.min(80, Number(age) || 35))
   const ageProfile = useMemo(() => getAgeVisualProfile(parsedAge), [parsedAge])
-  const genderOpts = useMemo(() => getGenderOptions(manager3D.gender), [manager3D.gender])
+  const bottomOptions = useMemo(() => getBottomOptions(manager3D.gender), [manager3D.gender])
 
   const syncedManager3D: Manager3DConfig = useMemo(
     () => ({ ...manager3D, frame: frameId, archetype: archetypeId }),
@@ -308,9 +310,8 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
     setManager3D((prev) => ({
       ...prev,
       gender: newGender,
-      modelIdx: 0,
-      top: 0,
-      heightCm: newGender === 'F' ? 169 : 178,
+      hairStyle: newGender === 'F' ? 5 : 0, // Longo Liso para feminino, Social Curto para masculino
+      bottom: 0,
     }))
   }
 
@@ -570,11 +571,11 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
 
                   {/* Painel Interativo de Criação (100% alinhado ao gênero escolhido) */}
                   <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
-                    {/* Gênero + Aleatorizar */}
+                    {/* 1. Identidade (somente 2 modelos-base: Masculino ou Feminino) */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/60">
                       <div className="space-y-1">
                         <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                          Gênero do Manager
+                          1. Identidade — Modelo-Base 3D
                         </Label>
                         <div className="flex items-center gap-2">
                           <Button
@@ -601,20 +602,25 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
-                        onClick={() => setManager3D((p) => randomizeManager3DConfig(p))}
-                        className="h-8 gap-1.5 text-xs font-bold mt-auto"
+                        variant="ghost"
+                        onClick={() =>
+                          setManager3D({
+                            ...DEFAULT_MANAGER_3D_CONFIG,
+                            gender: manager3D.gender,
+                            hairStyle: manager3D.gender === 'F' ? 5 : 0,
+                          })
+                        }
+                        className="h-8 text-[11px] text-muted-foreground hover:text-foreground mt-auto"
                       >
-                        <Shuffle className="h-3.5 w-3.5 text-primary" />
-                        Aleatorizar {manager3D.gender === 'F' ? 'Treinadora' : 'Treinador'}
+                        Resetar Modelo-Base
                       </Button>
                     </div>
 
-                    {/* Controle de Idade ao Vivo (muda porte físico e grisalho no 3D) */}
-                    <div className="p-3 rounded-xl border border-border/70 bg-card/50 space-y-2">
+                    {/* Idade (20 a 80 anos — envelhece o mesmo modelo-base) */}
+                    <div className="p-3 rounded-xl border border-border/70 bg-card/50 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-foreground">
-                          Idade &amp; Porte Físico 3D:{' '}
+                          Idade &amp; Envelhecimento Progressivo:{' '}
                           <span className="text-primary font-black">{parsedAge} anos</span>
                         </span>
                         <Badge variant="outline" className="text-[10px]">
@@ -630,27 +636,30 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         className="w-full accent-emerald-500 cursor-pointer"
                       />
                       <div className="flex justify-between text-[10px] text-muted-foreground">
-                        <span>20 anos (Jovem Atlético)</span>
-                        <span>45 anos (Auge)</span>
-                        <span>70–80 anos (Veterano)</span>
+                        <span>20 anos (Jovem)</span>
+                        <span>45 anos (Meia-idade)</span>
+                        <span>70–80 anos (Idoso Avançado)</span>
                       </div>
                     </div>
 
-                    {/* 6 Categorias Oficiais de Personalização */}
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    {/* Categorias 2 a 10 de Personalização Individual */}
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                       {[
-                        { id: 'body' as const, label: '1. Corpo' },
-                        { id: 'face' as const, label: '2. Rosto' },
-                        { id: 'hair' as const, label: '3. Cabelo' },
-                        { id: 'skin' as const, label: '4. Pele' },
-                        { id: 'clothing' as const, label: '5. Roupas' },
-                        { id: 'shoes' as const, label: '6. Calçado' },
+                        { id: 'body' as const, label: '2. Corpo' },
+                        { id: 'face' as const, label: '3. Rosto' },
+                        { id: 'eyes' as const, label: '4. Olhos' },
+                        { id: 'noseMouth' as const, label: '5. Nariz/Boca' },
+                        { id: 'jaw' as const, label: '6. Mandíbula' },
+                        { id: 'hair' as const, label: '7. Cabelo' },
+                        { id: 'skin' as const, label: '8. Pele' },
+                        { id: 'clothing' as const, label: '9. Vestimenta' },
+                        { id: 'shoes' as const, label: '10. Calçados' },
                       ].map((tab) => (
                         <button
                           key={tab.id}
                           type="button"
                           onClick={() => setCreatorTab(tab.id)}
-                          className={`py-2 px-1.5 rounded-lg border text-[11px] font-bold transition-all truncate ${
+                          className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-bold transition-all truncate ${
                             creatorTab === tab.id
                               ? 'border-primary bg-primary/15 text-primary shadow-sm'
                               : 'border-border bg-card/40 text-muted-foreground hover:text-foreground'
@@ -661,193 +670,236 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                       ))}
                     </div>
 
-                    {/* CATEGORIA 1: CORPO (Biotipo, Altura, Postura) */}
+                    {/* 2. CORPO */}
                     {creatorTab === 'body' && (
-                      <div className="space-y-4">
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Porte Físico / Biotipo
-                          </Label>
-                          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                            {BODY_TYPES.map((bt) => (
-                              <Button
-                                key={bt.id}
-                                type="button"
-                                size="sm"
-                                variant={manager3D.bodyType === bt.id ? 'default' : 'outline'}
-                                onClick={() => setManager3D((p) => ({ ...p, bodyType: bt.id }))}
-                                className="h-8 text-[11px] font-bold"
-                              >
-                                {bt.label}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="p-3 rounded-xl border border-border/60 bg-card/40 space-y-1.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold">Altura</span>
-                            <span className="font-black text-primary">
-                              {(manager3D.heightCm / 100).toFixed(2)} m
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min={160}
-                            max={200}
-                            value={manager3D.heightCm}
-                            onChange={(e) =>
-                              setManager3D((p) => ({ ...p, heightCm: Number(e.target.value) }))
-                            }
-                            className="w-full accent-emerald-500 cursor-pointer"
-                          />
-                          <div className="flex justify-between text-[10px] text-muted-foreground">
-                            <span>1,60 m</span>
-                            <span>1,80 m</span>
-                            <span>2,00 m</span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Postura / Animação na Beira do Campo
-                          </Label>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                            {SIDELINE_POSES.map((pose, idx) => (
-                              <Button
-                                key={pose.label}
-                                type="button"
-                                size="sm"
-                                variant={manager3D.pose === idx ? 'default' : 'outline'}
-                                onClick={() => setManager3D((p) => ({ ...p, pose: idx }))}
-                                className="h-8 text-[11px]"
-                              >
-                                {pose.label}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* CATEGORIA 2: ROSTO (Fisionomia + ARKit Blend Shapes) */}
-                    {creatorTab === 'face' && (
-                      <div className="space-y-4">
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Fisionomia Base ({manager3D.gender === 'F' ? '6 Femininas' : '6 Masculinas'})
-                          </Label>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {genderOpts.models.map((m, idx) => (
-                              <Button
-                                key={m.label}
-                                type="button"
-                                size="sm"
-                                variant={manager3D.modelIdx === idx ? 'default' : 'outline'}
-                                onClick={() => setManager3D((p) => ({ ...p, modelIdx: idx }))}
-                                className="h-8 text-[11px] font-bold"
-                              >
-                                {m.label}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Expressão Facial (ARKit 3D)
-                          </Label>
-                          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                            {FACIAL_EXPRESSIONS.map((ex) => (
-                              <Button
-                                key={ex.id}
-                                type="button"
-                                size="sm"
-                                variant={manager3D.expression === ex.id ? 'default' : 'outline'}
-                                onClick={() => setManager3D((p) => ({ ...p, expression: ex.id }))}
-                                className="h-8 text-[11px]"
-                              >
-                                {ex.label}
-                              </Button>
-                            ))}
-                          </div>
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {BODY_QUICK_PRESETS.map((bp) => (
+                            <Button
+                              key={bp.label}
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                setManager3D((p) => ({ ...p, weight: bp.weight, muscle: bp.muscle }))
+                              }
+                              className="h-7 text-[11px]"
+                            >
+                              {bp.label}
+                            </Button>
+                          ))}
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-2 p-3 rounded-xl border border-border/60 bg-card/40">
-                          <div className="space-y-1">
+                          {[
+                            { label: 'Altura', key: 'height' as const },
+                            { label: 'Peso Visual / Abdômen', key: 'weight' as const },
+                            { label: 'Massa Muscular / Ombros', key: 'muscle' as const },
+                            { label: 'Proporção Corporal', key: 'proportions' as const },
+                          ].map((s) => (
+                            <div key={s.key} className="space-y-1">
+                              <div className="flex justify-between text-[11px]">
+                                <span className="text-muted-foreground">{s.label}</span>
+                                <span className="font-bold">{manager3D[s.key]}</span>
+                              </div>
+                              <input
+                                type="range"
+                                min={-100}
+                                max={100}
+                                value={manager3D[s.key]}
+                                onChange={(e) =>
+                                  setManager3D((p) => ({ ...p, [s.key]: Number(e.target.value) }))
+                                }
+                                className="w-full accent-emerald-500 cursor-pointer"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. ROSTO (Testa & Orelhas) */}
+                    {creatorTab === 'face' && (
+                      <div className="grid gap-3 sm:grid-cols-2 p-3.5 rounded-xl border border-border/60 bg-card/40">
+                        {[
+                          { label: 'Altura / Formato da Testa', key: 'forehead' as const },
+                          { label: 'Tamanho das Orelhas', key: 'earSize' as const },
+                        ].map((s) => (
+                          <div key={s.key} className="space-y-1">
                             <div className="flex justify-between text-[11px]">
-                              <span className="text-muted-foreground">Sobrancelhas</span>
-                              <span className="font-bold">{manager3D.browHeight}%</span>
+                              <span className="text-muted-foreground">{s.label}</span>
+                              <span className="font-bold">{manager3D[s.key]}</span>
                             </div>
                             <input
                               type="range"
                               min={-100}
                               max={100}
-                              value={manager3D.browHeight}
+                              value={manager3D[s.key]}
                               onChange={(e) =>
-                                setManager3D((p) => ({ ...p, browHeight: Number(e.target.value) }))
+                                setManager3D((p) => ({ ...p, [s.key]: Number(e.target.value) }))
                               }
                               className="w-full accent-emerald-500 cursor-pointer"
                             />
                           </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-[11px]">
-                              <span className="text-muted-foreground">Abertura dos Olhos</span>
-                              <span className="font-bold">{manager3D.eyeOpenness}%</span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 4. OLHOS E SOBRANCELHAS */}
+                    {creatorTab === 'eyes' && (
+                      <div className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-3 p-3 rounded-xl border border-border/60 bg-card/40">
+                          {[
+                            { label: 'Tamanho dos Olhos', key: 'eyeSize' as const },
+                            { label: 'Distância', key: 'eyeSpacing' as const },
+                            { label: 'Inclinação', key: 'eyeTilt' as const },
+                          ].map((s) => (
+                            <div key={s.key} className="space-y-1">
+                              <div className="flex justify-between text-[11px]">
+                                <span className="text-muted-foreground">{s.label}</span>
+                                <span className="font-bold">{manager3D[s.key]}</span>
+                              </div>
+                              <input
+                                type="range"
+                                min={-100}
+                                max={100}
+                                value={manager3D[s.key]}
+                                onChange={(e) =>
+                                  setManager3D((p) => ({ ...p, [s.key]: Number(e.target.value) }))
+                                }
+                                className="w-full accent-emerald-500 cursor-pointer"
+                              />
                             </div>
-                            <input
-                              type="range"
-                              min={-100}
-                              max={100}
-                              value={manager3D.eyeOpenness}
-                              onChange={(e) =>
-                                setManager3D((p) => ({ ...p, eyeOpenness: Number(e.target.value) }))
-                              }
-                              className="w-full accent-emerald-500 cursor-pointer"
-                            />
+                          ))}
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                              Cor da Íris (Independente)
+                            </Label>
+                            <div className="flex flex-wrap gap-2">
+                              {EYE_COLORS.map((ec, idx) => (
+                                <button
+                                  key={ec.label}
+                                  type="button"
+                                  title={ec.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, eyeColor: idx }))}
+                                  style={{ backgroundColor: `#${ec.hex}` }}
+                                  className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.eyeColor === idx
+                                      ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
+                                      : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
                           </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-[11px]">
-                              <span className="text-muted-foreground">Volume das Bochechas</span>
-                              <span className="font-bold">{manager3D.cheekVolume}%</span>
+
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                              Cor das Sobrancelhas
+                            </Label>
+                            <div className="flex flex-wrap gap-1.5">
+                              {HAIR_COLORS.map((hc, idx) => (
+                                <button
+                                  key={hc.label}
+                                  type="button"
+                                  title={hc.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, eyebrowColor: idx }))}
+                                  style={{ backgroundColor: `#${hc.hex}` }}
+                                  className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.eyebrowColor === idx
+                                      ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
+                                      : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
                             </div>
-                            <input
-                              type="range"
-                              min={0}
-                              max={100}
-                              value={manager3D.cheekVolume}
-                              onChange={(e) =>
-                                setManager3D((p) => ({ ...p, cheekVolume: Number(e.target.value) }))
-                              }
-                              className="w-full accent-emerald-500 cursor-pointer"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-[11px]">
-                              <span className="text-muted-foreground">Mandíbula / Queixo</span>
-                              <span className="font-bold">{manager3D.jawProjection}%</span>
-                            </div>
-                            <input
-                              type="range"
-                              min={0}
-                              max={100}
-                              value={manager3D.jawProjection}
-                              onChange={(e) =>
-                                setManager3D((p) => ({ ...p, jawProjection: Number(e.target.value) }))
-                              }
-                              className="w-full accent-emerald-500 cursor-pointer"
-                            />
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* CATEGORIA 3: CABELO */}
+                    {/* 5. NARIZ E BOCA */}
+                    {creatorTab === 'noseMouth' && (
+                      <div className="grid gap-3 sm:grid-cols-2 p-3.5 rounded-xl border border-border/60 bg-card/40">
+                        {[
+                          { label: 'Largura do Nariz', key: 'noseWidth' as const },
+                          { label: 'Comprimento do Nariz', key: 'noseLength' as const },
+                          { label: 'Altura / Projeção do Nariz', key: 'noseHeight' as const },
+                          { label: 'Largura da Boca', key: 'mouthWidth' as const },
+                          { label: 'Espessura dos Lábios', key: 'lipThickness' as const },
+                        ].map((s) => (
+                          <div key={s.key} className="space-y-1">
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">{s.label}</span>
+                              <span className="font-bold">{manager3D[s.key]}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-100}
+                              max={100}
+                              value={manager3D[s.key]}
+                              onChange={(e) =>
+                                setManager3D((p) => ({ ...p, [s.key]: Number(e.target.value) }))
+                              }
+                              className="w-full accent-emerald-500 cursor-pointer"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 6. MANDÍBULA E BOCHECHAS */}
+                    {creatorTab === 'jaw' && (
+                      <div className="grid gap-3 sm:grid-cols-3 p-3.5 rounded-xl border border-border/60 bg-card/40">
+                        {[
+                          { label: 'Largura da Mandíbula', key: 'jawWidth' as const },
+                          { label: 'Formato / Projeção do Queixo', key: 'chinSize' as const },
+                          { label: 'Maçãs do Rosto / Bochechas', key: 'cheekbones' as const },
+                        ].map((s) => (
+                          <div key={s.key} className="space-y-1">
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">{s.label}</span>
+                              <span className="font-bold">{manager3D[s.key]}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-100}
+                              max={100}
+                              value={manager3D[s.key]}
+                              onChange={(e) =>
+                                setManager3D((p) => ({ ...p, [s.key]: Number(e.target.value) }))
+                              }
+                              className="w-full accent-emerald-500 cursor-pointer"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 7. CABELO (Penteado Independente + Cor Independente + Grisalho) */}
                     {creatorTab === 'hair' && (
-                      <div className="space-y-4">
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {HAIR_STYLES.map((h, idx) => (
+                            <Button
+                              key={h.label}
+                              type="button"
+                              size="sm"
+                              variant={manager3D.hairStyle === idx ? 'default' : 'outline'}
+                              onClick={() => setManager3D((p) => ({ ...p, hairStyle: idx }))}
+                              className="h-8 text-[11px]"
+                            >
+                              {h.label}
+                            </Button>
+                          ))}
+                        </div>
+
                         <div className="space-y-1.5">
                           <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Cor do Cabelo
+                            Cor do Cabelo (Independente do Penteado)
                           </Label>
                           <div className="flex flex-wrap gap-2">
                             {HAIR_COLORS.map((hc, idx) => (
@@ -857,7 +909,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                                 title={hc.label}
                                 onClick={() => setManager3D((p) => ({ ...p, hairColor: idx }))}
                                 style={{ backgroundColor: `#${hc.hex}` }}
-                                className={`w-8 h-8 rounded-full border-2 transition-transform hover:scale-110 ${
+                                className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${
                                   manager3D.hairColor === idx
                                     ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
                                     : 'border-white/25'
@@ -867,12 +919,12 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                           </div>
                         </div>
 
-                        <div className="p-3 rounded-xl border border-border/60 bg-card/40 space-y-2">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold">Fios Grisalhos</span>
-                            <span className="text-primary font-bold">
+                        <div className="p-2.5 rounded-xl border border-border/60 bg-card/40 space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-muted-foreground">Fios Grisalhos</span>
+                            <span className="font-bold text-primary">
                               {manager3D.grayOverride < 0
-                                ? `Automático pela idade (${Math.round(ageProfile.grayBlend * 100)}%)`
+                                ? `Auto pela idade (${Math.round(ageProfile.grayBlend * 100)}%)`
                                 : `${manager3D.grayOverride}%`}
                             </span>
                           </div>
@@ -886,21 +938,16 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                             }
                             className="w-full accent-emerald-500 cursor-pointer"
                           />
-                          <div className="flex justify-between text-[10px] text-muted-foreground">
-                            <span>Auto (Idade)</span>
-                            <span>50%</span>
-                            <span>100% Grisalho</span>
-                          </div>
                         </div>
                       </div>
                     )}
 
-                    {/* CATEGORIA 4: PELE & OLHOS */}
+                    {/* 8. PELE E DETALHES */}
                     {creatorTab === 'skin' && (
                       <div className="space-y-4">
                         <div className="space-y-1.5">
                           <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Tonalidade da Pele (PBR com sombras naturais)
+                            Tonalidade da Pele (Independente de Cabelo e Roupas)
                           </Label>
                           <div className="flex flex-wrap gap-2.5">
                             {SKIN_TONES.map((tone, idx) => (
@@ -916,30 +963,6 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                                     : 'border-white/25'
                                 }`}
                               />
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Tonalidade da Íris / Olhos
-                          </Label>
-                          <div className="flex flex-wrap gap-2">
-                            {EYE_TINTS.map((et, idx) => (
-                              <Button
-                                key={et.label}
-                                type="button"
-                                size="sm"
-                                variant={manager3D.eyeTint === idx ? 'default' : 'outline'}
-                                onClick={() => setManager3D((p) => ({ ...p, eyeTint: idx }))}
-                                className="h-8 gap-1.5 text-[11px]"
-                              >
-                                <span
-                                  className="w-3 h-3 rounded-full border border-white/30"
-                                  style={{ backgroundColor: `#${et.hex}` }}
-                                />
-                                {et.label}
-                              </Button>
                             ))}
                           </div>
                         </div>
@@ -975,33 +998,29 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                       </div>
                     )}
 
-                    {/* CATEGORIA 5: VESTIMENTAS (PARTE DE CIMA + PARTE DE BAIXO) */}
+                    {/* 9. VESTIMENTAS */}
                     {creatorTab === 'clothing' && (
-                      <div className="space-y-4">
+                      <div className="space-y-3">
                         <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-card/40">
                           <div className="flex items-center justify-between gap-2">
-                            <Label className="text-[11px] font-bold">
-                              Parte Superior ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
-                            </Label>
-                            {manager3D.top !== 0 && (
-                              <div className="flex items-center gap-1.5">
-                                {TOP_COLORS.map((tc, idx) => (
-                                  <button
-                                    key={tc.label}
-                                    type="button"
-                                    title={tc.label}
-                                    onClick={() => setManager3D((p) => ({ ...p, topColor: idx }))}
-                                    style={{ backgroundColor: `#${tc.hex}` }}
-                                    className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
-                                      manager3D.topColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
-                                    }`}
-                                  />
-                                ))}
-                              </div>
-                            )}
+                            <Label className="text-[11px] font-bold">Parte Superior</Label>
+                            <div className="flex items-center gap-1.5">
+                              {TOP_COLORS.map((tc, idx) => (
+                                <button
+                                  key={tc.label}
+                                  type="button"
+                                  title={tc.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, topColor: idx }))}
+                                  style={{ backgroundColor: `#${tc.hex}` }}
+                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.topColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                            {genderOpts.tops.map((t, idx) => (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            {TOP_OPTIONS.map((t, idx) => (
                               <Button
                                 key={t.label}
                                 type="button"
@@ -1018,62 +1037,72 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
 
                         <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-card/40">
                           <div className="flex items-center justify-between gap-2">
-                            <Label className="text-[11px] font-bold">
-                              Parte Inferior (Calça Social / Alfaiataria)
-                            </Label>
+                            <Label className="text-[11px] font-bold">Parte Inferior</Label>
                             <div className="flex items-center gap-1.5">
                               {BOTTOM_COLORS.map((bc, idx) => (
                                 <button
                                   key={bc.label}
                                   type="button"
                                   title={bc.label}
-                                  onClick={() =>
-                                    setManager3D((p) => ({
-                                      ...p,
-                                      top: p.top === 0 ? 1 : p.top,
-                                      bottomColor: idx,
-                                    }))
-                                  }
+                                  onClick={() => setManager3D((p) => ({ ...p, bottomColor: idx }))}
                                   style={{ backgroundColor: `#${bc.hex}` }}
-                                  className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
                                     manager3D.bottomColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
                                   }`}
                                 />
                               ))}
                             </div>
                           </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            {bottomOptions.map((b, idx) => (
+                              <Button
+                                key={b.label}
+                                type="button"
+                                size="sm"
+                                variant={manager3D.bottom === idx ? 'default' : 'outline'}
+                                onClick={() => setManager3D((p) => ({ ...p, bottom: idx }))}
+                                className="h-8 text-[11px]"
+                              >
+                                {b.label}
+                              </Button>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     )}
 
-                    {/* CATEGORIA 6: CALÇADOS */}
+                    {/* 10. CALÇADOS */}
                     {creatorTab === 'shoes' && (
-                      <div className="space-y-4">
-                        <div className="space-y-2.5 p-3.5 rounded-xl border border-border/60 bg-card/40">
-                          <Label className="text-xs font-bold block">
-                            Estilo &amp; Cor do Calçado
-                          </Label>
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                            {SHOES_COLORS.map((sc, idx) => (
+                      <div className="space-y-3">
+                        <div className="space-y-2.5 p-3 rounded-xl border border-border/60 bg-card/40">
+                          <div className="flex items-center justify-between gap-2">
+                            <Label className="text-[11px] font-bold">Modelo &amp; Cor do Calçado</Label>
+                            <div className="flex items-center gap-1.5">
+                              {SHOES_COLORS.map((sc, idx) => (
+                                <button
+                                  key={sc.label}
+                                  type="button"
+                                  title={sc.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, shoesColor: idx }))}
+                                  style={{ backgroundColor: `#${sc.hex}` }}
+                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.shoesColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {SHOE_OPTIONS.map((sh, idx) => (
                               <Button
-                                key={sc.label}
+                                key={sh.label}
                                 type="button"
                                 size="sm"
-                                variant={manager3D.shoesColor === idx ? 'default' : 'outline'}
-                                onClick={() =>
-                                  setManager3D((p) => ({
-                                    ...p,
-                                    top: p.top === 0 ? 1 : p.top,
-                                    shoesColor: idx,
-                                  }))
-                                }
-                                className="h-9 justify-start gap-2 text-xs"
+                                variant={manager3D.shoes === idx ? 'default' : 'outline'}
+                                onClick={() => setManager3D((p) => ({ ...p, shoes: idx }))}
+                                className="h-9 text-xs font-bold"
                               >
-                                <span
-                                  className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
-                                  style={{ backgroundColor: `#${sc.hex}` }}
-                                />
-                                <span className="truncate">{sc.label}</span>
+                                {sh.label}
                               </Button>
                             ))}
                           </div>
@@ -1087,7 +1116,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                           />
                           <div className="text-xs text-muted-foreground">
                             <span className="font-bold text-foreground block">Retrato 2D Sincronizado</span>
-                            Exibido automaticamente no topo da interface durante toda a carreira.
+                            Exibido no topo do jogo durante toda a carreira.
                           </div>
                         </div>
                       </div>

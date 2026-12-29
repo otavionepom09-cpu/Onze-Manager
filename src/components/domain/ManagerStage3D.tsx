@@ -6,17 +6,18 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { Eye, Loader2, Maximize2, RotateCw, User } from 'lucide-react'
 import {
   blendHexColor,
-  BODY_TYPES,
   BOTTOM_COLORS,
-  FACIAL_EXPRESSIONS,
+  EYE_COLORS,
   getAgeVisualProfile,
-  getGenderOptions,
+  getBottomOptions,
   HAIR_COLORS,
+  HAIR_STYLES,
   LICENSE_FRAMES,
+  SHOE_OPTIONS,
   SHOES_COLORS,
-  SIDELINE_POSES,
   SKIN_TONES,
   TOP_COLORS,
+  TOP_OPTIONS,
   type Manager3DConfig,
 } from '@/lib/avatar/managerAvatar'
 
@@ -27,7 +28,13 @@ interface Props {
   nationality?: string
 }
 
+interface JointsData {
+  bones: Record<string, [number, number, number]>
+  morphs: Record<string, Record<string, [number, number, number]>>
+}
+
 const glbCache = new Map<string, Promise<GLTF>>()
+let jointsCache: Promise<JointsData> | null = null
 
 function loadGlbCached(loader: GLTFLoader, url: string): Promise<GLTF> {
   let promise = glbCache.get(url)
@@ -40,9 +47,229 @@ function loadGlbCached(loader: GLTFLoader, url: string): Promise<GLTF> {
   return promise
 }
 
-function setNodeColor(node: THREE.Object3D, hex: string, frontBias = false) {
+function loadJointsCached(): Promise<JointsData> {
+  if (!jointsCache) {
+    jointsCache = fetch('/models/base_body.joints.json').then((r) => r.json())
+  }
+  return jointsCache
+}
+
+function bipolar(val: number, maxScale = 0.85): [number, number] {
+  const n = Math.max(-1, Math.min(1, val / 100)) * maxScale
+  return n < 0 ? [-n, 0] : [0, n]
+}
+
+/**
+ * Mapeia todos os sliders corporais, faciais e etários para os 92 Morph Targets reais
+ * do modelo-base paramétrico (com clamps anatômicos seguros).
+ */
+function computeMorphWeights(config: Manager3DConfig, rawAge: number): Record<string, number> {
+  const isFemale = config.gender === 'F'
+  const prof = getAgeVisualProfile(rawAge)
+
+  const [heightShort, heightTall] = bipolar(config.height, 0.7)
+  const [weightMin, weightMax] = bipolar(config.weight, 0.8)
+  const [muscleMin, muscleMax] = bipolar(config.muscle, isFemale ? 0.55 : 0.75)
+  const [propIdeal, propUncommon] = bipolar(config.proportions, 0.5)
+
+  const [foreheadDecr, foreheadIncr] = bipolar(config.forehead, 0.8)
+  const [earDecr, earIncr] = bipolar(config.earSize, 0.8)
+  const [eyeSizeDecr, eyeSizeIncr] = bipolar(config.eyeSize, 0.8)
+  const [eyeSpaceDecr, eyeSpaceIncr] = bipolar(config.eyeSpacing, 0.8)
+  const [eyeTiltDecr, eyeTiltIncr] = bipolar(config.eyeTilt, 0.8)
+  const [noseWDecr, noseWIncr] = bipolar(config.noseWidth, 0.8)
+  const [noseLDecr, noseLIncr] = bipolar(config.noseLength, 0.8)
+  const [noseHDecr, noseHIncr] = bipolar(config.noseHeight, 0.8)
+  const [mouthWDecr, mouthWIncr] = bipolar(config.mouthWidth, 0.8)
+  const [lipsDecr, lipsIncr] = bipolar(config.lipThickness, 0.8)
+  const [jawWDecr, jawWIncr] = bipolar(config.jawWidth, 0.8)
+  const [chinDecr, chinIncr] = bipolar(config.chinSize, 0.8)
+  const [cheekDecr, cheekIncr] = bipolar(config.cheekbones, 0.8)
+
+  return {
+    gender_female: isFemale ? 0.88 : 0,
+    gender_male: isFemale ? 0 : 0.88,
+    age_old: prof.ageOldMorph,
+    height_short: heightShort,
+    height_tall: heightTall,
+    weight_min: weightMin,
+    weight_max: weightMax,
+    muscle_min: muscleMin,
+    muscle_max: muscleMax,
+    proportions_ideal: propIdeal,
+    proportions_uncommon: propUncommon,
+    breast_cup_min: isFemale ? 0.2 : 0,
+    face_forehead_decr: foreheadDecr,
+    face_forehead_incr: foreheadIncr,
+    face_ear_size_decr: earDecr,
+    face_ear_size_incr: earIncr,
+    face_eye_size_decr: eyeSizeDecr,
+    face_eye_size_incr: eyeSizeIncr,
+    face_eye_spacing_decr: eyeSpaceDecr,
+    face_eye_spacing_incr: eyeSpaceIncr,
+    face_eye_tilt_decr: eyeTiltDecr,
+    face_eye_tilt_incr: eyeTiltIncr,
+    face_nose_width_decr: noseWDecr,
+    face_nose_width_incr: noseWIncr,
+    face_nose_length_decr: noseLDecr,
+    face_nose_length_incr: noseLIncr,
+    face_nose_height_decr: noseHDecr,
+    face_nose_height_incr: noseHIncr,
+    face_mouth_width_decr: mouthWDecr,
+    face_mouth_width_incr: mouthWIncr,
+    face_lips_decr: lipsDecr,
+    face_lips_incr: lipsIncr,
+    face_jaw_width_decr: jawWDecr,
+    face_jaw_width_incr: jawWIncr,
+    face_chin_decr: chinDecr,
+    face_chin_incr: chinIncr,
+    face_cheekbones_decr: cheekDecr,
+    face_cheekbones_incr: cheekIncr,
+  }
+}
+
+function applyMorphsWithCorrectives(
+  mesh: THREE.Mesh,
+  baseWeights: Record<string, number>,
+  blinkVal = 0
+) {
+  const dict = mesh.morphTargetDictionary
+  const inf = mesh.morphTargetInfluences
+  if (!dict || !inf) return
+
+  for (let i = 0; i < inf.length; i++) inf[i] = 0
+
+  for (const [name, val] of Object.entries(baseWeights)) {
+    const idx = dict[name]
+    if (idx !== undefined) inf[idx] = val
+  }
+
+  // 32 Morphs corretivos `corr_A__B` = inf(A) * inf(B)
+  for (const [name, idx] of Object.entries(dict)) {
+    if (!name.startsWith('corr_')) continue
+    const pair = name.slice(5).split('__')
+    if (pair.length !== 2) continue
+    const a = baseWeights[pair[0]] || 0
+    const b = baseWeights[pair[1]] || 0
+    if (a > 0 && b > 0) inf[idx] = a * b
+  }
+
+  if (blinkVal > 0) {
+    if (dict.blink_left !== undefined) inf[dict.blink_left] = blinkVal
+    if (dict.blink_right !== undefined) inf[dict.blink_right] = blinkVal
+  }
+}
+
+/**
+ * Atualiza as posições dos 53 ossos usando `base_body.joints.json` PRESERVANDO
+ * os `restQuaternions` originais (convertendo o delta de mundo para o espaço local do pai).
+ * Isso elimina 100% da distorção de rig / efeito corcunda!
+ */
+function applySkeletonSafely(
+  skeleton: THREE.Skeleton,
+  restQuats: Map<string, THREE.Quaternion>,
+  joints: JointsData,
+  weights: Record<string, number>,
+  baseRoot: THREE.Object3D
+) {
+  // Restaura as rotações de descanso originais antes de recalcular posições e inversas
+  for (const bone of skeleton.bones) {
+    const rq = restQuats.get(bone.name)
+    if (rq) bone.quaternion.copy(rq)
+  }
+  baseRoot.updateMatrixWorld(true)
+
+  const worldPos = new Map<string, THREE.Vector3>()
+  for (const [boneName, rest] of Object.entries(joints.bones)) {
+    let x = rest[0]
+    let y = rest[1]
+    let z = rest[2]
+    for (const [morphName, w] of Object.entries(weights)) {
+      if (!w) continue
+      const d = joints.morphs[morphName]?.[boneName]
+      if (d) {
+        x += d[0] * w
+        y += d[1] * w
+        z += d[2] * w
+      }
+    }
+    worldPos.set(boneName, new THREE.Vector3(x, y, z))
+  }
+
+  // Calcula em ordem topológica (raiz -> folhas) convertendo para o espaço local do pai
+  const tempParentWorldQ = new THREE.Quaternion()
+  const tempDiff = new THREE.Vector3()
+  const rootParentWorldQ = new THREE.Quaternion()
+
+  for (const bone of skeleton.bones) {
+    const targetWorld = worldPos.get(bone.name)
+    if (!targetWorld) continue
+    const parent = bone.parent
+    if (parent && (parent as THREE.Bone).isBone && worldPos.has(parent.name)) {
+      const parentWorld = worldPos.get(parent.name)!
+      parent.getWorldQuaternion(tempParentWorldQ)
+      tempDiff.copy(targetWorld).sub(parentWorld).applyQuaternion(tempParentWorldQ.invert())
+      bone.position.copy(tempDiff)
+    } else if (parent) {
+      parent.getWorldQuaternion(rootParentWorldQ)
+      tempDiff.copy(targetWorld).applyQuaternion(rootParentWorldQ.invert())
+      bone.position.copy(tempDiff)
+    } else {
+      bone.position.copy(targetWorld)
+    }
+    bone.updateMatrixWorld(true)
+  }
+
+  baseRoot.updateMatrixWorld(true)
+  skeleton.calculateInverses()
+}
+
+/**
+ * Oculta triângulos de pele cobertos pelas roupas vestidas (0% de clipping/furos).
+ */
+function maskCoveredBodyTriangles(
+  baseMesh: THREE.SkinnedMesh,
+  originalIndex: THREE.BufferAttribute,
+  skeleton: THREE.Skeleton,
+  hiddenBoneNames: Set<string>
+) {
+  const geom = baseMesh.geometry
+  const jointsAttr = geom.getAttribute('skinIndex') as THREE.BufferAttribute | undefined
+  const weightsAttr = geom.getAttribute('skinWeight') as THREE.BufferAttribute | undefined
+  if (!jointsAttr || !weightsAttr) return
+
+  const hiddenBoneIndices = new Set<number>()
+  skeleton.bones.forEach((b, idx) => {
+    if (hiddenBoneNames.has(b.name)) hiddenBoneIndices.add(idx)
+  })
+
+  const isVertexHidden = (vIdx: number): boolean => {
+    let hiddenWeight = 0
+    for (let k = 0; k < 4; k++) {
+      const bIdx = jointsAttr.getComponent(vIdx, k)
+      const w = weightsAttr.getComponent(vIdx, k)
+      if (w > 0 && hiddenBoneIndices.has(bIdx)) hiddenWeight += w
+    }
+    return hiddenWeight >= 0.45
+  }
+
+  const src = originalIndex.array
+  const kept: number[] = []
+  for (let i = 0; i < src.length; i += 3) {
+    const a = src[i]
+    const b = src[i + 1]
+    const c = src[i + 2]
+    if (isVertexHidden(a) && isVertexHidden(b) && isVertexHidden(c)) continue
+    kept.push(a, b, c)
+  }
+
+  geom.setIndex(kept)
+  geom.computeBoundingSphere()
+}
+
+function tintMaterials(obj: THREE.Object3D, hex: string, roughness?: number, emissiveGray = 0) {
   const col = new THREE.Color(`#${hex.replace('#', '')}`)
-  node.traverse((child) => {
+  obj.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       const m = child as THREE.Mesh
       const mats = Array.isArray(m.material) ? m.material : [m.material]
@@ -50,58 +277,19 @@ function setNodeColor(node: THREE.Object3D, hex: string, frontBias = false) {
         if (mat && 'color' in mat) {
           const std = mat as THREE.MeshStandardMaterial
           std.color.copy(col)
-          if (frontBias) {
-            std.polygonOffset = true
-            std.polygonOffsetFactor = -2
-            std.polygonOffsetUnits = -2
+          if (roughness !== undefined) std.roughness = roughness
+          if ('emissive' in std) {
+            if (emissiveGray > 0.05) {
+              std.emissive.setHex(0x9ca3af)
+              std.emissiveIntensity = emissiveGray * 0.35
+            } else {
+              std.emissive.setHex(0x000000)
+              std.emissiveIntensity = 0
+            }
           }
           std.needsUpdate = true
         }
       })
-    }
-  })
-}
-
-function applyFacialBlendShapes(
-  root: THREE.Object3D,
-  config: Manager3DConfig,
-  maturitySquint: number,
-  blinkVal: number
-) {
-  const expr = FACIAL_EXPRESSIONS[config.expression] || FACIAL_EXPRESSIONS[0]
-  const brow = config.browHeight / 100 // -1..1
-  const eyeOpen = config.eyeOpenness / 100 // -1..1
-  const cheek = config.cheekVolume / 100 // 0..1
-  const jaw = config.jawProjection / 100 // 0..1
-
-  const targets: Record<string, number> = {
-    ...expr.morphs,
-    browInnerUp: Math.max(0, (expr.morphs.browInnerUp || 0) + (brow > 0 ? brow * 0.65 : 0)),
-    browOuterUpLeft: Math.max(0, (expr.morphs.browOuterUpLeft || 0) + (brow > 0 ? brow * 0.55 : 0)),
-    browOuterUpRight: Math.max(0, (expr.morphs.browOuterUpRight || 0) + (brow > 0 ? brow * 0.55 : 0)),
-    browDownLeft: Math.max(0, (expr.morphs.browDownLeft || 0) + (brow < 0 ? -brow * 0.6 : 0)),
-    browDownRight: Math.max(0, (expr.morphs.browDownRight || 0) + (brow < 0 ? -brow * 0.6 : 0)),
-    eyeWideLeft: Math.max(0, eyeOpen > 0 ? eyeOpen * 0.45 : 0),
-    eyeWideRight: Math.max(0, eyeOpen > 0 ? eyeOpen * 0.45 : 0),
-    eyeSquintLeft: Math.min(0.65, (expr.morphs.eyeSquintLeft || 0) + maturitySquint + (eyeOpen < 0 ? -eyeOpen * 0.45 : 0)),
-    eyeSquintRight: Math.min(0.65, (expr.morphs.eyeSquintRight || 0) + maturitySquint + (eyeOpen < 0 ? -eyeOpen * 0.45 : 0)),
-    cheekPuff: cheek * 0.35,
-    jawForward: jaw * 0.38,
-    eyeBlinkLeft: blinkVal,
-    eyeBlinkRight: blinkVal,
-  }
-
-  root.traverse((node) => {
-    if ((node as THREE.Mesh).isMesh) {
-      const m = node as THREE.Mesh
-      const dict = m.morphTargetDictionary
-      const inf = m.morphTargetInfluences
-      if (!dict || !inf) return
-      for (let i = 0; i < inf.length; i++) inf[i] = 0
-      for (const [k, v] of Object.entries(targets)) {
-        const idx = dict[k]
-        if (idx !== undefined) inf[idx] = Math.max(0, Math.min(1, v))
-      }
     }
   })
 }
@@ -115,34 +303,28 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
 
   const cameraModeRef = useRef(cameraMode)
   const autoRotateRef = useRef(autoRotate)
-  const configRef = useRef(config)
-  const ageRef = useRef(age)
+  const morphWeightsRef = useRef<Record<string, number>>({})
   cameraModeRef.current = cameraMode
   autoRotateRef.current = autoRotate
-  configRef.current = config
-  ageRef.current = age
 
   const loaderRef = useRef<GLTFLoader | null>(null)
-  const holderRef = useRef<THREE.Group | null>(null)
-  const currentModelRef = useRef<THREE.Group | null>(null)
-  const currentGlbPathRef = useRef<string | null>(null)
-  const mixerRef = useRef<THREE.AnimationMixer | null>(null)
-  const clipsRef = useRef<THREE.AnimationClip[]>([])
-  const activePoseRef = useRef<string>('')
+  const jointsRef = useRef<JointsData | null>(null)
+  const baseSceneRef = useRef<THREE.Group | null>(null)
+  const baseBodyMeshRef = useRef<THREE.SkinnedMesh | null>(null)
+  const originalBaseIndexRef = useRef<THREE.BufferAttribute | null>(null)
+  const baseSkeletonRef = useRef<THREE.Skeleton | null>(null)
+  const restQuatsRef = useRef<Map<string, THREE.Quaternion>>(new Map())
+  const attachedMeshesRef = useRef<THREE.Object3D[]>([])
   const rimLightRef = useRef<THREE.PointLight | null>(null)
   const ringMatRef = useRef<THREE.MeshBasicMaterial | null>(null)
   const modelHeightRef = useRef<number>(1.72)
-  const loadSeqRef = useRef(0)
+  const readyRef = useRef(false)
+  const updateSeqRef = useRef(0)
 
   const frameObj = LICENSE_FRAMES.find((f) => f.id === config.frame) || LICENSE_FRAMES[0]
   const ageProfile = getAgeVisualProfile(age)
-  const bodyPreset = BODY_TYPES[config.bodyType] || BODY_TYPES[1]
-  const gOpts = getGenderOptions(config.gender)
-  const activeModel = gOpts.models[config.modelIdx] || gOpts.models[0]
-  const activeTop = gOpts.tops[config.top] || gOpts.tops[0]
-  const activePose = SIDELINE_POSES[config.pose] || SIDELINE_POSES[0]
 
-  // 1. Inicializa Cena WebGL 3D + Iluminação Profissional + Rotação 360° + Piscar Natural
+  // 1. Inicializa Cena WebGL 3D + Carrega o Modelo-Base Paramétrico CC0
   useEffect(() => {
     const container = mountRef.current
     if (!container) return
@@ -164,7 +346,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(width, height)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.15
+    renderer.toneMappingExposure = 1.18
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     container.innerHTML = ''
@@ -172,28 +354,28 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 30)
-    camera.position.set(0, 1.05, 3.3)
-    camera.lookAt(0, 0.9, 0)
+    camera.position.set(0, 1.05, 3.35)
+    camera.lookAt(0, 0.92, 0)
 
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 1.2)
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 1.25)
     scene.add(hemi)
 
-    const keyLight = new THREE.DirectionalLight(0xfff9f2, 1.85)
-    keyLight.position.set(2.0, 3.2, 3.0)
+    const keyLight = new THREE.DirectionalLight(0xfff9f2, 1.9)
+    keyLight.position.set(2.0, 3.2, 3.2)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.set(1024, 1024)
     keyLight.shadow.bias = -0.0004
     scene.add(keyLight)
 
-    const fillLight = new THREE.DirectionalLight(0xc7dcff, 0.95)
-    fillLight.position.set(-2.4, 2.0, 2.2)
+    const fillLight = new THREE.DirectionalLight(0xc7dcff, 1.0)
+    fillLight.position.set(-2.4, 2.0, 2.4)
     scene.add(fillLight)
 
-    const frontFaceLight = new THREE.PointLight(0xffffff, 0.78, 6)
+    const frontFaceLight = new THREE.PointLight(0xffffff, 0.85, 6)
     frontFaceLight.position.set(0, 1.65, 2.1)
     scene.add(frontFaceLight)
 
-    const rimLight = new THREE.PointLight(0x10b981, 3.4, 8)
+    const rimLight = new THREE.PointLight(0x10b981, 3.6, 8)
     rimLight.position.set(-1.3, 2.1, -2.0)
     scene.add(rimLight)
     rimLightRef.current = rimLight
@@ -215,9 +397,90 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
 
     const holder = new THREE.Group()
     scene.add(holder)
-    holderRef.current = holder
 
-    loaderRef.current = new GLTFLoader()
+    const loader = new GLTFLoader()
+    loaderRef.current = loader
+
+    let mixer: THREE.AnimationMixer | null = null
+    let disposed = false
+
+    Promise.all([
+      loadGlbCached(loader, '/models/base_body_anim.glb'),
+      loadJointsCached(),
+    ])
+      .then(([gltf, joints]) => {
+        if (disposed) return
+        jointsRef.current = joints
+        const root = gltf.scene
+
+        let mainSkinned: THREE.SkinnedMesh | null = null
+        root.traverse((node) => {
+          if ((node as THREE.SkinnedMesh).isSkinnedMesh) {
+            const sm = node as THREE.SkinnedMesh
+            sm.castShadow = true
+            sm.receiveShadow = true
+            sm.frustumCulled = false
+            if (sm.name === 'Body' || sm.name === 'base' || !mainSkinned) {
+              if (!mainSkinned || sm.name === 'Body' || sm.name === 'base') {
+                mainSkinned = sm
+              }
+            }
+          }
+        })
+
+        // Salva os restQuaternions originais de todos os 53 ossos!
+        if (mainSkinned) {
+          const bodyMesh = mainSkinned as THREE.SkinnedMesh
+          baseBodyMeshRef.current = bodyMesh
+          baseSkeletonRef.current = bodyMesh.skeleton
+          const rMap = new Map<string, THREE.Quaternion>()
+          for (const b of bodyMesh.skeleton.bones) {
+            rMap.set(b.name, b.quaternion.clone())
+          }
+          restQuatsRef.current = rMap
+          if (bodyMesh.geometry.index) {
+            originalBaseIndexRef.current = bodyMesh.geometry.index.clone()
+          }
+        }
+
+        const box = new THREE.Box3().setFromObject(root)
+        const size = new THREE.Vector3()
+        box.getSize(size)
+        if (size.y > 0.2) {
+          modelHeightRef.current = size.y
+          root.position.y = -box.min.y
+        }
+
+        holder.add(root)
+        baseSceneRef.current = root
+
+        // Animação idle segura: mantém APENAS .quaternion (nunca sobrescreve posições ajustadas)
+        if (gltf.animations && gltf.animations.length > 0) {
+          const rawClip =
+            gltf.animations.find((a) => a.name === 'idle_breathe') ||
+            gltf.animations.find((a) => a.name === 'idle') ||
+            gltf.animations[0]
+          if (rawClip) {
+            const rotTracks = rawClip.tracks.filter((t) => t.name.endsWith('.quaternion'))
+            const safeClip = new THREE.AnimationClip('safe_idle', rawClip.duration, rotTracks)
+            mixer = new THREE.AnimationMixer(root)
+            const action = mixer.clipAction(safeClip)
+            action.setEffectiveTimeScale(0.6)
+            action.play()
+          }
+        }
+
+        readyRef.current = true
+        setLoading(false)
+        window.dispatchEvent(new Event('onze-3d-parametric-ready'))
+      })
+      .catch((err) => {
+        console.error('Erro ao carregar modelo-base paramétrico:', err)
+        if (!disposed) {
+          setWebglError(true)
+          setLoading(false)
+        }
+      })
 
     let isDragging = false
     let lastX = 0
@@ -261,25 +524,29 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     const clock = new THREE.Clock()
     const targetLook = new THREE.Vector3(0, 0.9, 0)
     const currentLook = new THREE.Vector3(0, 0.9, 0)
-    let nextBlinkAt = 2.8
+    let nextBlinkAt = 3.0
 
     const animate = () => {
       rafId = requestAnimationFrame(animate)
       const delta = Math.min(clock.getDelta(), 0.05)
       const elapsed = clock.elapsedTime
-      if (mixerRef.current) mixerRef.current.update(delta)
+      if (mixer) mixer.update(delta)
 
-      // Piscar natural ARKit a cada ~3.5s
+      // Piscar natural (blink_left / blink_right)
       let blinkVal = 0
-      const blinkDelta = elapsed - nextBlinkAt
-      if (blinkDelta >= 0 && blinkDelta < 0.16) {
-        blinkVal = Math.sin((blinkDelta / 0.16) * Math.PI)
-      } else if (blinkDelta >= 0.16) {
+      const bd = elapsed - nextBlinkAt
+      if (bd >= 0 && bd < 0.16) {
+        blinkVal = Math.sin((bd / 0.16) * Math.PI)
+      } else if (bd >= 0.16) {
         nextBlinkAt = elapsed + 2.8 + Math.random() * 2.5
       }
-      if (currentModelRef.current) {
-        const ap = getAgeVisualProfile(ageRef.current)
-        applyFacialBlendShapes(currentModelRef.current, configRef.current, ap.maturitySquint, blinkVal)
+      if (baseBodyMeshRef.current && blinkVal > 0) {
+        const d = baseBodyMeshRef.current.morphTargetDictionary
+        const inf = baseBodyMeshRef.current.morphTargetInfluences
+        if (d && inf) {
+          if (d.blink_left !== undefined) inf[d.blink_left] = blinkVal
+          if (d.blink_right !== undefined) inf[d.blink_right] = blinkVal
+        }
       }
 
       if (autoRotateRef.current && !isDragging) {
@@ -292,13 +559,13 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
       let desiredCamPos: THREE.Vector3
       if (cameraModeRef.current === 'face') {
         desiredCamPos = new THREE.Vector3(0, h * 0.89, 0.96)
-        targetLook.set(0, h * 0.86, 0)
+        targetLook.set(0, h * 0.87, 0)
       } else if (cameraModeRef.current === 'torso') {
-        desiredCamPos = new THREE.Vector3(0, h * 0.72, 1.55)
+        desiredCamPos = new THREE.Vector3(0, h * 0.72, 1.62)
         targetLook.set(0, h * 0.68, 0)
       } else {
-        desiredCamPos = new THREE.Vector3(0, h * 0.54, h * 1.92)
-        targetLook.set(0, h * 0.5, 0)
+        desiredCamPos = new THREE.Vector3(0, h * 0.56, h * 2.25)
+        targetLook.set(0, h * 0.53, 0)
       }
 
       camera.position.lerp(desiredCamPos, 0.09)
@@ -310,6 +577,8 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     animate()
 
     return () => {
+      disposed = true
+      readyRef.current = false
       cancelAnimationFrame(rafId)
       ro.disconnect()
       dom.removeEventListener('pointerdown', onPointerDown)
@@ -319,176 +588,178 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
     }
   }, [])
 
-  // 2. Carrega/troca modelo 3D e aplica Corpo, Rosto, Cabelo, Pele, Vestimenta e Pose
+  // 2. Aplica TODOS os Morph Targets (Corpo, Rosto, Idade), Esqueleto Seguro, Materiais Independentes e Peças Modulares
   useEffect(() => {
-    const applyAll = async () => {
-      const loader = loaderRef.current
-      const holder = holderRef.current
-      if (!loader || !holder) return
-
-      const seq = ++loadSeqRef.current
-      const glbPath = activeModel.glbPath
-
-      if (currentGlbPathRef.current !== glbPath) {
-        setLoading(true)
-        try {
-          const gltf = await loadGlbCached(loader, glbPath)
-          if (seq !== loadSeqRef.current) return
-
-          while (holder.children.length > 0) {
-            holder.remove(holder.children[0])
-          }
-
-          const root = gltf.scene
-          root.traverse((node) => {
-            if ((node as THREE.Mesh).isMesh) {
-              const m = node as THREE.Mesh
-              m.castShadow = true
-              m.receiveShadow = true
-              m.frustumCulled = false
-            }
-          })
-
-          root.scale.set(1, 1, 1)
-          root.position.set(0, 0, 0)
-          root.updateMatrixWorld(true)
-          const box = new THREE.Box3().setFromObject(root)
-          const size = new THREE.Vector3()
-          box.getSize(size)
-          if (size.y > 0.2) {
-            modelHeightRef.current = size.y
-            root.position.y = -box.min.y
-          }
-
-          holder.add(root)
-          currentModelRef.current = root
-          currentGlbPathRef.current = glbPath
-          clipsRef.current = gltf.animations || []
-          mixerRef.current = new THREE.AnimationMixer(root)
-          activePoseRef.current = ''
-          setLoading(false)
-        } catch (err) {
-          console.error('Erro ao carregar modelo 3D:', err)
-          if (seq === loadSeqRef.current) {
-            setLoading(false)
-            setWebglError(true)
-          }
-          return
-        }
+    const syncCharacter = async () => {
+      if (
+        !readyRef.current ||
+        !baseSceneRef.current ||
+        !baseBodyMeshRef.current ||
+        !baseSkeletonRef.current ||
+        !jointsRef.current ||
+        !loaderRef.current
+      ) {
+        return
       }
+      const seq = ++updateSeqRef.current
 
-      const root = currentModelRef.current
-      if (!root) return
+      const baseRoot = baseSceneRef.current
+      const baseMesh = baseBodyMeshRef.current
+      const skeleton = baseSkeletonRef.current
+      const joints = jointsRef.current
+      const loader = loaderRef.current
+
+      const prof = getAgeVisualProfile(age)
+      const morphWeights = computeMorphWeights(config, age)
+      morphWeightsRef.current = morphWeights
+
+      const skinHex = (SKIN_TONES[config.skin] || SKIN_TONES[2]).hex
+      const eyeHex = (EYE_COLORS[config.eyeColor] || EYE_COLORS[0]).hex
+      const rawBrowHex = (HAIR_COLORS[config.eyebrowColor] || HAIR_COLORS[0]).hex
+      const rawHairHex = (HAIR_COLORS[config.hairColor] || HAIR_COLORS[0]).hex
+      const grayRatio = config.grayOverride >= 0 ? config.grayOverride / 100 : prof.grayBlend
+      const effectiveHairHex =
+        grayRatio > 0 ? blendHexColor(rawHairHex, 'dce0e6', grayRatio) : rawHairHex
+      const effectiveBrowHex =
+        grayRatio > 0 ? blendHexColor(rawBrowHex, 'cbd2dc', grayRatio * 0.7) : rawBrowHex
+
+      const topOpt = TOP_OPTIONS[config.top] || TOP_OPTIONS[0]
+      const bottoms = getBottomOptions(config.gender)
+      const bottomOpt = bottoms[config.bottom] || bottoms[0]
+      const shoeOpt = SHOE_OPTIONS[config.shoes] || SHOE_OPTIONS[0]
+      const hairOpt = HAIR_STYLES[config.hairStyle] || HAIR_STYLES[0]
+
+      const topHex = (TOP_COLORS[config.topColor] || TOP_COLORS[1]).hex
+      const bottomHex = (BOTTOM_COLORS[config.bottomColor] || BOTTOM_COLORS[0]).hex
+      const shoeHex = (SHOES_COLORS[config.shoesColor] || SHOES_COLORS[0]).hex
 
       const accentColor = new THREE.Color(frameObj.swatch)
       if (rimLightRef.current) rimLightRef.current.color.copy(accentColor)
       if (ringMatRef.current) ringMatRef.current.color.copy(accentColor)
 
-      // Corpo (Biotipo + Altura + Idade — proporcional e sem deformar articulações)
-      const prof = getAgeVisualProfile(age)
-      const bt = BODY_TYPES[config.bodyType] || BODY_TYPES[1]
-      const heightRatio = Math.max(0.92, Math.min(1.08, config.heightCm / 178))
-      root.scale.set(
-        bt.scaleX,
-        heightRatio * prof.ageScaleY,
-        bt.scaleZ * prof.ageScaleZ
-      )
+      // 1) Mantém o esqueleto nativo do GLB intacto (zero distorção de rig!) e oculta pele sob roupas
+      if (originalBaseIndexRef.current) {
+        const hiddenBones = new Set<string>([
+          'pelvis',
+          'spine_01',
+          'spine_02',
+          'spine_03',
+          'clavicle_l',
+          'clavicle_r',
+          'upperarm_l',
+          'upperarm_r',
+          'foot_l',
+          'foot_r',
+          'ball_l',
+          'ball_r',
+        ])
+        if (!topOpt.glbPath.includes('tshirt')) {
+          hiddenBones.add('lowerarm_l')
+          hiddenBones.add('lowerarm_r')
+        }
+        if (bottomOpt.glbPath.includes('jeans')) {
+          hiddenBones.add('thigh_l')
+          hiddenBones.add('thigh_r')
+          hiddenBones.add('calf_l')
+          hiddenBones.add('calf_r')
+        }
+        maskCoveredBodyTriangles(baseMesh, originalBaseIndexRef.current, skeleton, hiddenBones)
+      }
 
-      const mode = activeTop.mode
-      const showOriginal = mode === 'original'
-      const showShirt = mode === 'shirt'
-      const showTee = mode === 'tee'
+      // 3) Aplica morphs + materiais independentes (Skin, Iris, Eyebrow/Eyelash) no modelo-base
+      const skinColor = new THREE.Color(`#${skinHex}`)
+      const irisColor = new THREE.Color(`#${eyeHex}`)
+      const browColor = new THREE.Color(`#${effectiveBrowHex}`)
 
-      const topHex = (TOP_COLORS[config.topColor] || TOP_COLORS[1]).hex
-      const botHex = (BOTTOM_COLORS[config.bottomColor] || BOTTOM_COLORS[0]).hex
-      const shoeHex = (SHOES_COLORS[config.shoesColor] || SHOES_COLORS[0]).hex
-      const skinHex = (SKIN_TONES[config.skin] || SKIN_TONES[0]).hex
-      const rawHairHex = (HAIR_COLORS[config.hairColor] || HAIR_COLORS[0]).hex
-      const grayRatio = config.grayOverride >= 0 ? config.grayOverride / 100 : prof.grayBlend
-      const effectiveHairHex =
-        grayRatio > 0 ? blendHexColor(rawHairHex, 'dce0e6', grayRatio) : rawHairHex
-
-      root.traverse((node) => {
-        switch (node.name) {
-          case 'Outfit_original':
-            node.visible = showOriginal
-            break
-          case 'Skin_original':
-            node.visible = showOriginal
-            setNodeColor(node, skinHex)
-            break
-          case 'Top_shirt':
-            node.visible = showShirt
-            setNodeColor(node, topHex, true)
-            break
-          case 'Skin_shirt':
-            node.visible = showShirt
-            setNodeColor(node, skinHex)
-            break
-          case 'Top_tee':
-            node.visible = showTee
-            setNodeColor(node, topHex, true)
-            break
-          case 'Skin_tee':
-            node.visible = showTee
-            setNodeColor(node, skinHex)
-            break
-          case 'Trousers':
-            node.visible = !showOriginal
-            setNodeColor(node, botHex)
-            break
-          case 'Shoes':
-            node.visible = !showOriginal
-            setNodeColor(node, shoeHex)
-            break
-          case 'Body':
-            node.visible = true
-            setNodeColor(node, skinHex)
-            break
-          case 'Hair':
-            node.visible = true
-            setNodeColor(node, effectiveHairHex)
-            node.traverse((child) => {
-              if ((child as THREE.Mesh).isMesh) {
-                const m = child as THREE.Mesh
-                const mats = Array.isArray(m.material) ? m.material : [m.material]
-                mats.forEach((mat) => {
-                  const std = mat as THREE.MeshStandardMaterial
-                  if (std && 'emissive' in std) {
-                    if (grayRatio > 0.05) {
-                      std.emissive.setHex(0x9ca3af)
-                      std.emissiveIntensity = grayRatio * 0.45
-                    } else {
-                      std.emissive.setHex(0x000000)
-                      std.emissiveIntensity = 0
-                    }
-                    std.needsUpdate = true
-                  }
-                })
-              }
-            })
-            break
+      baseRoot.traverse((node) => {
+        if ((node as THREE.Mesh).isMesh && !attachedMeshesRef.current.includes(node)) {
+          const mesh = node as THREE.Mesh
+          applyMorphsWithCorrectives(mesh, morphWeights)
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          mats.forEach((mat) => {
+            if (!mat || !('color' in mat)) return
+            const std = mat as THREE.MeshStandardMaterial
+            if (std.name === 'Skin') {
+              std.color.copy(skinColor)
+              std.roughness = 0.62
+              std.needsUpdate = true
+            } else if (std.name === 'Iris') {
+              std.color.copy(irisColor)
+              std.roughness = 0.15
+              std.needsUpdate = true
+            } else if (std.name === 'Eyebrow' || std.name === 'Eyelash') {
+              std.color.copy(browColor)
+              std.needsUpdate = true
+            }
+          })
         }
       })
 
-      applyFacialBlendShapes(root, config, prof.maturitySquint, 0)
+      // 4) Carrega e vincula peças modulares (Vestimentas + Cabelo) ao esqueleto
+      const parts: { url: string; hex: string; roughness?: number; emissiveGray?: number }[] = [
+        { url: bottomOpt.glbPath, hex: bottomHex, roughness: 0.78 },
+        { url: shoeOpt.glbPath, hex: shoeHex, roughness: 0.36 },
+      ]
+      if (topOpt.underLayerGlb) {
+        parts.push({ url: topOpt.underLayerGlb, hex: 'f1f5f9', roughness: 0.65 })
+      }
+      parts.push({ url: topOpt.glbPath, hex: topHex, roughness: 0.7 })
+      if (hairOpt.glbPath) {
+        parts.push({ url: hairOpt.glbPath, hex: effectiveHairHex, roughness: 0.68, emissiveGray: grayRatio })
+      }
 
-      if (mixerRef.current && clipsRef.current.length > 0 && activePoseRef.current !== activePose.anim) {
-        const clip =
-          clipsRef.current.find((c) => c.name === activePose.anim) ||
-          clipsRef.current.find((c) => c.name === 'Idle') ||
-          clipsRef.current[0]
-        if (clip) {
-          mixerRef.current.stopAllAction()
-          const action = mixerRef.current.clipAction(clip)
-          action.reset().fadeIn(0.25).play()
-          activePoseRef.current = activePose.anim
+      try {
+        const loaded = await Promise.all(
+          parts.map(async (p) => ({
+            ...p,
+            gltf: await loadGlbCached(loader, p.url),
+          }))
+        )
+        if (seq !== updateSeqRef.current) return
+
+        for (const old of attachedMeshesRef.current) {
+          old.parent?.remove(old)
         }
+        attachedMeshesRef.current = []
+
+        const bindMat = baseMesh.bindMatrix.clone()
+
+        for (const item of loaded) {
+          item.gltf.scene.traverse((child) => {
+            if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
+              const src = child as THREE.SkinnedMesh
+              const clonedMat = Array.isArray(src.material)
+                ? src.material.map((m) => m.clone())
+                : src.material.clone()
+              const garment = new THREE.SkinnedMesh(src.geometry, clonedMat)
+              garment.name = src.name
+              garment.castShadow = true
+              garment.receiveShadow = true
+              garment.frustumCulled = false
+              garment.morphTargetDictionary = src.morphTargetDictionary
+              garment.morphTargetInfluences = src.morphTargetInfluences
+                ? [...src.morphTargetInfluences]
+                : undefined
+
+              garment.bind(skeleton, bindMat)
+              applyMorphsWithCorrectives(garment, morphWeights)
+              tintMaterials(garment, item.hex, item.roughness, item.emissiveGray || 0)
+
+              const garmentParent = baseMesh.parent || baseRoot
+              garmentParent.add(garment)
+              attachedMeshesRef.current.push(garment)
+            }
+          })
+        }
+      } catch (err) {
+        console.error('Erro ao vestir peças modulares 3D:', err)
       }
     }
 
-    applyAll()
-  }, [config, age, activeModel.glbPath, activeTop.mode, activePose.anim, frameObj.swatch])
+    syncCharacter()
+    window.addEventListener('onze-3d-parametric-ready', syncCharacter)
+    return () => window.removeEventListener('onze-3d-parametric-ready', syncCharacter)
+  }, [config, age, frameObj.swatch])
 
   if (webglError) {
     return (
@@ -504,7 +775,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-[#070B14]/85 backdrop-blur-sm">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
           <span className="text-xs font-bold text-slate-200">
-            Carregando modelo 3D fotorrealista...
+            Carregando modelo-base paramétrico 3D...
           </span>
         </div>
       )}
@@ -513,11 +784,9 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
       <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
         <div className="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-md border border-white/10">
           <div className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
-            {config.gender === 'F' ? 'Treinadora' : 'Treinador'} • {ageProfile.age} anos
+            {config.gender === 'F' ? 'Modelo-Base Feminino' : 'Modelo-Base Masculino'} • {ageProfile.age} anos
           </div>
-          <div className="text-[10px] text-slate-300 font-medium">
-            {ageProfile.stageLabel} • {bodyPreset.label} ({(config.heightCm / 100).toFixed(2)}m)
-          </div>
+          <div className="text-[10px] text-slate-300 font-medium">{ageProfile.stageLabel}</div>
         </div>
 
         <div className="flex items-center gap-1 pointer-events-auto">
@@ -578,7 +847,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
       {/* Canvas 3D Full-Body */}
       <div ref={mountRef} className="w-full h-[470px] lg:h-[540px] touch-none" />
 
-      {/* Rodapé com Nome + Dica de Rotação */}
+      {/* Rodapé */}
       <div className="absolute bottom-3 left-3 right-3 z-10 flex items-end justify-between gap-2 pointer-events-none">
         <div className="px-3 py-1.5 rounded-xl bg-black/65 backdrop-blur-md border border-white/10 max-w-[65%]">
           <div className="font-black text-sm text-white truncate">

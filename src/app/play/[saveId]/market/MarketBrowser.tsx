@@ -175,6 +175,10 @@ export function MarketBrowser({
     return ovr <= 79 || (p.players.age <= 22 && pot >= ovr + 4)
   }
 
+  const sixMonthsLimit = addDaysISO(currentDate, 183)
+  const isBosmanEligible = (contractUntil?: string | null) =>
+    Boolean(contractUntil && contractUntil <= sixMonthsLimit)
+
   const getScoutState = (p: Player): 'PUBLIC' | 'HIDDEN' | 'SCOUTING' | 'READY' => {
     const rec = scoutRecords[p.player_id]
     if (rec) {
@@ -705,7 +709,7 @@ export function MarketBrowser({
                       pushFilters(1, { expiring: next })
                     }}
                   >
-                    ⏳ Fim de Contrato 2026
+                    ⏳ Pré-Contrato (Últimos 6m)
                   </Button>
                   <Button
                     type="button"
@@ -834,15 +838,23 @@ export function MarketBrowser({
                                   ✓ Olheiro
                                 </Badge>
                               )}
-                              {player.players.contract_until && player.players.contract_until <= '2026-12-31' && (
+                              {isBosmanEligible(player.players.contract_until) ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 border-emerald-400/50 bg-emerald-500/15 text-emerald-300 font-bold"
+                                  title={`Últimos 6 meses de contrato (${formatDateBR(player.players.contract_until)}) — Pré-contrato GRATUITO (€ 0) direto com o atleta!`}
+                                >
+                                  ✍️ Pré-Contrato (Grátis)
+                                </Badge>
+                              ) : player.players.contract_until && player.players.contract_until <= '2026-12-31' ? (
                                 <Badge
                                   variant="outline"
                                   className="text-[10px] px-1.5 py-0 border-amber-500/40 bg-amber-500/10 text-amber-300"
-                                  title={`Contrato expira em ${player.players.contract_until} — elegível para pré-contrato`}
+                                  title={`Contrato expira em ${formatDateBR(player.players.contract_until)} — pré-contrato libera nos últimos 6 meses`}
                                 >
                                   Fim de Contrato
                                 </Badge>
-                              )}
+                              ) : null}
                               {canAfford && (
                                 <Badge
                                   variant="outline"
@@ -1039,6 +1051,7 @@ export function MarketBrowser({
         <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           {negPlayer && negMoney && (() => {
             const scoutState = getScoutState(negPlayer)
+            const bosmanFree = isBosmanEligible(negPlayer.players.contract_until)
             const baseVal = getEffectivePrice(negPlayer.players.value)
             const askingMin = Math.round(baseVal * 1.12)
             const estWageEur = Number(negPlayer.players.wage || Math.max(15000, Math.round(baseVal * 0.015)))
@@ -1070,6 +1083,30 @@ export function MarketBrowser({
                 </DialogHeader>
 
                 <div className="space-y-3.5 py-1">
+                  {/* Banner Lei Bosman (Pré-Contrato Gratuito nos últimos 6 meses!) */}
+                  {bosmanFree && negResult?.status !== 'ACCEPTED' && (
+                    <div className="p-3.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="text-xs space-y-0.5">
+                        <div className="font-black text-emerald-300">
+                          ✍️ Lei Bosman Liberada — Últimos 6 meses de contrato!
+                        </div>
+                        <p className="text-emerald-100/90">
+                          O vínculo de {negPlayer.players.first_name} termina em{' '}
+                          <strong>{formatDateBR(negPlayer.players.contract_until)}</strong>. Você pode negociar direto com o atleta e trazê-lo de graça (taxa de transferência <strong>€ 0</strong>)!
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={negBusy}
+                        onClick={() => handleDeal('PRE_CONTRACT')}
+                        className="shrink-0 font-black bg-emerald-500 hover:bg-emerald-400 text-black"
+                      >
+                        Assinar Pré-Contrato (GRÁTIS)
+                      </Button>
+                    </div>
+                  )}
+
                   {/* Dossiê do Olheiro (se já observado ou valor público) */}
                   {scoutState === 'READY' ? (
                     <div className="p-3 rounded-xl border border-sky-500/35 bg-sky-500/10 text-xs space-y-1.5">
@@ -1245,15 +1282,17 @@ export function MarketBrowser({
                       >
                         Empréstimo (15%)
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={negBusy}
-                        onClick={() => handleDeal('PRE_CONTRACT')}
-                        className="text-xs"
-                      >
-                        Pré-Contrato (8%)
-                      </Button>
+                      {bosmanFree && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={negBusy}
+                          onClick={() => handleDeal('PRE_CONTRACT')}
+                          className="text-xs border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/15 font-bold"
+                        >
+                          Pré-Contrato (GRÁTIS)
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="secondary"

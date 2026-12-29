@@ -1,7 +1,7 @@
 import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { getClubCurrency } from '@/lib/formatters'
+import { addDaysISO, getClubCurrency } from '@/lib/formatters'
 import { MarketBrowser } from './MarketBrowser'
 import { IncomingOffers } from './IncomingOffers'
 
@@ -131,7 +131,8 @@ export default async function MarketPage({
     marketQuery = marketQuery.lte('players.value', capEur)
   }
   if (expiring) {
-    marketQuery = marketQuery.lte('players.contract_until', '2026-12-31')
+    const sixMonthsLimit = addDaysISO((save as any).current_date || '2026-01-01', 183)
+    marketQuery = marketQuery.lte('players.contract_until', sixMonthsLimit)
   }
 
   // Ordenação selecionada pelo usuário

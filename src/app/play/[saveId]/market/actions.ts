@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
 import { buyPlayerSchema, uuidSchema } from '@/lib/validation/schemas'
+import { addDaysISO, formatDateBR } from '@/lib/formatters'
 import { z } from 'zod'
 
 /**
@@ -323,25 +324,86 @@ export async function acquirePlayerDealAction(
   try {
     const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
     if (!parsed.success) return { error: 'Dados inválidos.' }
-    const { supabase } = await requireAuthenticatedUser()
+    const { supabase, user } = await requireAuthenticatedUser()
+    const save = await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
+
     const { data: mgr } = await supabase
       .from('managers')
-      .select('club_id')
+      .select('club_id, clubs(name)')
       .eq('save_id', parsed.data.saveId)
       .maybeSingle()
-    if (mgr?.club_id) {
-      const { data: sc } = await supabase
-        .from('save_clubs')
-        .select('transfer_ban_level')
-        .eq('save_id', parsed.data.saveId)
-        .eq('club_id', mgr.club_id)
-        .maybeSingle()
-      if (Number((sc as any)?.transfer_ban_level || 0) >= 1) {
-        return {
-          error: `TRANSFER BAN ATIVO (Nível ${(sc as any).transfer_ban_level}): proibido contratar ou emprestar jogadores até quitar a dívida com o Onze Capital Bank.`,
-        }
+
+    if (!mgr?.club_id) return { error: 'Clube do treinador não encontrado.' }
+
+    const { data: sc } = await supabase
+      .from('save_clubs')
+      .select('transfer_ban_level')
+      .eq('save_id', parsed.data.saveId)
+      .eq('club_id', mgr.club_id)
+      .maybeSingle()
+
+    if (Number((sc as any)?.transfer_ban_level || 0) >= 1) {
+      return {
+        error: `TRANSFER BAN ATIVO (Nível ${(sc as any).transfer_ban_level}): proibido contratar ou emprestar jogadores até quitar a dívida com o Onze Capital Bank.`,
       }
     }
+
+    // LEI BOSMAN (FIFA): Pré-contrato GRATUITO (€ 0) direto com o jogador nos últimos 6 meses de contrato!
+    if (dealType === 'PRE_CONTRACT') {
+      const { data: sp } = await supabase
+        .from('save_players')
+        .select('player_id, club_id, players(first_name, last_name, contract_until), clubs!club_id(name)')
+        .eq('save_id', save.id)
+        .eq('player_id', parsed.data.playerId)
+        .maybeSingle()
+
+      if (!sp) return { error: 'Jogador não encontrado nesta carreira.' }
+      if (sp.club_id === mgr.club_id) return { error: 'Este jogador já pertence ao seu elenco.' }
+
+      const pInfo: any = Array.isArray(sp.players) ? sp.players[0] : sp.players
+      const oldClub: any = Array.isArray(sp.clubs) ? sp.clubs[0] : sp.clubs
+      const myClub: any = Array.isArray(mgr.clubs) ? mgr.clubs[0] : mgr.clubs
+      const contractUntil: string | null = pInfo?.contract_until || null
+      const sixMonthsLimit = addDaysISO(save.current_date || '2026-01-01', 183)
+
+      if (!contractUntil || contractUntil > sixMonthsLimit) {
+        return {
+          error: `Pela regra da FIFA (Lei Bosman), o pré-contrato gratuito só é permitido nos últimos 6 meses do vínculo${
+            contractUntil ? ` (contrato atual vai até ${formatDateBR(contractUntil)})` : ''
+          }. Negocie diretamente com o clube atual!`,
+        }
+      }
+
+      const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
+
+      await Promise.all([
+        supabase
+          .from('save_players')
+          .update({ club_id: mgr.club_id, squad_status: 'RESERVE', morale: 95 })
+          .eq('save_id', save.id)
+          .eq('player_id', parsed.data.playerId),
+        supabase.from('save_finances_ledger').insert({
+          save_id: save.id,
+          club_id: mgr.club_id,
+          entry_date: save.current_date,
+          category: 'TRANSFERS',
+          amount: 0,
+          description: `Pré-contrato gratuito (Lei Bosman): ${playerName} (ex-${oldClub?.name || 'Clube'}) — Taxa € 0`,
+        }),
+        supabase.from('save_news_events').insert({
+          save_id: save.id,
+          event_date: save.current_date,
+          category: 'TRANSFER',
+          title: `Lei Bosman: ${playerName} assina de graça com o ${myClub?.name || 'seu clube'}!`,
+          body: `Nos últimos 6 meses de contrato com o ${oldClub?.name || 'clube anterior'} (vínculo até ${formatDateBR(contractUntil)}), ${playerName} aceitou a proposta direta de pré-contrato e chega sem custos de transferência (€ 0)!`,
+        }),
+      ])
+
+      revalidatePath(`/play/${save.id}`, 'layout')
+      return { success: true, playerName, fee: 0 }
+    }
+
+    // Empréstimo continua usando a RPC padrão
     const { data, error } = await supabase.rpc('acquire_player_deal', {
       p_save_id: parsed.data.saveId,
       p_player_id: parsed.data.playerId,

@@ -147,6 +147,47 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
         </Card>
       </div>
 
+      {/* Semáforo Oficial do Fair Play Financeiro (FFP / PSR 2026) */}
+      {(() => {
+        const annualWage = monthlyWageBill * 12
+        const ffpCap = Math.max(10_000_000, balance * 0.85 + Number((clubState as any)?.sponsor_annual_eur || 0) * 1.5)
+        const ratio = Math.min(130, Math.round((annualWage / Math.max(1, ffpCap)) * 100))
+        const ffpStatus =
+          ratio <= 70
+            ? { label: 'REGULAR (Conformidade FFP)', cls: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300', bar: 'bg-emerald-500' }
+            : ratio <= 95
+            ? { label: 'ALERTA FFP / PSR', cls: 'border-amber-500/40 bg-amber-500/10 text-amber-300', bar: 'bg-amber-500' }
+            : { label: 'RISCO DE SANÇÃO FFP / PSR', cls: 'border-destructive/50 bg-destructive/15 text-destructive', bar: 'bg-destructive' }
+
+        return (
+          <Card className={`border ${ffpStatus.cls}`}>
+            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="font-black text-[10px]">
+                    FAIR PLAY FINANCEIRO (FFP / PSR 2026)
+                  </Badge>
+                  <span className="font-black text-xs">{ffpStatus.label}</span>
+                </div>
+                <p className="text-xs opacity-85">
+                  Folha anual projetada: <strong>{formatMoneyFromEUR(annualWage, userCurrency)}</strong> ({ratio}% do teto sustentável do clube).
+                </p>
+              </div>
+              <div className="w-full sm:w-52 space-y-1">
+                <div className="h-2.5 rounded-full bg-black/30 overflow-hidden">
+                  <div className={`h-full transition-all ${ffpStatus.bar}`} style={{ width: `${Math.min(100, ratio)}%` }} />
+                </div>
+                <div className="flex justify-between text-[10px] opacity-75">
+                  <span>0%</span>
+                  <span>Limite 70%</span>
+                  <span>100%</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )
+      })()}
+
       <BankLoanPanel
         saveId={saveId}
         currency={userCurrency}

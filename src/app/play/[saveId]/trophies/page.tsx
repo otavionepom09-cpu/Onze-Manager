@@ -6,6 +6,8 @@ import { Award, CalendarClock, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { ShareCareerButton } from '@/components/domain/ShareCareerButton'
+import { NATIONAL_TOURNAMENTS } from '@/lib/constants/nationalTeams'
 import { generateSeasonAwardsAction } from '../actions'
 
 export default async function TrophiesPage({ params }: { params: Promise<{ saveId: string }> }) {
@@ -15,12 +17,14 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, current_date, current_season, managers!inner(club_id)')
+    .select('id, current_date, current_season, managers!inner(name, club_id, clubs(name))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
 
   if (!save) redirect('/saves')
+  const mgr: any = (save as any).managers?.[0]
+  const mgrClub = Array.isArray(mgr?.clubs) ? mgr.clubs[0] : mgr?.clubs
 
   const currentDate = save.current_date || '2026-01-01'
   const currentYear = Number(currentDate.slice(0, 4)) || 2026
@@ -69,9 +73,19 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
     : currentSeason
   const nextCeremonyDateBR = `03/01/${nextCeremonySeason + 1}`
 
+  // Adiciona os 9 Troféus Oficiais de Seleções (Masculino & Feminino) no topo da galeria
+  const nationalCompCards = NATIONAL_TOURNAMENTS.map((nt) => ({
+    id: nt.id,
+    name: nt.name,
+    slug: nt.slug,
+    scope: nt.gender === 'WOMEN' ? 'SELEÇÃO FEMININA' : 'SELEÇÃO MASCULINA',
+    reputation: nt.reputation,
+    countries: { name: nt.confederation === 'WORLD' ? 'FIFA' : nt.confederation },
+  }))
+
   // Deduplica competições redundantes (ex: UEFA Champions League rep 98 sem slug, Copa Libertadores da América)
   const seenNames = new Set<string>()
-  const uniqueCompetitions = (competitions || []).filter((comp: any) => {
+  const uniqueCompetitions = [...nationalCompCards, ...(competitions || [])].filter((comp: any) => {
     const n = String(comp.name || '').toLowerCase()
     if (n === 'campeonato estadual' || n === 'supercopa nacional') return false
     const canonical = n
@@ -109,9 +123,17 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
             Taças oficiais nacionais, estaduais, continentais e mundiais com histórico detalhado por clube e ano.
           </p>
         </div>
-        <Badge variant="outline" className="text-amber-300 border-amber-400/50 bg-amber-500/10 px-4 py-1.5 text-sm font-black w-fit">
-          Total na Carreira: {totalTitles} {totalTitles === 1 ? 'Título' : 'Títulos'}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <ShareCareerButton
+            clubName={mgrClub?.name || 'Meu Clube'}
+            managerName={mgr?.name || 'Treinador'}
+            seasonYear={currentSeason}
+            titlesCount={totalTitles}
+          />
+          <Badge variant="outline" className="text-amber-300 border-amber-400/50 bg-amber-500/10 px-4 py-1.5 text-sm font-black w-fit">
+            Total na Carreira: {totalTitles} {totalTitles === 1 ? 'Título' : 'Títulos'}
+          </Badge>
+        </div>
       </div>
 
       {/* Cerimônia de Prêmios da Temporada (Bola de Ouro) — 03 de Janeiro do ano seguinte */}

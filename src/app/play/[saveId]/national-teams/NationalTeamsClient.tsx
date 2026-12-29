@@ -1,0 +1,648 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Flag,
+  Globe2,
+  HeartPulse,
+  Play,
+  RefreshCw,
+  Shield,
+  Trophy,
+  UserPlus,
+  Users,
+} from 'lucide-react'
+import { CountryFlag } from '@/components/domain/CountryFlag'
+import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
+import { ChampionCelebrationModal } from '@/components/domain/ChampionCelebrationModal'
+import {
+  getWomenSquadForCountry,
+  NATIONAL_TEAMS,
+  NATIONAL_TOURNAMENTS,
+  type GenderCategory,
+  type NationalTournament,
+} from '@/lib/constants/nationalTeams'
+import { useLocale } from '@/components/i18n/LocaleProvider'
+import { getLocalizedPosition } from '@/lib/i18n/positions'
+import { useToast } from '@/components/ui/ToastProvider'
+import { recordNationalTitleAction } from './actions'
+
+interface NatPlayer {
+  id: string
+  name: string
+  pos: string
+  age: number
+  ovr: number
+}
+
+interface ActiveJob {
+  countryCode: string
+  gender: GenderCategory
+}
+
+interface MatchLogRow {
+  round: string
+  opponentCode: string
+  opponentName: string
+  score: string
+  won: boolean
+  penalties?: string
+}
+
+export function NationalTeamsClient({
+  saveId,
+  managerName,
+  managerRep,
+  clubName,
+  clubCountryCode,
+  currentSeason,
+  menPoolByCountry,
+}: {
+  saveId: string
+  managerName: string
+  managerRep: number
+  clubName: string
+  clubCountryCode: string
+  currentSeason: number
+  menPoolByCountry: Record<string, NatPlayer[]>
+}) {
+  const { locale } = useLocale()
+  const toast = useToast()
+  const storageKey = `onze_national_job_${saveId}`
+
+  const [genderFilter, setGenderFilter] = useState<GenderCategory>('MEN')
+  const [activeJob, setActiveJob] = useState<ActiveJob | null>(null)
+  const [calledUpIds, setCalledUpIds] = useState<string[]>([])
+  const [injuredId, setInjuredId] = useState<string | null>(null)
+  const [injuryReason, setInjuryReason] = useState<string>('')
+
+  // Estado do torneio ativo
+  const [activeTournament, setActiveTournament] = useState<NationalTournament | null>(null)
+  const [roundIdx, setRoundIdx] = useState(0)
+  const [matchLog, setMatchLog] = useState<MatchLogRow[]>([])
+  const [tournamentEnded, setTournamentEnded] = useState<'WON' | 'ELIMINATED' | null>(null)
+  const [championModal, setChampionModal] = useState<{
+    tournamentName: string
+    tournamentSlug: string
+    summary: string
+  } | null>(null)
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed?.countryCode && (parsed?.gender === 'MEN' || parsed?.gender === 'WOMEN')) {
+          setActiveJob(parsed)
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [storageKey])
+
+  const teamInfo = useMemo(
+    () => (activeJob ? NATIONAL_TEAMS.find((t) => t.code === activeJob.countryCode) || null : null),
+    [activeJob]
+  )
+
+  const fullPool: NatPlayer[] = useMemo(() => {
+    if (!activeJob) return []
+    if (activeJob.gender === 'WOMEN') {
+      return getWomenSquadForCountry(activeJob.countryCode)
+    }
+    const dbPool = menPoolByCountry[activeJob.countryCode] || []
+    if (dbPool.length >= 16) return dbPool
+    // Fallback complementar se o país tiver poucos jogadores com OVR >= 70
+    return dbPool
+  }, [activeJob, menPoolByCountry])
+
+  // Auto-convoca os 23 melhores quando assume uma seleção
+  useEffect(() => {
+    if (!activeJob || fullPool.length === 0) return
+    setCalledUpIds(fullPool.slice(0, Math.min(23, fullPool.length)).map((p) => p.id))
+    setInjuredId(null)
+    setInjuryReason('')
+    setActiveTournament(null)
+    setMatchLog([])
+    setTournamentEnded(null)
+  }, [activeJob, fullPool])
+
+  const handleAcceptJob = (countryCode: string, gender: GenderCategory) => {
+    const job: ActiveJob = { countryCode, gender }
+    setActiveJob(job)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(job))
+    } catch {
+      // ignore
+    }
+    const team = NATIONAL_TEAMS.find((t) => t.code === countryCode)
+    toast.success(
+      `Você assumiu a Seleção ${team?.name || countryCode} (${gender === 'WOMEN' ? 'Feminina' : 'Masculina'}) mantendo o comando do ${clubName}!`,
+      'Comando Simultâneo Ativo'
+    )
+  }
+
+  const handleResignNational = () => {
+    setActiveJob(null)
+    setActiveTournament(null)
+    try {
+      localStorage.removeItem(storageKey)
+    } catch {
+      // ignore
+    }
+    toast.info('Você deixou o comando da Seleção Nacional e segue focado no seu clube.')
+  }
+
+  const calledUpPlayers = useMemo(
+    () => fullPool.filter((p) => calledUpIds.includes(p.id)),
+    [fullPool, calledUpIds]
+  )
+  const standbyPlayers = useMemo(
+    () => fullPool.filter((p) => !calledUpIds.includes(p.id) && p.id !== injuredId),
+    [fullPool, calledUpIds, injuredId]
+  )
+
+  const avgSquadOvr = useMemo(() => {
+    const healthy = calledUpPlayers.filter((p) => p.id !== injuredId)
+    if (healthy.length === 0) return 75
+    return Math.round(healthy.reduce((acc, p) => acc + p.ovr, 0) / healthy.length)
+  }, [calledUpPlayers, injuredId])
+
+  const toggleCallUp = (playerId: string) => {
+    if (playerId === injuredId) return
+    if (calledUpIds.includes(playerId)) {
+      setCalledUpIds((prev) => prev.filter((id) => id !== playerId))
+    } else {
+      if (calledUpIds.length >= 23) {
+        toast.info('A lista oficial da FIFA permite no máximo 23 convocados. Remova alguém antes.')
+        return
+      }
+      setCalledUpIds((prev) => [...prev, playerId])
+    }
+  }
+
+  const handleReplaceInjured = (replacementId: string) => {
+    if (!injuredId) return
+    const rep = fullPool.find((p) => p.id === replacementId)
+    setCalledUpIds((prev) => [...prev.filter((id) => id !== injuredId), replacementId])
+    setInjuredId(null)
+    setInjuryReason('')
+    toast.success(`${rep?.name || 'Atleta'} convocado(a) para a vaga do atleta cortado por lesão!`, 'Corte Médico Reposto')
+  }
+
+  const startTournament = (t: NationalTournament) => {
+    if (calledUpPlayers.length < 11) {
+      toast.error('Convoque pelo menos 11 atletas antes de iniciar o torneio!')
+      return
+    }
+    setActiveTournament(t)
+    setRoundIdx(0)
+    setMatchLog([])
+    setTournamentEnded(null)
+
+    // Realismo FIFA: chance de 45% de perder 1 atleta convocado por lesão na véspera da Data FIFA!
+    if (calledUpPlayers.length > 12 && Math.random() < 0.45) {
+      const victim = calledUpPlayers[Math.floor(Math.random() * Math.min(11, calledUpPlayers.length))]
+      const reasons = [
+        'Estiramento muscular na coxa (21 dias)',
+        'Entorse no tornozelo em treino pelo clube (18 dias)',
+        'Lesão na panturrilha antes da apresentação (15 dias)',
+      ]
+      setInjuredId(victim.id)
+      setInjuryReason(reasons[Math.floor(Math.random() * reasons.length)])
+      toast.error(
+        `${victim.name} se lesionou antes da estreia e foi cortado(a)! Convoque um substituto na lista.`,
+        '🚨 Corte Médico na Seleção'
+      )
+    }
+  }
+
+  const handlePlayNextRound = async () => {
+    if (!activeTournament || !activeJob || !teamInfo) return
+    if (injuredId) {
+      toast.error('Você tem um atleta cortado por lesão! Convoque um substituto antes de entrar em campo.')
+      return
+    }
+
+    const roundName = activeTournament.rounds[roundIdx]
+    const candidates = NATIONAL_TEAMS.filter((n) => {
+      if (n.code === activeJob.countryCode) return false
+      if (activeTournament.confederation === 'CONMEBOL') return n.confederation === 'CONMEBOL'
+      if (activeTournament.confederation === 'UEFA') return n.confederation === 'UEFA'
+      return true
+    })
+    const opp = candidates[Math.floor(Math.random() * candidates.length)] || NATIONAL_TEAMS[0]
+    const oppStr = activeJob.gender === 'WOMEN' ? opp.womenRep : opp.menRep
+    const myStr = avgSquadOvr + (activeJob.gender === 'WOMEN' ? 4 : 2)
+
+    const diff = myStr - oppStr
+    const myGoals = Math.max(0, Math.round(1.35 + diff * 0.055 + (Math.random() * 2.2 - 0.8)))
+    const oppGoals = Math.max(0, Math.round(1.15 - diff * 0.045 + (Math.random() * 2.2 - 0.8)))
+
+    let won = myGoals > oppGoals
+    let penalties: string | undefined
+    if (myGoals === oppGoals) {
+      const myPen = 4 + (Math.random() < 0.55 + diff * 0.01 ? 1 : 0)
+      const oppPen = myPen === 5 ? (Math.random() < 0.35 ? 4 : 3) : 5
+      won = myPen > oppPen
+      penalties = `${myPen}–${oppPen} pên.`
+    }
+
+    const row: MatchLogRow = {
+      round: roundName,
+      opponentCode: opp.code,
+      opponentName: opp.name,
+      score: `${myGoals} x ${oppGoals}`,
+      won,
+      penalties,
+    }
+
+    setMatchLog((prev) => [...prev, row])
+
+    if (!won) {
+      setTournamentEnded('ELIMINATED')
+      toast.error(
+        `Eliminação na ${roundName} diante de ${opp.name} (${row.score}${penalties ? ` · ${penalties}` : ''}).`,
+        activeTournament.name
+      )
+      return
+    }
+
+    const isFinal = roundIdx >= activeTournament.rounds.length - 1
+    if (isFinal) {
+      setTournamentEnded('WON')
+      await recordNationalTitleAction({
+        saveId,
+        teamName: teamInfo.name,
+        gender: activeJob.gender,
+        tournamentName: activeTournament.name,
+        finalScore: `${row.score}${penalties ? ` (${penalties})` : ''}`,
+        opponentName: opp.name,
+      })
+      setChampionModal({
+        tournamentName: activeTournament.name,
+        tournamentSlug: activeTournament.slug,
+        summary: `Vitória épica na Grande Final contra ${opp.name} (${row.score}${penalties ? ` · ${penalties}` : ''})! Taça registrada na sua Galeria de Troféus.`,
+      })
+    } else {
+      setRoundIdx((r) => r + 1)
+      toast.success(
+        `Classificado! ${teamInfo.name} ${row.score} ${opp.name}${penalties ? ` (${penalties})` : ''}.`,
+        `${roundName} vencida`
+      )
+    }
+  }
+
+  const eligibleTournaments = useMemo(() => {
+    if (!activeJob || !teamInfo) return []
+    return NATIONAL_TOURNAMENTS.filter((t) => {
+      if (t.gender !== activeJob.gender) return false
+      if (t.confederation === 'WORLD') return true
+      return t.confederation === teamInfo.confederation
+    })
+  }, [activeJob, teamInfo])
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
+            <Flag className="h-7 w-7 text-primary" />
+            Seleções Nacionais (Masculino &amp; Feminino)
+          </h2>
+          <p className="text-muted-foreground mt-1">
+            Comande o <strong>{clubName}</strong> e uma Seleção Nacional simultaneamente — Copa do Mundo 2026, Copa América, Euro, Nations League e Confederações.
+          </p>
+        </div>
+
+        {activeJob && teamInfo && (
+          <div className="flex items-center gap-3 p-3 rounded-xl border border-primary/40 bg-primary/10">
+            <CountryFlag code={teamInfo.code} className="w-9 h-6" />
+            <div>
+              <div className="text-xs font-black text-primary uppercase">
+                Seleção {activeJob.gender === 'WOMEN' ? 'Feminina' : 'Masculina'}
+              </div>
+              <div className="font-bold text-sm">{teamInfo.name}</div>
+            </div>
+            <Button size="sm" variant="ghost" onClick={handleResignNational} className="text-xs ml-2">
+              Deixar Seleção
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Se ainda não comanda seleção: Propostas das Federações (Masculino & Feminino) */}
+      {!activeJob ? (
+        <Card className="bg-card/40 border-border">
+          <CardHeader>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Globe2 className="h-5 w-5 text-primary" />
+                  Convites de Seleções Nacionais
+                </CardTitle>
+                <CardDescription>
+                  Escolha entre seleções Masculinas ou Femininas — você mantém seu cargo no {clubName} normalmente.
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border">
+                <Button
+                  size="sm"
+                  variant={genderFilter === 'MEN' ? 'default' : 'ghost'}
+                  onClick={() => setGenderFilter('MEN')}
+                  className="text-xs font-bold"
+                >
+                  Seleções Masculinas
+                </Button>
+                <Button
+                  size="sm"
+                  variant={genderFilter === 'WOMEN' ? 'default' : 'ghost'}
+                  onClick={() => setGenderFilter('WOMEN')}
+                  className="text-xs font-bold"
+                >
+                  Seleções Femininas
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {NATIONAL_TEAMS.map((team) => {
+              const rep = genderFilter === 'WOMEN' ? team.womenRep : team.menRep
+              const isHomeNation = team.code === clubCountryCode
+              return (
+                <div
+                  key={`${team.code}-${genderFilter}`}
+                  className={`p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all ${
+                    isHomeNation
+                      ? 'border-primary/50 bg-primary/10'
+                      : 'border-border bg-background/40 hover:border-primary/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <CountryFlag code={team.code} className="w-10 h-7" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm truncate">{team.name}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {team.confederation} • Força {rep}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>{genderFilter === 'WOMEN' ? 'Futebol Feminino' : 'Futebol Masculino'}</span>
+                    {isHomeNation && (
+                      <Badge variant="outline" className="text-[9px] border-primary/50 text-primary">
+                        Seu País
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full font-bold text-xs"
+                    onClick={() => handleAcceptJob(team.code, genderFilter)}
+                  >
+                    Assumir Seleção
+                  </Button>
+                </div>
+              )
+            })}
+          </CardContent>
+        </Card>
+      ) : (
+        <Tabs defaultValue="tournaments" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="tournaments" className="gap-1.5">
+              <Trophy className="h-4 w-4" /> Competições &amp; Copa 2026
+            </TabsTrigger>
+            <TabsTrigger value="callup" className="gap-1.5">
+              <Users className="h-4 w-4" /> Convocação ({calledUpPlayers.length}/23)
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Alerta de Corte por Lesão (visível em qualquer aba!) */}
+          {injuredId && (() => {
+            const injuredPlayer = fullPool.find((p) => p.id === injuredId)
+            return (
+              <Card className="border-destructive/50 bg-destructive/15">
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-black text-sm text-destructive">
+                        CORTE MÉDICO NA SELEÇÃO: {injuredPlayer?.name}
+                      </div>
+                      <p className="text-xs text-foreground/90 mt-0.5">
+                        Diagnóstico: <strong>{injuryReason}</strong>. Selecione um substituto da lista de suplentes abaixo antes de entrar em campo!
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {standbyPlayers.slice(0, 6).map((sub) => (
+                      <Button
+                        key={sub.id}
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleReplaceInjured(sub.id)}
+                        className="text-xs gap-1.5 font-bold"
+                      >
+                        <UserPlus className="h-3.5 w-3.5 text-emerald-400" />
+                        Convocar {sub.name} ({getLocalizedPosition(sub.pos, locale)} · {sub.ovr})
+                      </Button>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })()}
+
+          {/* ABA 1: COMPETIÇÕES OFICIAIS DE SELEÇÕES */}
+          <TabsContent value="tournaments" className="space-y-5">
+            {activeTournament ? (
+              <Card className="bg-card/50 border-primary/35">
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <TrophyIllustration
+                      slug={activeTournament.slug}
+                      name={activeTournament.name}
+                      className="w-16 h-16 shrink-0"
+                    />
+                    <div>
+                      <Badge variant="outline" className="text-[10px] text-primary border-primary/40 mb-1">
+                        {activeJob.gender === 'WOMEN' ? 'SELEÇÃO FEMININA' : 'SELEÇÃO MASCULINA'} • {currentSeason}
+                      </Badge>
+                      <CardTitle className="text-xl">{activeTournament.name}</CardTitle>
+                      <CardDescription>
+                        Força da sua convocação: <strong className="text-primary">{avgSquadOvr} OVR</strong> •{' '}
+                        {tournamentEnded === 'WON'
+                          ? 'CAMPEÃO!'
+                          : tournamentEnded === 'ELIMINATED'
+                          ? 'Torneio encerrado'
+                          : `Próxima fase: ${activeTournament.rounds[roundIdx]}`}
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!tournamentEnded ? (
+                      <Button
+                        size="lg"
+                        onClick={handlePlayNextRound}
+                        disabled={Boolean(injuredId)}
+                        className="font-black gap-2"
+                      >
+                        <Play className="h-4 w-4" />
+                        Jogar {activeTournament.rounds[roundIdx]}
+                      </Button>
+                    ) : (
+                      <Button variant="outline" onClick={() => setActiveTournament(null)} className="gap-1.5">
+                        <RefreshCw className="h-4 w-4" /> Escolher Outro Torneio
+                      </Button>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2.5">
+                  {matchLog.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Tudo pronto para a estreia na <strong>{activeTournament.rounds[0]}</strong>!
+                    </p>
+                  ) : (
+                    matchLog.map((m, idx) => (
+                      <div
+                        key={idx}
+                        className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-sm ${
+                          m.won
+                            ? 'border-emerald-500/35 bg-emerald-500/10'
+                            : 'border-destructive/40 bg-destructive/10'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Badge variant="outline" className="text-[10px]">
+                            {m.round}
+                          </Badge>
+                          <CountryFlag code={teamInfo?.code} className="w-5 h-3.5" />
+                          <span className="font-bold">{teamInfo?.name}</span>
+                          <span className="font-black text-base px-1">{m.score}</span>
+                          <span className="font-bold">{m.opponentName}</span>
+                          <CountryFlag code={m.opponentCode} className="w-5 h-3.5" />
+                          {m.penalties && (
+                            <span className="text-xs text-amber-300 font-bold">({m.penalties})</span>
+                          )}
+                        </div>
+                        <Badge variant={m.won ? 'default' : 'destructive'}>
+                          {m.won ? 'Vitória' : 'Eliminado'}
+                        </Badge>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {eligibleTournaments.map((t) => (
+                  <Card key={t.id} className="bg-card/40 border-border hover:border-primary/40 transition-all">
+                    <CardContent className="p-5 flex flex-col justify-between h-full gap-4">
+                      <div className="flex items-start gap-4">
+                        <TrophyIllustration slug={t.slug} name={t.name} className="w-16 h-16 shrink-0" />
+                        <div className="space-y-1">
+                          <Badge variant="outline" className="text-[10px]">
+                            {t.gender === 'WOMEN' ? 'Feminino' : 'Masculino'} • Rep. {t.reputation}
+                          </Badge>
+                          <div className="font-black text-base leading-tight">{t.name}</div>
+                          <p className="text-xs text-muted-foreground">{t.description}</p>
+                        </div>
+                      </div>
+                      <Button onClick={() => startTournament(t)} className="w-full font-bold gap-1.5">
+                        <Play className="h-3.5 w-3.5" /> Disputar Torneio ({currentSeason})
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ABA 2: CONVOCAÇÃO OFICIAL (23 ATLETAS REAIS) */}
+          <TabsContent value="callup" className="space-y-4">
+            <Card className="bg-card/40 border-border">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <Shield className="h-5 w-5 text-primary" />
+                    Lista de Convocados — {teamInfo?.name} ({activeJob.gender === 'WOMEN' ? 'Feminina' : 'Masculina'})
+                  </span>
+                  <Badge variant="outline" className="text-primary font-black">
+                    Média {avgSquadOvr} OVR • {calledUpPlayers.length}/23
+                  </Badge>
+                </CardTitle>
+                <CardDescription>
+                  Clique em qualquer atleta para convocar ou liberar da lista oficial da Data FIFA.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {fullPool.map((p) => {
+                  const isCalled = calledUpIds.includes(p.id)
+                  const isInj = p.id === injuredId
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={isInj}
+                      onClick={() => toggleCallUp(p.id)}
+                      className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
+                        isInj
+                          ? 'border-destructive/50 bg-destructive/15 opacity-70 cursor-not-allowed'
+                          : isCalled
+                          ? 'border-primary/50 bg-primary/10'
+                          : 'border-border bg-background/40 hover:border-primary/30'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Badge variant="outline" className="w-10 justify-center text-[10px] font-black">
+                          {getLocalizedPosition(p.pos, locale)}
+                        </Badge>
+                        <div className="min-w-0">
+                          <div className="font-bold text-xs truncate">{p.name}</div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {isInj ? '🏥 Cortado por lesão' : `${p.age} anos`}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-black text-sm text-primary">{p.ovr}</span>
+                        {isInj ? (
+                          <HeartPulse className="h-4 w-4 text-destructive" />
+                        ) : isCalled ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        ) : null}
+                      </div>
+                    </button>
+                  )
+                })}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {/* Modal Cinematográfico de Campeão da Seleção */}
+      {championModal && teamInfo && activeJob && (
+        <ChampionCelebrationModal
+          open={true}
+          onClose={() => setChampionModal(null)}
+          teamName={`Seleção ${teamInfo.name}`}
+          managerName={managerName}
+          competitionName={championModal.tournamentName}
+          competitionSlug={championModal.tournamentSlug}
+          seasonYear={currentSeason}
+          countryCode={teamInfo.code}
+          summaryLine={championModal.summary}
+        />
+      )}
+    </div>
+  )
+}

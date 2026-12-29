@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, GraduationCap, History, Home, Landmark, Menu, Newspaper, Shield, Smartphone, Trophy, Users, X } from 'lucide-react'
+import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, Flag, GraduationCap, History, Home, Landmark, Menu, Newspaper, Shield, Smartphone, Trophy, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
 import { useLocale } from '@/components/i18n/LocaleProvider'
@@ -83,6 +83,12 @@ export function GameShell({
       label: t('nav.competitions'),
       icon: Trophy,
       active: pathname.startsWith(`/play/${saveId}/competitions`),
+    },
+    {
+      href: `/play/${saveId}/national-teams`,
+      label: 'Seleções (Copa 2026)',
+      icon: Flag,
+      active: pathname.startsWith(`/play/${saveId}/national-teams`),
     },
     {
       href: `/play/${saveId}/market`,

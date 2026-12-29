@@ -185,15 +185,61 @@ export function TrophyIllustration({
     s.includes('champions') ||
     s.includes('libertadores') ||
     s.includes('world') ||
+    s.includes('copa-do-mundo') ||
+    s.includes('confederacoes') ||
+    s.includes('finalissima') ||
     s.includes('serie-a') ||
     s.includes('premier') ||
     s.includes('laliga')
 
-  const primary = isGold ? '#facc15' : '#cbd5e1'
-  const secondary = isGold ? '#ca8a04' : '#64748b'
+  const isNationalTrophy =
+    s.includes('fifa-world-cup') ||
+    s.includes('fifa-womens-world-cup') ||
+    s.includes('copa-america') ||
+    s.includes('uefa-euro') ||
+    s.includes('uefa-nations-league') ||
+    s.includes('copa-das-confederacoes') ||
+    s.includes('finalissima')
+
+  const primary = isGold ? '#facc15' : '#e2e8f0'
+  const secondary = isGold ? '#b45309' : '#64748b'
+
+  if (isNationalTrophy) {
+    return (
+      <div className={`${className} relative rounded-2xl bg-gradient-to-b from-amber-50 to-slate-100 border border-amber-300/70 p-2 flex items-center justify-center shadow-md`}>
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-sm" aria-hidden="true">
+          <defs>
+            <linearGradient id={`nat-${slug}`} x1="16" y1="6" x2="48" y2="58" gradientUnits="userSpaceOnUse">
+              <stop stopColor={isGold ? '#fde047' : '#f1f5f9'} />
+              <stop offset="0.55" stopColor={isGold ? '#eab308' : '#cbd5e1'} />
+              <stop offset="1" stopColor={isGold ? '#92400e' : '#475569'} />
+            </linearGradient>
+          </defs>
+          {s.includes('world-cup') ? (
+            <>
+              <circle cx="32" cy="18" r="11" fill={`url(#nat-${slug})`} />
+              <path d="M23 18C26 14 38 14 41 18" stroke="#fef9c3" strokeWidth="1.6" />
+              <path d="M26 27C25 36 27 42 25 49H39C37 42 39 36 38 27" fill={`url(#nat-${slug})`} />
+              <rect x="20" y="49" width="24" height="5" rx="2" fill="#065f46" />
+              <rect x="18" y="54" width="28" height="4" rx="1.5" fill={secondary} />
+            </>
+          ) : (
+            <>
+              <path d="M16 14H8C8 26 13 32 20 33" stroke={`url(#nat-${slug})`} strokeWidth="3.5" strokeLinecap="round" />
+              <path d="M48 14H56C56 26 51 32 44 33" stroke={`url(#nat-${slug})`} strokeWidth="3.5" strokeLinecap="round" />
+              <path d="M17 10H47V24C47 34 40 41 32 41C24 41 17 34 17 24V10Z" fill={`url(#nat-${slug})`} />
+              <rect x="29" y="41" width="6" height="9" fill={secondary} />
+              <path d="M19 50H45L47 57H17L19 50Z" fill={`url(#nat-${slug})`} />
+              <circle cx="32" cy="23" r="5" fill="#0f172a" fillOpacity="0.22" />
+            </>
+          )}
+        </svg>
+      </div>
+    )
+  }
 
   return (
-    <div className={`${className} rounded-2xl bg-gradient-to-b from-white/[0.08] to-black/50 border border-white/10 p-2 flex items-center justify-center`}>
+    <div className={`${className} rounded-2xl bg-gradient-to-b from-white to-slate-100 border border-white/80 p-2 flex items-center justify-center shadow-md`}>
       <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full" aria-hidden="true">
         <defs>
           <linearGradient id={`grad-${slug}`} x1="16" y1="8" x2="48" y2="56" gradientUnits="userSpaceOnUse">

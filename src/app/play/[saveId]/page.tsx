@@ -31,6 +31,8 @@ import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatt
 import { StadiumCard } from './StadiumCard'
 import { PressConferenceCard } from './PressConferenceCard'
 import { ManagerOnboardingGuide } from './ManagerOnboardingGuide'
+import { EarlyChampionBanner, type ClinchedTitleInfo } from './EarlyChampionBanner'
+import { ShareCareerButton } from '@/components/domain/ShareCareerButton'
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -353,8 +355,70 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
     })
   }
 
+  // Detector de Título Antecipado na Liga (ex: faltando rodadas, 2º colocado não pode mais alcançar!)
+  // OU Final de Copa/Continental/Estadual vencida nesta temporada
+  let clinchedTitle: ClinchedTitleInfo | null = null
+  const tableRows = (standings || []) as any[]
+  const myRankIdx = tableRows.findIndex((r) => r.club_id === userClubId)
+  if (myRankIdx === 0 && tableRows.length >= 2) {
+    const totalTeams = Math.max(tableRows.length, 16)
+    const totalRounds = (totalTeams - 1) * 2
+    const myPlayed = Number(tableRows[0].played || 0)
+    const myPts = Number(tableRows[0].points || 0)
+    const secondPts = Number(tableRows[1].points || 0)
+    const secondPlayed = Number(tableRows[1].played || 0)
+    const secondMaxPts = secondPts + Math.max(0, totalRounds - secondPlayed) * 3
+    const roundsLeft = Math.max(0, totalRounds - myPlayed)
+    if (myPlayed >= Math.floor(totalRounds * 0.65) && myPts > secondMaxPts) {
+      clinchedTitle = {
+        key: `league_${currentSeason}_${userLeagueMeta?.slug || 'liga'}`,
+        competitionName: userLeagueMeta?.name || 'Campeonato Nacional',
+        competitionSlug: userLeagueMeta?.slug || '',
+        isEarlyTitle: roundsLeft > 0,
+        roundsLeft,
+        summaryLine:
+          roundsLeft > 0
+            ? `Matematicamente inalcançável com ${myPts} pontos (${roundsLeft} rodadas de antecedência)! A festa já começou na sua casa!`
+            : `Campanha histórica com ${myPts} pontos! Título oficial eternizado na Galeria de Troféus!`,
+      }
+    }
+  }
+
+  // Também checa se o clube venceu alguma Final de mata-mata na temporada atual
+  if (!clinchedTitle) {
+    for (const m of (clubSeasonMatches || []) as any[]) {
+      if (!m.played) continue
+      const stg = String(m.stage || '').toUpperCase()
+      if (!stg.includes('FINAL') || stg.includes('SEMI') || stg.includes('QUARTA') || stg.includes('OITAVA')) continue
+      const isHome = m.home_team_id === userClubId
+      const isAway = m.away_team_id === userClubId
+      if (!isHome && !isAway) continue
+      const myScore = isHome ? Number(m.home_score || 0) : Number(m.away_score || 0)
+      const oppScore = isHome ? Number(m.away_score || 0) : Number(m.home_score || 0)
+      if (myScore > oppScore) {
+        const compObj = unwrap(m.competitions) as any
+        clinchedTitle = {
+          key: `cup_${currentSeason}_${m.id}`,
+          competitionName: compObj?.name || 'Copa Oficial',
+          competitionSlug: compObj?.slug || '',
+          isEarlyTitle: false,
+          roundsLeft: 0,
+          summaryLine: `Vitória na Grande Final (${m.home_score} x ${m.away_score})! Erga a taça diante da sua torcida!`,
+        }
+        break
+      }
+    }
+  }
+
   return (
     <main className="flex-1 overflow-auto flex flex-col bg-background/95">
+        <EarlyChampionBanner
+          saveId={saveId}
+          clubName={clubName}
+          managerName={manager.name}
+          seasonYear={currentSeason}
+          clinched={clinchedTitle}
+        />
         {/* Hero Header com as Cores Oficiais do Clube */}
         <header className="relative w-full min-h-[12rem] sm:min-h-[14rem] overflow-hidden shrink-0 border-b border-white/10 flex flex-col justify-end">
           <div className="absolute inset-0" style={{ background: clubTheme.bannerGradient }} />
@@ -382,6 +446,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
               </div>
               
               <div className="flex flex-wrap items-center gap-2.5 animate-in fade-in slide-in-from-right-4 duration-700">
+                <ShareCareerButton
+                  clubName={clubName}
+                  managerName={manager.name}
+                  seasonYear={currentSeason}
+                  position={myRankIdx >= 0 ? myRankIdx + 1 : null}
+                  variant="secondary"
+                />
                 <div className="flex items-center gap-2 bg-black/30 backdrop-blur-md border border-white/10 text-white px-4 py-2 rounded-full font-medium shadow-xl">
                   <CalendarIcon className="h-4 w-4 text-primary" />
                   {formatDateBR(save.current_date)}

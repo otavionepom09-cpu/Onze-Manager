@@ -105,6 +105,23 @@ export function LiveMatchdayClient({
   const [halfTimeTalkUsed, setHalfTimeTalkUsed] = useState(false)
   const [selectedOutId, setSelectedOutId] = useState<string>('')
   const [selectedInId, setSelectedInId] = useState<string>('')
+  const [varAlert, setVarAlert] = useState<{ status: 'CHECKING' | 'CONFIRMED'; text: string } | null>(null)
+
+  const addedTimeFirst = useMemo(() => 2 + ((matchId.charCodeAt(0) || 1) % 3), [matchId])
+  const addedTimeSecond = useMemo(() => 4 + ((matchId.charCodeAt(1) || 2) % 4), [matchId])
+  const attendanceInfo = useMemo(() => {
+    const isDerby = Boolean(getDerbyName(homeClub.name, awayClub.name))
+    const seed = (matchId.charCodeAt(0) || 3) + (matchId.charCodeAt(2) || 5)
+    const baseCap = 36000 + (seed % 5) * 6500
+    const fillPct = isDerby ? 0.96 : 0.78 + ((seed % 15) / 100)
+    const spectators = Math.round(baseCap * Math.min(0.99, fillPct))
+    const ticketEur = isDerby ? 42 : 28
+    return {
+      spectators,
+      gateRevenueEur: spectators * ticketEur,
+      isDerby,
+    }
+  }, [matchId, homeClub.name, awayClub.name])
 
   const isFinished = state.minute >= 90
 
@@ -115,12 +132,26 @@ export function LiveMatchdayClient({
         if (prev.minute >= 90) return prev
         const next = stepLiveMatchMinute(prev)
 
-        if (soundEnabled) {
-          const newEvents = next.events.slice(prev.events.length)
-          for (const ev of newEvents) {
-            if (ev.type === 'GOAL') stadiumAudio.playGoalHorn()
-            else if (ev.type === 'YELLOW_CARD' || ev.type === 'RED_CARD') stadiumAudio.playCardBeep()
+        const newEvents = next.events.slice(prev.events.length)
+        for (const ev of newEvents) {
+          if (ev.type === 'GOAL') {
+            if (soundEnabled) stadiumAudio.playGoalHorn()
+            setVarAlert({
+              status: 'CHECKING',
+              text: `Checando possível impedimento no gol aos ${next.minute}'...`,
+            })
+            setTimeout(() => {
+              setVarAlert({
+                status: 'CONFIRMED',
+                text: `GOL CONFIRMADO PELO VAR (${next.minute}')!`,
+              })
+              setTimeout(() => setVarAlert(null), 2200)
+            }, 1300)
+          } else if (soundEnabled && (ev.type === 'YELLOW_CARD' || ev.type === 'RED_CARD')) {
+            stadiumAudio.playCardBeep()
           }
+        }
+        if (soundEnabled) {
           if (next.minute === 45) stadiumAudio.playWhistle(false)
           if (next.minute >= 90) stadiumAudio.playWhistle(true)
         }
@@ -267,11 +298,33 @@ export function LiveMatchdayClient({
                 {soundEnabled ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
               </Button>
               <span>{WEATHER_LABELS[state.weather] || state.weather}</span>
+              <span className="hidden sm:inline text-[11px] text-muted-foreground">
+                🏟️ {attendanceInfo.spectators.toLocaleString('pt-BR')} pagantes
+              </span>
               <Badge variant={isRunning ? 'default' : 'secondary'} className="font-mono font-bold">
-                {isFinished ? 'FIM' : halfTimePaused ? 'INTERVALO' : `${state.minute}'`}
+                {isFinished
+                  ? `FIM (90+${addedTimeSecond}')`
+                  : halfTimePaused
+                  ? `INT (45+${addedTimeFirst}')`
+                  : state.minute >= 88
+                  ? `${state.minute}' (+${addedTimeSecond})`
+                  : `${state.minute}'`}
               </Badge>
             </div>
           </div>
+
+          {varAlert && (
+            <div
+              className={`p-3 rounded-xl border text-xs font-black tracking-wide flex items-center justify-between gap-3 ${
+                varAlert.status === 'CHECKING'
+                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-200 animate-pulse'
+                  : 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+              }`}
+            >
+              <span>📺 {varAlert.status === 'CHECKING' ? 'REVISÃO DO VAR EM ANDAMENTO' : 'DECISÃO OFICIAL DO VAR'}</span>
+              <span>{varAlert.text}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-3 items-center gap-2 py-2">
             <div className="flex items-center justify-end gap-3 text-right">

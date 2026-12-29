@@ -270,6 +270,13 @@ export const MANAGER_ARCHETYPES: ManagerArchetype[] = [
     desc: 'Olho clínico para oportunidades de transferência e finanças saudáveis.',
     stats: { tat: 76, ges: 78, bas: 74, neg: 94 },
   },
+  {
+    id: 4,
+    label: 'Equilibrado',
+    shortLabel: 'Equilibrado',
+    desc: 'Gestão completa e balanceada com o mesmo nível em tática, vestiário, base e mercado.',
+    stats: { tat: 82, ges: 82, bas: 82, neg: 82 },
+  },
 ]
 
 export const LICENSE_FRAMES: LicenseFrame[] = [

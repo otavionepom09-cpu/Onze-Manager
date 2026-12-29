@@ -1206,7 +1206,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
               {/* Filosofia & DNA do Treinador */}
               <div className="space-y-2">
                 <Label>Filosofia &amp; DNA de Comando</Label>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                   {MANAGER_ARCHETYPES.map((arch) => {
                     const active = archetypeId === arch.id
                     return (
@@ -1214,14 +1214,34 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         key={arch.id}
                         type="button"
                         onClick={() => setArchetypeId(arch.id)}
-                        className={`p-3.5 rounded-xl border text-left transition-all ${
+                        className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 ${
                           active
                             ? 'border-primary bg-primary/10 ring-1 ring-primary'
                             : 'border-border bg-background/40 hover:border-primary/40'
                         }`}
                       >
-                        <div className="font-bold text-xs">{arch.label}</div>
-                        <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{arch.desc}</p>
+                        <div>
+                          <div className="font-bold text-xs">{arch.label}</div>
+                          <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{arch.desc}</p>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1 pt-2 border-t border-border/50 text-[9px] text-center">
+                          <div>
+                            <div className="text-muted-foreground">TAT</div>
+                            <div className="font-black text-foreground">{arch.stats.tat}</div>
+                          </div>
+                          <div>
+                            <div className="text-muted-foreground">GES</div>
+                            <div className="font-black text-foreground">{arch.stats.ges}</div>
+                          </div>
+                          <div>
+                            <div className="text-muted-foreground">BAS</div>
+                            <div className="font-black text-foreground">{arch.stats.bas}</div>
+                          </div>
+                          <div>
+                            <div className="text-muted-foreground">NEG</div>
+                            <div className="font-black text-foreground">{arch.stats.neg}</div>
+                          </div>
+                        </div>
                       </button>
                     )
                   })}

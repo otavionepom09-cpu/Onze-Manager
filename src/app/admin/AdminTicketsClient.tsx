@@ -5,11 +5,28 @@ import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { ArrowLeft, Bug, CheckCircle2, Clock, Lightbulb, Lock, RefreshCw, Sparkles } from 'lucide-react'
-import { adminFetchTicketsAction, adminUpdateTicketStatusAction } from './actions'
+import {
+  ArrowLeft,
+  Bug,
+  CheckCircle2,
+  Clock,
+  Lightbulb,
+  Lock,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
+import {
+  adminFetchTicketsAction,
+  adminLoginAction,
+  adminLogoutAction,
+  adminUpdateTicketStatusAction,
+} from './actions'
 
-interface Ticket {
+export interface Ticket {
   id: string
   category: 'BUG' | 'IDEA' | 'TIP'
   title: string
@@ -20,67 +37,107 @@ interface Ticket {
   created_at: string
 }
 
-export function AdminTicketsClient() {
-  const [secret, setSecret] = useState('')
-  const [unlocked, setUnlocked] = useState(false)
-  const [tickets, setTickets] = useState<Ticket[]>([])
+export function AdminTicketsClient({
+  initialAuthenticated,
+  initialEmail,
+  initialTickets,
+}: {
+  initialAuthenticated: boolean
+  initialEmail: string | null
+  initialTickets: Ticket[]
+}) {
+  const [email, setEmail] = useState(initialEmail || '')
+  const [password, setPassword] = useState('')
+  const [authenticated, setAuthenticated] = useState(initialAuthenticated)
+  const [adminEmail, setAdminEmail] = useState<string | null>(initialEmail)
+  const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
   const [filterCat, setFilterCat] = useState<'ALL' | 'BUG' | 'IDEA' | 'TIP'>('ALL')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const loadTickets = async (keyToUse = secret) => {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
     setBusy(true)
     setError(null)
-    const res = await adminFetchTicketsAction(keyToUse)
+    const res = await adminLoginAction(email, password)
     setBusy(false)
     if (res?.error) {
       setError(res.error)
       return
     }
     setTickets(res.tickets || [])
-    setUnlocked(true)
+    setAdminEmail(res.email || email)
+    setAuthenticated(true)
+    setPassword('')
+  }
+
+  const handleRefresh = async () => {
+    setBusy(true)
+    const res = await adminFetchTicketsAction()
+    setBusy(false)
+    if (res?.success) setTickets(res.tickets || [])
   }
 
   const handleStatus = async (id: string, status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED') => {
-    const res = await adminUpdateTicketStatusAction(secret, id, status)
+    const res = await adminUpdateTicketStatusAction(id, status)
     if (res?.success) {
       setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)))
     }
   }
 
+  const handleLogout = async () => {
+    await adminLogoutAction()
+    setAuthenticated(false)
+    setAdminEmail(null)
+    setTickets([])
+  }
+
   const filtered = tickets.filter((t) => filterCat === 'ALL' || t.category === filterCat)
 
-  if (!unlocked) {
+  if (!authenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <Card className="w-full max-w-md bg-card/60 border-border">
+        <Card className="w-full max-w-md bg-card/60 border-border shadow-2xl">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-primary" />
-              Painel Admin — Onze Manager
+              Acesso Restrito — Admin Onze Manager
             </CardTitle>
             <CardDescription>
-              Área exclusiva para gerenciar tickets de bugs, novas ideias e dicas enviados pelos jogadores.
+              Faça login com sua conta de administrador autorizada para gerenciar os tickets dos jogadores.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                loadTickets()
-              }}
-              className="space-y-4"
-            >
-              <Input
-                type="password"
-                placeholder="Digite a chave de administrador..."
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-                required
-              />
-              {error && <p className="text-xs text-destructive">{error}</p>}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-email">E-mail de Administrador</Label>
+                <Input
+                  id="admin-email"
+                  type="email"
+                  placeholder="seu-email@dominio.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-password">Senha</Label>
+                <Input
+                  id="admin-password"
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+              {error && (
+                <div className="p-2.5 rounded-lg bg-destructive/15 border border-destructive/30 text-xs text-destructive">
+                  {error}
+                </div>
+              )}
               <Button type="submit" disabled={busy} className="w-full font-bold">
-                {busy ? 'Verificando...' : 'Entrar no Painel Admin'}
+                {busy ? 'Autenticando...' : 'Entrar no Painel Admin'}
               </Button>
               <Link href="/" className="block text-center text-xs text-muted-foreground hover:text-foreground">
                 ← Voltar ao Onze Manager
@@ -96,18 +153,25 @@ export function AdminTicketsClient() {
     <div className="container mx-auto max-w-5xl p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Central Admin de Tickets</h1>
-          <p className="text-sm text-muted-foreground">
-            {tickets.length} tickets recebidos • {tickets.filter((t) => t.status === 'OPEN').length} abertos
+          <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
+            <ShieldCheck className="h-7 w-7 text-primary" />
+            Central Admin de Tickets
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Logado como <strong className="text-foreground">{adminEmail}</strong> • {tickets.length} tickets •{' '}
+            {tickets.filter((t) => t.status === 'OPEN').length} abertos
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => loadTickets()} disabled={busy} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={busy} className="gap-1.5">
             <RefreshCw className="h-4 w-4" /> Atualizar
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleLogout} className="gap-1.5 text-destructive">
+            <LogOut className="h-4 w-4" /> Sair
           </Button>
           <Link href="/">
             <Button variant="ghost" size="sm" className="gap-1.5">
-              <ArrowLeft className="h-4 w-4" /> Voltar ao Site
+              <ArrowLeft className="h-4 w-4" /> Site
             </Button>
           </Link>
         </div>

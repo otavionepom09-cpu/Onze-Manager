@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 2 — 752 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('068c08a6-bb2a-4d4c-a8fd-1aa6b7236d0d', '54b558c5-dc1f-4caa-ac76-bec099267153', '11111111-1111-1111-1111-111111111104', 'Márton', 'Dárdai', 'Márton Dárdai', 24, 'CM', 69, 73, 2000000, 24000, '2028-06-30', 'LEFT', 188, 'tm:432281', 'Transfermarkt', true, false, false, NULL),
   ('4a8fb4a4-75e4-4dc6-adf9-c9311116a3df', '54b558c5-dc1f-4caa-ac76-bec099267153', '11111111-1111-1111-1111-111111111104', 'Kevin', 'Sessa', 'Kevin Sessa', 26, 'CM', 69, 69, 1500000, 18000, '2027-06-30', 'RIGHT', 175, 'tm:448028', 'Transfermarkt', true, false, false, NULL),
   ('17e8c2ed-4254-4725-ae05-aa5f07bf9be3', '54b558c5-dc1f-4caa-ac76-bec099267153', '11111111-1111-1111-1111-111111111104', 'Leon', 'Jensen', 'Leon Jensen', 29, 'CM', 69, 69, 1000000, 12000, '2027-06-30', 'BOTH', 175, 'tm:273904', 'Transfermarkt', true, false, false, NULL),

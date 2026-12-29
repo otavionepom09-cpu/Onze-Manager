@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 7 — 747 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('2e0a6bef-a77c-47e4-a5dd-d25fb15ee0f0', 'afccceed-23a6-42ce-ace1-5ce231729d6c', '11111111-1111-1111-1111-111111111108', 'Brandley', 'Kuwas', 'Brandley Kuwas', 34, 'CM', 63, 63, 300000, 3600, '2026-06-30', 'LEFT', 181, 'tm:232219', 'Transfermarkt', true, false, false, NULL),
   ('1dfa559a-e645-4dbd-a75c-f8054b467932', 'afccceed-23a6-42ce-ace1-5ce231729d6c', '11111111-1111-1111-1111-111111111108', 'Gibson', 'Yah', 'Gibson Yah', 23, 'CM', 63, 67, 300000, 3600, '2027-06-30', 'RIGHT', 178, 'tm:559325', 'Transfermarkt', true, false, false, NULL),
   ('78d7ac37-6f98-4208-a80b-d4fda44a7019', 'afccceed-23a6-42ce-ace1-5ce231729d6c', '11111111-1111-1111-1111-111111111108', 'Aurelio', 'Oehlers', 'Aurelio Oehlers', 22, 'CM', 63, 67, 300000, 3600, '2027-06-30', 'RIGHT', 179, 'tm:654902', 'Transfermarkt', true, false, false, NULL),

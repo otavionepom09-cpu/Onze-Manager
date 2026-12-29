@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 3 — 754 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('6a8cf92e-60d2-4354-a8c3-c9e046075606', 'e78c2bf8-79d4-49a5-a9ea-9f250860ebe0', '11111111-1111-1111-1111-111111111106', 'Henri', 'Saivet', 'Henri Saivet', 36, 'CM', 63, 63, 300000, 3600, '2026-06-30', 'RIGHT', 175, 'tm:51540', 'Transfermarkt', true, false, false, NULL),
   ('b31a10d6-3c23-472c-a296-9b50caffae2f', 'e78c2bf8-79d4-49a5-a9ea-9f250860ebe0', '11111111-1111-1111-1111-111111111106', 'Johan', 'Gastien', 'Johan Gastien', 38, 'CM', 63, 63, 250000, 3500, '2026-06-30', 'RIGHT', 179, 'tm:72121', 'Transfermarkt', true, false, false, NULL),
   ('efa1bd2c-f3b9-484c-a39d-f6d829b92aa0', 'e78c2bf8-79d4-49a5-a9ea-9f250860ebe0', '11111111-1111-1111-1111-111111111106', 'Loïc', 'Socka Bongué', 'Loïc Socka Bongué', 28, 'CM', 63, 63, 200000, 3500, '2026-06-30', 'RIGHT', 193, 'tm:800249', 'Transfermarkt', true, false, false, NULL),

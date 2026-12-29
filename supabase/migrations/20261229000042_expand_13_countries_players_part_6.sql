@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 6 — 753 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('81c37350-85c6-4aa9-a180-ba959f3966ec', '3e089950-fac3-47c0-ab38-5623b41af693', '11111111-1111-1111-1111-111111111113', 'Kwame', 'Awuah', 'Kwame Awuah', 31, 'CM', 60, 60, 175000, 3500, '2025-11-30', 'LEFT', 170, 'tm:482620', 'Transfermarkt', true, false, false, NULL),
   ('885b9e58-43f4-47f7-aa7c-84bdaf400bff', '3e089950-fac3-47c0-ab38-5623b41af693', '11111111-1111-1111-1111-111111111113', 'Hugo', 'Fauroux', 'Hugo Fauroux', 30, 'GK', 60, 60, 175000, 3500, '2025-11-30', 'RIGHT', 186, 'tm:685791', 'Transfermarkt', true, false, false, NULL),
   ('ce1ce20d-ec9c-40bd-a312-e91be5820028', '3e089950-fac3-47c0-ab38-5623b41af693', '11111111-1111-1111-1111-111111111113', 'Riley', 'Bidois', 'Riley Bidois', 24, 'CM', 60, 64, 150000, 3500, '2025-11-30', 'LEFT', 189, 'tm:724808', 'Transfermarkt', true, false, false, NULL),

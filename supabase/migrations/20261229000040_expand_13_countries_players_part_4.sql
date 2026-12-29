@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 4 — 752 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('dc2d32f5-6fb6-4b6d-a7f2-25220e335c77', '922dbc4c-8864-4a73-a193-47a63ad6ad73', '11111111-1111-1111-1111-111111111107', 'Miguel', 'Tavares', 'Miguel Tavares', 28, 'CM', 63, 63, 225000, 3500, '2026-06-30', 'RIGHT', 179, 'tm:544792', 'Transfermarkt', true, false, false, NULL),
   ('53194bf3-6807-472d-aa0a-495b91a0feb3', '922dbc4c-8864-4a73-a193-47a63ad6ad73', '11111111-1111-1111-1111-111111111107', 'Ricardo', 'Schutte', 'Ricardo Schutte', 28, 'CM', 63, 63, 200000, 3500, '2027-06-30', 'RIGHT', 183, 'tm:600836', 'Transfermarkt', true, false, false, NULL),
   ('9e2cdd42-ab93-4059-a0e7-352af24d06bd', '922dbc4c-8864-4a73-a193-47a63ad6ad73', '11111111-1111-1111-1111-111111111107', 'Manu', 'Garrido', 'Manu Garrido', 26, 'CM', 63, 63, 200000, 3500, '2027-06-30', 'RIGHT', 190, 'tm:789328', 'Transfermarkt', true, false, false, NULL),

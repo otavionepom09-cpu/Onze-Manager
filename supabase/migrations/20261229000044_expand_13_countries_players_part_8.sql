@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 8 — 671 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('b0b30fdf-d3dc-4a5d-ad2f-1c425dca31db', '8e7cf026-ff47-4fea-a9b1-39bc9d8a0ea4', '11111111-1111-1111-1111-111111111113', 'Jordan', 'Farr', 'Jordan Farr', 32, 'GK', 60, 60, 175000, 3500, '2026-12-31', 'RIGHT', 185, 'tm:565014', 'Transfermarkt', true, false, false, NULL),
   ('afb7dab6-939e-4911-a565-8bcf122ad04a', '8cd51f95-c5c1-44f9-aa3f-aa0c99a4485d', '11111111-1111-1111-1111-111111111113', 'Kai', 'Wagner', 'Kai Wagner', 29, 'CM', 74, 74, 5000000, 60000, '2026-12-31', 'LEFT', 182, 'tm:357842', 'Transfermarkt', true, false, false, NULL),
   ('345e7f29-c620-4d7d-a77a-a13811e438cb', '8cd51f95-c5c1-44f9-aa3f-aa0c99a4485d', '11111111-1111-1111-1111-111111111113', 'Tai', 'Baribo', 'Tai Baribo', 28, 'CM', 74, 74, 5000000, 60000, '2025-12-31', 'RIGHT', 181, 'tm:492252', 'Transfermarkt', true, false, false, NULL),

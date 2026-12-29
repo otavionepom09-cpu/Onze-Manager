@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 1 — 744 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('a5461b08-a35f-438a-a78d-2634fb72219c', '8c049470-c01c-44ac-ad75-07d66b99bd6c', '11111111-1111-1111-1111-111111111105', 'Simone', 'Pafundi', 'Simone Pafundi', 20, 'CM', 74, 82, 5000000, 60000, '2026-06-30', 'LEFT', 166, 'tm:876400', 'Transfermarkt', true, false, true, 'Udinese Calcio'),
   ('d22d79b5-62cf-4c44-aaa2-7811e393db2e', '8c049470-c01c-44ac-ad75-07d66b99bd6c', '11111111-1111-1111-1111-111111111105', 'Antonín', 'Barák', 'Antonín Barák', 32, 'CM', 72, 72, 2500000, 30000, '2026-06-30', 'LEFT', 190, 'tm:272261', 'Transfermarkt', true, false, true, 'ACF Fiorentina'),
   ('8ab3847e-3ed5-4f5a-ac33-55a57075ea4d', '8c049470-c01c-44ac-ad75-07d66b99bd6c', '11111111-1111-1111-1111-111111111105', 'Jordan', 'Ferri', 'Jordan Ferri', 34, 'CM', 69, 69, 2000000, 24000, '2027-06-30', 'RIGHT', 173, 'tm:118284', 'Transfermarkt', true, false, false, NULL),

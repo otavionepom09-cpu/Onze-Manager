@@ -342,7 +342,7 @@ async function main() {
     const sql = [
       `-- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE ${partNum} — ${currentRows.length} atletas)`,
       'BEGIN;',
-      'INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES',
+      'INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES',
       currentRows.join(',\n'),
       'ON CONFLICT (id) DO NOTHING;',
       'COMMIT;',

@@ -1,6 +1,6 @@
 -- ONZE MANAGER — EXPANSÃO 13 PAÍSES: JOGADORES REAIS (PARTE 5 — 752 atletas)
 BEGIN;
-INSERT INTO public.players (id, club_id, nationality_country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, data_source, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
+INSERT INTO public.players (id, club_id, country_id, first_name, last_name, full_name, age, position, overall, potential, value, wage, contract_until, preferred_foot, height_cm, external_id, source_name, is_active, is_fictional, is_loan, loan_from_club_name) VALUES
   ('aa3ddd9c-1288-435b-af6f-c312e734fca9', '009c05a1-8c44-43d4-a7fa-f25d430f4cb3', '22222222-2222-2222-2222-222222222222', 'Iván', 'Grance', 'Iván Grance', 27, 'CM', 63, 63, 250000, 3500, '2027-06-30', 'LEFT', 176, 'tm:984647', 'Transfermarkt', true, false, false, NULL),
   ('2cc06481-3624-4fa5-a2d5-fbdabc6b4fcf', '009c05a1-8c44-43d4-a7fa-f25d430f4cb3', '22222222-2222-2222-2222-222222222222', 'Álvaro', 'Cazula', 'Álvaro Cazula', 30, 'CM', 60, 60, 175000, 3500, '2025-06-30', 'RIGHT', 179, 'tm:697417', 'Transfermarkt', true, false, false, NULL),
   ('5fc34489-95b8-49fc-ae7d-e16795a275a7', '009c05a1-8c44-43d4-a7fa-f25d430f4cb3', '22222222-2222-2222-2222-222222222222', 'Lucas', 'Rodríguez', 'Lucas Rodríguez', 29, 'CM', 60, 60, 150000, 3500, '2026-12-31', 'LEFT', 168, 'tm:671950', 'Transfermarkt', true, false, false, NULL),

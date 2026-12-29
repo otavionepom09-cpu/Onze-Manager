@@ -7,6 +7,10 @@
 
 BEGIN;
 
+-- 0. Permite atletas profissionais veteranos reais em atividade (ex: Fábio, 46 anos)
+ALTER TABLE public.players DROP CONSTRAINT IF EXISTS players_age_check;
+ALTER TABLE public.players ADD CONSTRAINT players_age_check CHECK (age BETWEEN 15 AND 55);
+
 -- 1. Desativa apenas jogadores genéricos dos clubes brasileiros que já possuem elenco real completo
 UPDATE public.players
 SET is_active = FALSE

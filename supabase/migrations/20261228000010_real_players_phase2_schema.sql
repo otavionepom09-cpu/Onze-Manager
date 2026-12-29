@@ -27,6 +27,12 @@ ALTER TABLE public.players
   ADD CONSTRAINT players_preferred_foot_check
   CHECK (preferred_foot IS NULL OR preferred_foot IN ('LEFT', 'RIGHT', 'BOTH'));
 
+-- Permite atletas profissionais veteranos reais em atividade (ex: goleiros 45+ anos)
+ALTER TABLE public.players DROP CONSTRAINT IF EXISTS players_age_check;
+ALTER TABLE public.players
+  ADD CONSTRAINT players_age_check
+  CHECK (age BETWEEN 15 AND 55);
+
 -- Índice único por external_id para evitar duplicatas de jogadores reais
 CREATE UNIQUE INDEX IF NOT EXISTS idx_players_external_id_unique
   ON public.players (external_id)

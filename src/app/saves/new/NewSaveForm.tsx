@@ -11,11 +11,11 @@ import {
   Camera,
   CheckCircle2,
   Globe2,
-  Images,
   Loader2,
   Search,
   Settings2,
   Shield,
+  Shirt,
   Shuffle,
   Sliders,
   Sparkles,
@@ -33,28 +33,28 @@ import { Badge } from '@/components/ui/badge'
 import { formatCurrencyCompact, formatCurrencyEUR } from '@/lib/formatters'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { ManagerAvatar, ManagerLicenseCard3D } from '@/components/domain/ManagerAvatar'
+import { ManagerStage3D } from '@/components/domain/ManagerStage3D'
 import {
+  BOTTOM_COLORS,
   CUSTOM_AVATAR_STORAGE_KEY,
-  DEFAULT_STUDIO_CONFIG,
+  DEFAULT_MANAGER_3D_CONFIG,
+  encodeManager3DConfig,
   encodeProAvatarKey,
-  encodeStudioConfig,
-  generateStudioAvatarDataUri,
+  generate2DAvatarFrom3D,
+  getAgeVisualProfile,
+  getGenderOptions,
+  GLASSES_OPTIONS,
+  HAIR_COLORS,
   LICENSE_FRAMES,
+  MALE_BEARDS,
   MANAGER_ARCHETYPES,
-  MANAGER_PORTRAITS,
-  randomizeStudioConfig,
-  STUDIO_BEARDS,
-  STUDIO_EYES,
-  STUDIO_HAIR_COLORS,
-  STUDIO_HAIRS,
-  STUDIO_MOUTHS,
-  STUDIO_OUTFIT_COLORS,
-  STUDIO_OUTFITS,
-  STUDIO_QUICK_PRESETS,
-  STUDIO_SKIN_TONES,
-  STUDIO_STYLES,
+  randomizeManager3DConfig,
+  SHOES_COLORS,
+  SKIN_TONES,
+  TOP_COLORS,
   type LicenseFrame,
-  type StudioCharacterConfig,
+  type Manager3DConfig,
+  type ManagerGender,
 } from '@/lib/avatar/managerAvatar'
 import { createSave } from './actions'
 
@@ -272,39 +272,47 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [experienceLevel, setExperienceLevel] = useState<(typeof EXPERIENCE_OPTIONS)[number]['value']>(
     activeChallenge?.exp || 'SEMI_PRO'
   )
-  const [avatarMode, setAvatarMode] = useState<'studio' | 'portrait' | 'custom'>('studio')
-  const [studioConfig, setStudioConfig] = useState<StudioCharacterConfig>(DEFAULT_STUDIO_CONFIG)
-  const [portraitId, setPortraitId] = useState<string>('3')
+  const [avatarMode, setAvatarMode] = useState<'3d' | 'custom'>('3d')
+  const [creatorTab, setCreatorTab] = useState<'face' | 'outfit' | 'license'>('face')
+  const [manager3D, setManager3D] = useState<Manager3DConfig>(DEFAULT_MANAGER_3D_CONFIG)
   const [frameId, setFrameId] = useState<LicenseFrame['id']>('emerald')
   const [archetypeId, setArchetypeId] = useState<number>(0)
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const syncedStudioConfig: StudioCharacterConfig = useMemo(
-    () => ({ ...studioConfig, frame: frameId, archetype: archetypeId }),
-    [studioConfig, frameId, archetypeId]
+  const parsedAge = Math.max(20, Math.min(80, Number(age) || 35))
+  const ageProfile = useMemo(() => getAgeVisualProfile(parsedAge), [parsedAge])
+  const genderOpts = useMemo(() => getGenderOptions(manager3D.gender), [manager3D.gender])
+
+  const syncedManager3D: Manager3DConfig = useMemo(
+    () => ({ ...manager3D, frame: frameId, archetype: archetypeId }),
+    [manager3D, frameId, archetypeId]
   )
 
-  const studioPreviewUri = useMemo(
-    () => generateStudioAvatarDataUri(syncedStudioConfig),
-    [syncedStudioConfig]
+  const preview2DAvatar = useMemo(
+    () => generate2DAvatarFrom3D(syncedManager3D, parsedAge),
+    [syncedManager3D, parsedAge]
   )
 
   const activeArchetype = MANAGER_ARCHETYPES[archetypeId] || MANAGER_ARCHETYPES[0]
 
   const avatarKey =
-    avatarMode === 'studio'
-      ? encodeStudioConfig(syncedStudioConfig)
-      : avatarMode === 'custom' && customPhotoUrl
+    avatarMode === 'custom' && customPhotoUrl
       ? encodeProAvatarKey('custom', frameId)
-      : encodeProAvatarKey(portraitId, frameId)
+      : encodeManager3DConfig(syncedManager3D)
 
-  const activeCardImageSrc =
-    avatarMode === 'studio'
-      ? studioPreviewUri
-      : avatarMode === 'custom' && customPhotoUrl
-      ? customPhotoUrl
-      : (MANAGER_PORTRAITS.find((p) => p.id === portraitId) || MANAGER_PORTRAITS[2]).imageUrl
+  const handleGenderChange = (newGender: ManagerGender) => {
+    if (newGender === manager3D.gender) return
+    setManager3D((prev) => ({
+      ...prev,
+      gender: newGender,
+      hair: 0,
+      beard: newGender === 'F' ? 0 : 1,
+      top: 0,
+      bottom: 0,
+      shoes: 0,
+    }))
+  }
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -518,291 +526,439 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
               <CardDescription>Defina quem vai comandar a área técnica na sua carreira.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Onze Pro Studio — Criador Interativo + Retratos + Minha Foto */}
-              <div className="grid gap-6 lg:grid-cols-12 p-4 sm:p-5 rounded-2xl border border-border bg-background/40">
-                <div className="lg:col-span-5 flex flex-col justify-center gap-3">
-                  <ManagerLicenseCard3D
-                    imageSrc={activeCardImageSrc}
-                    frameId={frameId}
-                    archetype={activeArchetype}
-                    managerName={managerName}
-                    nationality={selectedNationality?.name}
-                    age={age}
-                    reputation={selectedExperience.rep}
-                    experienceLabel={selectedExperience.label}
-                  />
-                </div>
+              {/* Seletor Principal: Criar Manager 3D vs Importar Minha Foto */}
+              <div className="grid grid-cols-2 gap-2 p-1.5 rounded-xl bg-muted/40 border border-border/70">
+                <button
+                  type="button"
+                  onClick={() => setAvatarMode('3d')}
+                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+                    avatarMode === '3d'
+                      ? 'bg-primary text-primary-foreground shadow-md'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>Criar Meu Manager 3D</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAvatarMode('custom')}
+                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+                    avatarMode === 'custom'
+                      ? 'bg-primary text-primary-foreground shadow-md'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Camera className="h-4 w-4" />
+                  <span>Importar Minha Foto</span>
+                </button>
+              </div>
 
-                <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
-                  {/* Abas do Estúdio */}
-                  <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-muted/40 border border-border/70">
-                    <button
-                      type="button"
-                      onClick={() => setAvatarMode('studio')}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all ${
-                        avatarMode === 'studio'
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>Criar Manager</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAvatarMode('portrait')}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all ${
-                        avatarMode === 'portrait'
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <Images className="h-3.5 w-3.5" />
-                      <span>Retratos Pro</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAvatarMode('custom')}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all ${
-                        avatarMode === 'custom'
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <Camera className="h-3.5 w-3.5" />
-                      <span>Minha Foto</span>
-                    </button>
+              {/* MODO 1: CRIADOR 3D DE CORPO COMPLETO */}
+              {avatarMode === '3d' && (
+                <div className="grid gap-6 lg:grid-cols-12 p-4 sm:p-5 rounded-2xl border border-border bg-background/40">
+                  {/* Palco 3D de Corpo Completo (girável 360°) */}
+                  <div className="lg:col-span-5 flex flex-col justify-between gap-3">
+                    <ManagerStage3D
+                      config={syncedManager3D}
+                      age={parsedAge}
+                      managerName={managerName}
+                      nationality={selectedNationality?.name}
+                    />
                   </div>
 
-                  {/* ABA 1: CRIAR PERSONAGEM (ESTÚDIO INTERATIVO) */}
-                  {avatarMode === 'studio' && (
-                    <div className="space-y-4">
-                      {/* Estilo Artístico + Aleatorizar */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          {STUDIO_STYLES.map((st) => (
-                            <Button
-                              key={st.id}
-                              type="button"
-                              size="sm"
-                              variant={studioConfig.style === st.id ? 'default' : 'outline'}
-                              onClick={() => setStudioConfig((p) => ({ ...p, style: st.id }))}
-                              className="h-7 text-[11px] font-bold"
-                            >
-                              {st.label}
-                            </Button>
-                          ))}
-                        </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setStudioConfig((p) => randomizeStudioConfig(p))}
-                          className="h-7 gap-1.5 text-[11px] font-bold"
-                        >
-                          <Shuffle className="h-3.5 w-3.5 text-primary" />
-                          Aleatorizar
-                        </Button>
-                      </div>
-
-                      {/* Presets rápidos de ponto de partida */}
-                      <div className="flex flex-wrap gap-1.5">
-                        {STUDIO_QUICK_PRESETS.map((preset) => (
-                          <button
-                            key={preset.label}
+                  {/* Painel Interativo de Criação (100% alinhado ao gênero escolhido) */}
+                  <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                    {/* Gênero + Aleatorizar */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/60">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+                          Gênero do Manager
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <Button
                             type="button"
-                            onClick={() => setStudioConfig((p) => ({ ...p, ...preset.config }))}
-                            className="text-[10px] font-semibold px-2.5 py-1 rounded-full border border-border bg-card/60 hover:border-primary/60 hover:text-primary transition-colors"
+                            size="sm"
+                            variant={manager3D.gender === 'M' ? 'default' : 'outline'}
+                            onClick={() => handleGenderChange('M')}
+                            className="h-8 px-4 text-xs font-bold"
                           >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Paletas de Cores: Pele, Cabelo e Traje */}
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Tom de Pele
-                          </Label>
-                          <div className="flex flex-wrap gap-1.5">
-                            {STUDIO_SKIN_TONES.map((tone, idx) => (
-                              <button
-                                key={tone.label}
-                                type="button"
-                                title={tone.label}
-                                onClick={() => setStudioConfig((p) => ({ ...p, skin: idx }))}
-                                style={{ backgroundColor: `#${tone.hex}` }}
-                                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                                  studioConfig.skin === idx
-                                    ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
-                                    : 'border-white/25'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Cor do Cabelo
-                          </Label>
-                          <div className="flex flex-wrap gap-1.5">
-                            {STUDIO_HAIR_COLORS.map((hc, idx) => (
-                              <button
-                                key={hc.label}
-                                type="button"
-                                title={hc.label}
-                                onClick={() => setStudioConfig((p) => ({ ...p, hairColor: idx }))}
-                                style={{ backgroundColor: `#${hc.hex}` }}
-                                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                                  studioConfig.hairColor === idx
-                                    ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
-                                    : 'border-white/25'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Cor do Traje
-                          </Label>
-                          <div className="flex flex-wrap gap-1.5">
-                            {STUDIO_OUTFIT_COLORS.map((oc, idx) => (
-                              <button
-                                key={oc.label}
-                                type="button"
-                                title={oc.label}
-                                onClick={() => setStudioConfig((p) => ({ ...p, outfitColor: idx }))}
-                                style={{ backgroundColor: `#${oc.hex}` }}
-                                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                                  studioConfig.outfitColor === idx
-                                    ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
-                                    : 'border-white/25'
-                                }`}
-                              />
-                            ))}
-                          </div>
+                            Masculino
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={manager3D.gender === 'F' ? 'default' : 'outline'}
+                            onClick={() => handleGenderChange('F')}
+                            className="h-8 px-4 text-xs font-bold"
+                          >
+                            Feminino
+                          </Button>
                         </div>
                       </div>
 
-                      {/* Seletores de Traços */}
-                      <div className="grid gap-2.5 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Cabelo</Label>
-                          <select
-                            value={studioConfig.hair}
-                            onChange={(e) => setStudioConfig((p) => ({ ...p, hair: Number(e.target.value) }))}
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-                          >
-                            {STUDIO_HAIRS.map((h, idx) => (
-                              <option key={h.label} value={idx}>{h.label}</option>
-                            ))}
-                          </select>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setManager3D((p) => randomizeManager3DConfig(p))}
+                        className="h-8 gap-1.5 text-xs font-bold mt-auto"
+                      >
+                        <Shuffle className="h-3.5 w-3.5 text-primary" />
+                        Aleatorizar {manager3D.gender === 'F' ? 'Treinadora' : 'Treinador'}
+                      </Button>
+                    </div>
+
+                    {/* Controle de Idade ao Vivo (muda porte físico e grisalho no 3D) */}
+                    <div className="p-3 rounded-xl border border-border/70 bg-card/50 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-foreground">
+                          Idade &amp; Porte Físico 3D:{' '}
+                          <span className="text-primary font-black">{parsedAge} anos</span>
+                        </span>
+                        <Badge variant="outline" className="text-[10px]">
+                          {ageProfile.stageLabel}
+                        </Badge>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={80}
+                        value={parsedAge}
+                        onChange={(e) => setAge(e.target.value)}
+                        className="w-full accent-emerald-500 cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[10px] text-muted-foreground">
+                        <span>20 anos (Jovem Atlético)</span>
+                        <span>45 anos (Auge)</span>
+                        <span>70–80 anos (Veterano)</span>
+                      </div>
+                    </div>
+
+                    {/* Sub-abas: Rosto & Cabelo | Vestimenta Completa | Licença */}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCreatorTab('face')}
+                        className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs font-bold transition-all ${
+                          creatorTab === 'face'
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border bg-card/40 text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <User className="h-3.5 w-3.5" />
+                        Rosto &amp; Cabelo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCreatorTab('outfit')}
+                        className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs font-bold transition-all ${
+                          creatorTab === 'outfit'
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border bg-card/40 text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <Shirt className="h-3.5 w-3.5" />
+                        Vestimenta 3D
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCreatorTab('license')}
+                        className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs font-bold transition-all ${
+                          creatorTab === 'license'
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border bg-card/40 text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <Shield className="h-3.5 w-3.5" />
+                        Licença Pro
+                      </button>
+                    </div>
+
+                    {/* SUB-ABA: ROSTO & CABELO */}
+                    {creatorTab === 'face' && (
+                      <div className="space-y-4">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                              Tom de Pele
+                            </Label>
+                            <div className="flex flex-wrap gap-2">
+                              {SKIN_TONES.map((tone, idx) => (
+                                <button
+                                  key={tone.label}
+                                  type="button"
+                                  title={tone.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, skin: idx }))}
+                                  style={{ backgroundColor: `#${tone.hex}` }}
+                                  className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.skin === idx
+                                      ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
+                                      : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                              Cor do Cabelo {parsedAge > 45 ? '(+ grisalho natural)' : ''}
+                            </Label>
+                            <div className="flex flex-wrap gap-1.5">
+                              {HAIR_COLORS.map((hc, idx) => (
+                                <button
+                                  key={hc.label}
+                                  type="button"
+                                  title={hc.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, hairColor: idx }))}
+                                  style={{ backgroundColor: `#${hc.hex}` }}
+                                  className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.hairColor === idx
+                                      ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40'
+                                      : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
                         </div>
 
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Barba / Bigode</Label>
-                          <select
-                            value={studioConfig.beard}
-                            onChange={(e) => setStudioConfig((p) => ({ ...p, beard: Number(e.target.value) }))}
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-                          >
-                            {STUDIO_BEARDS.map((b, idx) => (
-                              <option key={b.label} value={idx}>{b.label}</option>
-                            ))}
-                          </select>
-                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">
+                              Cabelo ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
+                            </Label>
+                            <select
+                              value={manager3D.hair}
+                              onChange={(e) => setManager3D((p) => ({ ...p, hair: Number(e.target.value) }))}
+                              className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                            >
+                              {genderOpts.hairs.map((h, idx) => (
+                                <option key={h.label} value={idx}>{h.label}</option>
+                              ))}
+                            </select>
+                          </div>
 
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Olhos &amp; Óculos</Label>
-                          <select
-                            value={studioConfig.eyes}
-                            onChange={(e) => setStudioConfig((p) => ({ ...p, eyes: Number(e.target.value) }))}
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-                          >
-                            {STUDIO_EYES.map((ey, idx) => (
-                              <option key={ey.label} value={idx}>{ey.label}</option>
-                            ))}
-                          </select>
-                        </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Óculos</Label>
+                            <select
+                              value={manager3D.glasses}
+                              onChange={(e) => setManager3D((p) => ({ ...p, glasses: Number(e.target.value) }))}
+                              className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                            >
+                              {GLASSES_OPTIONS.map((g, idx) => (
+                                <option key={g.label} value={idx}>{g.label}</option>
+                              ))}
+                            </select>
+                          </div>
 
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Expressão</Label>
-                          <select
-                            value={studioConfig.mouth}
-                            onChange={(e) => setStudioConfig((p) => ({ ...p, mouth: Number(e.target.value) }))}
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
-                          >
-                            {STUDIO_MOUTHS.map((m, idx) => (
-                              <option key={m.label} value={idx}>{m.label}</option>
-                            ))}
-                          </select>
+                          {manager3D.gender === 'M' && (
+                            <div className="space-y-1 sm:col-span-2">
+                              <Label className="text-[11px] text-muted-foreground">Barba / Bigode</Label>
+                              <div className="grid grid-cols-3 gap-1.5">
+                                {MALE_BEARDS.map((b, idx) => (
+                                  <Button
+                                    key={b.label}
+                                    type="button"
+                                    size="sm"
+                                    variant={manager3D.beard === idx ? 'default' : 'outline'}
+                                    onClick={() => setManager3D((p) => ({ ...p, beard: idx }))}
+                                    className="h-8 text-[11px]"
+                                  >
+                                    {b.label}
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
+                      </div>
+                    )}
 
-                        <div className="space-y-1 sm:col-span-2">
-                          <Label className="text-[11px] text-muted-foreground">Traje de Beira de Campo</Label>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                            {STUDIO_OUTFITS.map((o, idx) => (
+                    {/* SUB-ABA: VESTIMENTA 3D (PARTE DE CIMA, PARTE DE BAIXO E CALÇADO) */}
+                    {creatorTab === 'outfit' && (
+                      <div className="space-y-4">
+                        {/* Parte de Cima */}
+                        <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-card/40">
+                          <div className="flex items-center justify-between gap-2">
+                            <Label className="text-[11px] font-bold">
+                              Parte de Cima ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
+                            </Label>
+                            <div className="flex items-center gap-1.5">
+                              {TOP_COLORS.map((tc, idx) => (
+                                <button
+                                  key={tc.label}
+                                  type="button"
+                                  title={tc.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, topColor: idx }))}
+                                  style={{ backgroundColor: `#${tc.hex}` }}
+                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.topColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            {genderOpts.tops.map((t, idx) => (
                               <Button
-                                key={o.label}
+                                key={t.label}
                                 type="button"
                                 size="sm"
-                                variant={studioConfig.outfit === idx ? 'default' : 'outline'}
-                                onClick={() => setStudioConfig((p) => ({ ...p, outfit: idx }))}
-                                className="text-[11px] h-8"
+                                variant={manager3D.top === idx ? 'default' : 'outline'}
+                                onClick={() => setManager3D((p) => ({ ...p, top: idx }))}
+                                className="h-8 text-[11px]"
                               >
-                                {o.label}
+                                {t.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Parte de Baixo */}
+                        <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-card/40">
+                          <div className="flex items-center justify-between gap-2">
+                            <Label className="text-[11px] font-bold">
+                              Parte de Baixo ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
+                            </Label>
+                            <div className="flex items-center gap-1.5">
+                              {BOTTOM_COLORS.map((bc, idx) => (
+                                <button
+                                  key={bc.label}
+                                  type="button"
+                                  title={bc.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, bottomColor: idx }))}
+                                  style={{ backgroundColor: `#${bc.hex}` }}
+                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.bottomColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {genderOpts.bottoms.map((b, idx) => (
+                              <Button
+                                key={b.label}
+                                type="button"
+                                size="sm"
+                                variant={manager3D.bottom === idx ? 'default' : 'outline'}
+                                onClick={() => setManager3D((p) => ({ ...p, bottom: idx }))}
+                                className="h-8 text-[11px]"
+                              >
+                                {b.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Calçado */}
+                        <div className="space-y-2 p-3 rounded-xl border border-border/60 bg-card/40">
+                          <div className="flex items-center justify-between gap-2">
+                            <Label className="text-[11px] font-bold">
+                              Calçado ({manager3D.gender === 'F' ? 'Feminino' : 'Masculino'})
+                            </Label>
+                            <div className="flex items-center gap-1.5">
+                              {SHOES_COLORS.map((sc, idx) => (
+                                <button
+                                  key={sc.label}
+                                  type="button"
+                                  title={sc.label}
+                                  onClick={() => setManager3D((p) => ({ ...p, shoesColor: idx }))}
+                                  style={{ backgroundColor: `#${sc.hex}` }}
+                                  className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                                    manager3D.shoesColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {genderOpts.shoes.map((s, idx) => (
+                              <Button
+                                key={s.label}
+                                type="button"
+                                size="sm"
+                                variant={manager3D.shoes === idx ? 'default' : 'outline'}
+                                onClick={() => setManager3D((p) => ({ ...p, shoes: idx }))}
+                                className="h-8 text-[11px]"
+                              >
+                                {s.label}
                               </Button>
                             ))}
                           </div>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* ABA 2: RETRATOS FOTOREALISTAS PRONTOS */}
-                  {avatarMode === 'portrait' && (
-                    <div className="grid grid-cols-4 gap-2.5">
-                      {MANAGER_PORTRAITS.map((preset) => {
-                        const active = portraitId === preset.id
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => setPortraitId(preset.id)}
-                            className={`group relative rounded-xl overflow-hidden border-2 text-left transition-all ${
-                              active
-                                ? 'border-emerald-400 ring-2 ring-emerald-400/35 scale-[1.02] shadow-lg'
-                                : 'border-border/70 hover:border-primary/50 opacity-85 hover:opacity-100'
-                            }`}
-                          >
-                            <div className="aspect-square w-full bg-black overflow-hidden">
-                              <img
-                                src={preset.imageUrl}
-                                alt={preset.label}
-                                className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105 contrast-[1.05]"
-                              />
-                            </div>
-                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-1.5 pt-4">
-                              <div className="text-[10px] font-bold text-white leading-tight truncate">
-                                {preset.label}
-                              </div>
-                              <div className="text-[9px] text-emerald-300/90 leading-tight truncate">
-                                {preset.roleTag}
-                              </div>
-                            </div>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
+                    {/* SUB-ABA: LICENÇA PRO (COR DO ESTÚDIO / MOLDURA) */}
+                    {creatorTab === 'license' && (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label className="text-xs font-semibold">
+                            Acabamento Metálico do Estúdio &amp; Licença Pro
+                          </Label>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            {LICENSE_FRAMES.map((frame) => {
+                              const active = frameId === frame.id
+                              return (
+                                <button
+                                  key={frame.id}
+                                  type="button"
+                                  onClick={() => setFrameId(frame.id)}
+                                  className={`flex items-center gap-2.5 px-3.5 py-3 rounded-xl border text-left transition-all text-xs font-bold ${
+                                    active
+                                      ? 'border-primary bg-primary/15 text-foreground ring-1 ring-primary'
+                                      : 'border-border bg-card/60 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                                  }`}
+                                >
+                                  <span
+                                    className="w-4 h-4 rounded-full shrink-0 ring-2 ring-white/25"
+                                    style={{ backgroundColor: frame.swatch }}
+                                  />
+                                  <span>{frame.label}</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
 
-                  {/* ABA 3: UPLOAD DA PRÓPRIA FOTO */}
-                  {avatarMode === 'custom' && (
-                    <div className="flex flex-col items-center justify-center text-center gap-3 p-6 rounded-xl border-2 border-dashed border-border bg-card/40">
+                        <div className="p-3 rounded-xl border border-border/60 bg-card/40 flex items-center gap-3">
+                          <img
+                            src={preview2DAvatar}
+                            alt="Ícone 2D no jogo"
+                            className="w-12 h-12 rounded-xl ring-2 ring-primary/50 shrink-0"
+                          />
+                          <div className="text-xs text-muted-foreground">
+                            <span className="font-bold text-foreground block">Ícone 2D na Barra do Jogo</span>
+                            Seu personagem 3D gera automaticamente este retrato 2D sincronizado para o topo da tela durante toda a carreira.
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* MODO 2: IMPORTAR MINHA FOTO (SEM CORPO COMPLETO 3D) */}
+              {avatarMode === 'custom' && (
+                <div className="grid gap-6 lg:grid-cols-12 p-4 sm:p-5 rounded-2xl border border-border bg-background/40">
+                  <div className="lg:col-span-5 flex flex-col justify-center">
+                    <ManagerLicenseCard3D
+                      imageSrc={customPhotoUrl || preview2DAvatar}
+                      frameId={frameId}
+                      archetype={activeArchetype}
+                      managerName={managerName}
+                      nationality={selectedNationality?.name}
+                      age={age}
+                      reputation={selectedExperience.rep}
+                      experienceLabel={selectedExperience.label}
+                    />
+                  </div>
+
+                  <div className="lg:col-span-7 flex flex-col justify-between gap-4">
+                    <div className="flex flex-col items-center justify-center text-center gap-3 p-6 rounded-xl border-2 border-dashed border-border bg-card/40 flex-1">
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -810,15 +966,15 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         onChange={handlePhotoUpload}
                         className="hidden"
                       />
-                      <div className="w-12 h-12 rounded-full bg-primary/15 text-primary flex items-center justify-center">
-                        <Upload className="h-6 w-6" />
+                      <div className="w-14 h-14 rounded-full bg-primary/15 text-primary flex items-center justify-center">
+                        <Upload className="h-7 w-7" />
                       </div>
                       <div>
-                        <div className="font-bold text-sm">
-                          {customPhotoUrl ? 'Foto carregada na sua Licença Pro!' : 'Use sua própria foto como Manager'}
+                        <div className="font-bold text-base">
+                          {customPhotoUrl ? 'Foto importada na sua Licença Pro!' : 'Importe sua própria foto'}
                         </div>
                         <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                          Recorte automático em alta definição. Sua foto aparece no Cartão 3D, no topo do jogo e na lista de carreiras.
+                          Recorte automático em alta definição. Sua foto substitui o modelo 3D e aparece no Cartão Oficial, no topo do jogo e na lista de carreiras.
                         </p>
                       </div>
                       <Button
@@ -830,43 +986,42 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         {customPhotoUrl ? 'Trocar Minha Foto' : 'Selecionar Foto do Dispositivo'}
                       </Button>
                     </div>
-                  )}
 
-                  {/* Moldura Metálica da Licença Pro (sempre disponível) */}
-                  <div className="space-y-1.5 pt-2 border-t border-border/60">
-                    <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                      Acabamento da Licença Pro
-                    </Label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {LICENSE_FRAMES.map((frame) => {
-                        const active = frameId === frame.id
-                        return (
-                          <button
-                            key={frame.id}
-                            type="button"
-                            onClick={() => setFrameId(frame.id)}
-                            className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-all text-xs font-semibold ${
-                              active
-                                ? 'border-primary bg-primary/15 text-foreground ring-1 ring-primary'
-                                : 'border-border bg-card/60 text-muted-foreground hover:border-primary/40 hover:text-foreground'
-                            }`}
-                          >
-                            <span
-                              className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white/20"
-                              style={{ backgroundColor: frame.swatch }}
-                            />
-                            <span className="truncate text-[11px]">{frame.label}</span>
-                          </button>
-                        )
-                      })}
+                    <div className="space-y-1.5">
+                      <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+                        Acabamento da Licença Pro
+                      </Label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {LICENSE_FRAMES.map((frame) => {
+                          const active = frameId === frame.id
+                          return (
+                            <button
+                              key={frame.id}
+                              type="button"
+                              onClick={() => setFrameId(frame.id)}
+                              className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-all text-xs font-semibold ${
+                                active
+                                  ? 'border-primary bg-primary/15 text-foreground ring-1 ring-primary'
+                                  : 'border-border bg-card/60 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                              }`}
+                            >
+                              <span
+                                className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white/20"
+                                style={{ backgroundColor: frame.swatch }}
+                              />
+                              <span className="truncate text-[11px]">{frame.label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               {/* Filosofia & DNA do Treinador */}
               <div className="space-y-2">
-                <Label>Filosofia &amp; DNA de Comando (exibido na sua Licença Pro)</Label>
+                <Label>Filosofia &amp; DNA de Comando</Label>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {MANAGER_ARCHETYPES.map((arch) => {
                     const active = archetypeId === arch.id

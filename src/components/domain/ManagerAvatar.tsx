@@ -4,16 +4,17 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   CUSTOM_AVATAR_STORAGE_KEY,
   decodeProAvatarKey,
+  DEFAULT_MANAGER_3D_CONFIG,
+  generate2DAvatarFrom3D,
   LICENSE_FRAMES,
   MANAGER_ARCHETYPES,
-  MANAGER_PORTRAITS,
   type LicenseFrame,
   type ManagerArchetype,
 } from '@/lib/avatar/managerAvatar'
 
 /**
- * Retrato em alta definição do Treinador (Personagem do Estúdio Pro,
- * Retrato Fotorealista ou Foto Própria) com moldura metálica da Licença Pro.
+ * Retrato 2D em alta definição do Treinador (sincronizado com o Manager 3D criado
+ * ou Foto Própria do usuário) com moldura metálica da Licença Pro.
  */
 export function ManagerAvatar({
   avatarKey,
@@ -39,10 +40,12 @@ export function ManagerAvatar({
     }
   }, [decoded.isCustom, customPhotoUrl])
 
+  const fallbackAvatar = useMemo(() => generate2DAvatarFrom3D(DEFAULT_MANAGER_3D_CONFIG), [])
+
   const src =
     customPhotoUrl ||
     (decoded.isCustom ? storedCustom : decoded.imageUrl) ||
-    MANAGER_PORTRAITS[2].imageUrl
+    fallbackAvatar
 
   return (
     <div
@@ -56,15 +59,13 @@ export function ManagerAvatar({
         height={size}
         className="w-full h-full object-cover object-top contrast-[1.04]"
       />
-      {/* Rim-light sutil de estádio */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-emerald-400/10" />
     </div>
   )
 }
 
 /**
- * Cartão Oficial 3D de Licença Pro do Treinador (estilo FIFA / FM Pro)
- * com inclinação 3D interativa, reflexo holográfico e DNA Técnico ao vivo.
+ * Cartão Oficial 3D de Licença Pro (exibido no modo "Importar Minha Foto").
  */
 export function ManagerLicenseCard3D({
   imageSrc,
@@ -122,7 +123,6 @@ export function ManagerLicenseCard3D({
           transformStyle: 'preserve-3d',
         }}
       >
-        {/* Brilho holográfico dinâmico */}
         <div
           className="pointer-events-none absolute inset-0 opacity-35 transition-opacity"
           style={{
@@ -130,7 +130,6 @@ export function ManagerLicenseCard3D({
           }}
         />
 
-        {/* Topo do Cartão */}
         <div className="relative flex items-center justify-between mb-3">
           <div className="flex items-center gap-1.5">
             <img src="/logo.png" alt="Onze" className="h-5 w-5 rounded" />
@@ -143,7 +142,6 @@ export function ManagerLicenseCard3D({
           </span>
         </div>
 
-        {/* Retrato / Personagem */}
         <div className={`relative aspect-square w-full rounded-xl overflow-hidden ring-2 ${frame.ringClass} bg-[#060B12] shadow-inner`}>
           <img
             src={imageSrc}
@@ -166,7 +164,6 @@ export function ManagerLicenseCard3D({
           </div>
         </div>
 
-        {/* DNA Técnico do Manager */}
         <div className="relative mt-3 grid grid-cols-4 gap-1.5 bg-black/35 rounded-xl p-2 border border-white/10">
           {statItems.map((s) => (
             <div key={s.label} className="text-center">
@@ -182,7 +179,6 @@ export function ManagerLicenseCard3D({
           ))}
         </div>
 
-        {/* Rodapé da Carta */}
         <div className="relative mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px]">
           <span className="text-slate-400 uppercase tracking-wider font-semibold truncate">
             {experienceLabel || 'Semiprofissional'}

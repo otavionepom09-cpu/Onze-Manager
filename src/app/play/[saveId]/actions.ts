@@ -467,6 +467,33 @@ async function simulateDateWindow(
     // Ignora silenciosamente se migration ainda não foi executada
   }
 
+  // Cerimônia automática da Bola de Ouro todo dia 03 de Janeiro do ano seguinte (a partir de 03/01/2027)
+  try {
+    const endYear = Number(endDateInclusive.slice(0, 4))
+    const awardYear = endYear - 1
+    if (endYear >= 2027 && endDateInclusive >= `${endYear}-01-03`) {
+      const { data: existingAward } = await supabase
+        .from('save_season_awards')
+        .select('id')
+        .eq('save_id', saveId)
+        .eq('season_year', awardYear)
+        .limit(1)
+        .maybeSingle()
+
+      if (!existingAward) {
+        await supabase.rpc('generate_season_awards', { p_save_id: saveId })
+        // Ajusta season_year dos prêmios recém-gerados para a temporada encerrada (awardYear)
+        await supabase
+          .from('save_season_awards')
+          .update({ season_year: awardYear })
+          .eq('save_id', saveId)
+          .eq('season_year', endYear)
+      }
+    }
+  } catch {
+    // Ignora silenciosamente caso a tabela ainda não exista
+  }
+
   // Revalida o layout do save inteiro uma única vez
   revalidatePath(`/play/${saveId}`, 'layout')
 }
@@ -919,8 +946,36 @@ export async function startStateChampionshipAction(saveId: string) {
 
 export async function generateSeasonAwardsAction(saveId: string) {
   if (!uuidSchema.safeParse(saveId).success) return
-  const { supabase } = await requireAuthenticatedUser()
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, saveId, user.id)
+
+  const currentDate = save.current_date || '2026-01-01'
+  const currentYear = Number(currentDate.slice(0, 4)) || 2026
+  const awardYear = currentYear - 1
+
+  // Só permite realizar a cerimônia a partir de 03 de Janeiro do ano seguinte (ex: 03/01/2027 para temp. 2026)
+  if (currentYear < 2027 || currentDate < `${currentYear}-01-03`) {
+    return
+  }
+
+  const { data: existing } = await supabase
+    .from('save_season_awards')
+    .select('id')
+    .eq('save_id', saveId)
+    .eq('season_year', awardYear)
+    .limit(1)
+    .maybeSingle()
+
+  if (existing) return
+
   await supabase.rpc('generate_season_awards', { p_save_id: saveId })
+  // Garante que o ano gravado nos prêmios seja o da temporada encerrada (awardYear)
+  await supabase
+    .from('save_season_awards')
+    .update({ season_year: awardYear })
+    .eq('save_id', saveId)
+    .eq('season_year', currentYear)
+
   revalidatePath(`/play/${saveId}`, 'layout')
 }
 

@@ -14,6 +14,7 @@ import {
 } from '@/lib/formatters'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { getLocalizedPosition } from '@/lib/i18n/positions'
+import { useToast } from '@/components/ui/ToastProvider'
 
 interface CountryInfo {
   code?: string | null
@@ -43,6 +44,7 @@ export function IncomingOffers({
   userCurrency?: CurrencyCode
 }) {
   const { locale } = useLocale()
+  const toast = useToast()
   const [busyId, setBusyId] = useState<string | null>(null)
 
   if (!offers || offers.length === 0) return null
@@ -51,7 +53,8 @@ export function IncomingOffers({
     setBusyId(offerId)
     const res = await respondOffer(saveId, offerId, accept)
     setBusyId(null)
-    if (res?.error) alert(res.error)
+    if (res?.error) toast.error(res.error, 'Erro na proposta')
+    else toast.success(accept ? 'Proposta aceita! Transferência concluída.' : 'Proposta recusada.', 'Mercado')
   }
 
   return (

@@ -6,6 +6,7 @@ import { Building2 } from 'lucide-react'
 import { expandStadium } from './infrastructureActions'
 import { formatCurrencyCompact, formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
 import { useState } from 'react'
+import { useToast } from '@/components/ui/ToastProvider'
 
 const EXPAND_COST_EUR = 1_000_000
 
@@ -20,6 +21,7 @@ export function StadiumCard({
   stadiumName: string
   currency?: CurrencyCode
 }) {
+  const toast = useToast()
   const [isExpanding, setIsExpanding] = useState(false)
   const costLabel = formatMoneyFromEUR(EXPAND_COST_EUR, currency)
   const costCompact = formatCurrencyCompact(EXPAND_COST_EUR, currency)
@@ -30,12 +32,12 @@ export function StadiumCard({
       try {
         const res = await expandStadium(saveId)
         if (res.error) {
-          alert(res.error)
+          toast.error(res.error, 'Erro ao expandir estádio')
         } else {
-          alert('Estádio expandido com sucesso! Você ganhará mais dinheiro de bilheteria.')
+          toast.success('Estádio expandido em +2.000 lugares! Sua bilheteria aumentará.', 'Estádio ampliado')
         }
       } catch {
-        alert('Erro ao expandir estádio.')
+        toast.error('Erro ao expandir estádio.')
       }
       setIsExpanding(false)
     }

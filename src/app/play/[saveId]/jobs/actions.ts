@@ -4,6 +4,137 @@ import { revalidatePath } from 'next/cache'
 import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
 import { uuidSchema } from '@/lib/validation/schemas'
 
+export interface ClubOfferProposal {
+  clubId: string
+  clubName: string
+  monthlySalaryEur: number
+  titleBonusEur: number
+  transferBudgetEur: number
+  projectPitch: string
+  objective: string
+}
+
+function buildOfferTerms(
+  clubName: string,
+  clubRep: number,
+  clubBalance: number,
+  leagueName: string
+): ClubOfferProposal {
+  // Salário mensal em EUR proporcional à reputação do clube
+  const monthlySalaryEur = Math.max(8_000, Math.round(Math.pow(clubRep / 10, 2.15) * 1_100))
+  const isLowerTier =
+    leagueName.includes('Série B') ||
+    leagueName.includes('Série C') ||
+    leagueName.includes('Série D') ||
+    leagueName.includes('Segunda') ||
+    leagueName.includes('Championship') ||
+    leagueName.includes('League One') ||
+    leagueName.includes('League Two')
+
+  // Clubes de divisão inferior compensam salário menor com bônus agressivos por acesso e autonomia!
+  const titleBonusEur = isLowerTier
+    ? Math.max(250_000, Math.round(monthlySalaryEur * 16))
+    : Math.max(400_000, Math.round(monthlySalaryEur * 10))
+
+  const transferBudgetEur = Math.max(500_000, Math.round(clubBalance * 0.45))
+
+  const objective = isLowerTier
+    ? `Acesso imediato na ${leagueName}`
+    : clubRep >= 82
+    ? `Título nacional e briga continental`
+    : `Vaga em competições continentais`
+
+  const projectPitch = isLowerTier
+    ? `Salário base mais enxuto, porém com bônus milionário pelo acesso e carta branca total no departamento de futebol.`
+    : clubRep >= 82
+    ? `Projeto de elite com estrutura 5★, orçamento robusto e cobrança imediata por taças.`
+    : `Clube em ascensão buscando estabilidade na elite, investimento na base e bônus por classificação.`
+
+  return {
+    clubId: '',
+    clubName,
+    monthlySalaryEur,
+    titleBonusEur,
+    transferBudgetEur,
+    projectPitch,
+    objective,
+  }
+}
+
+/**
+ * Envia candidatura/proposta do treinador para um clube.
+ * A diretoria avalia reputação + confiança e pode RECUSAR ou APROVAR com termos oficiais.
+ */
+export async function applyForClubJob(
+  saveId: string,
+  targetClubId: string
+): Promise<
+  | { accepted: true; offer: ClubOfferProposal }
+  | { accepted: false; reason: string }
+> {
+  const parsedSave = uuidSchema.safeParse(saveId)
+  const parsedClub = uuidSchema.safeParse(targetClubId)
+  if (!parsedSave.success || !parsedClub.success) {
+    return { accepted: false, reason: 'Dados da candidatura inválidos.' }
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsedSave.data, user.id)
+
+  const [{ data: manager }, { data: targetRow }] = await Promise.all([
+    supabase
+      .from('managers')
+      .select('id, club_id, name, reputation')
+      .eq('save_id', save.id)
+      .single(),
+    supabase
+      .from('save_clubs')
+      .select('club_id, finance_balance, clubs!inner(id, name, reputation, competitions:default_competition_id(name))')
+      .eq('save_id', save.id)
+      .eq('club_id', parsedClub.data)
+      .maybeSingle(),
+  ])
+
+  const clubObj: any = Array.isArray(targetRow?.clubs) ? targetRow?.clubs[0] : targetRow?.clubs
+  if (!manager || !clubObj) {
+    return { accepted: false, reason: 'Clube não encontrado nesta carreira.' }
+  }
+
+  if (manager.club_id === clubObj.id) {
+    return { accepted: false, reason: 'Você já comanda este clube.' }
+  }
+
+  const managerRep = Number(manager.reputation || 20)
+  const clubRep = Number(clubObj.reputation || 50)
+  const leagueObj: any = Array.isArray(clubObj.competitions) ? clubObj.competitions[0] : clubObj.competitions
+  const leagueName = leagueObj?.name || 'Liga Nacional'
+
+  // Regra de aceitação realista:
+  // - Clubes até +22 acima da reputação do treinador avaliam positivamente
+  // - Clubes muito acima recusam com justificativa realista
+  const gap = clubRep - managerRep
+  if (gap > 22) {
+    const reqRep = clubRep - 22
+    const reasons = [
+      `A diretoria do ${clubObj.name} agradeceu sua proposta, mas informou que busca um técnico com reputação mínima de ${reqRep} (sua atual: ${managerRep}).`,
+      `O conselho do ${clubObj.name} recusou a candidatura: "Precisamos de um comandante mais rodado no cenário internacional antes de entregar esse projeto."`,
+      `${clubObj.name} declinou seu currículo no momento. Conquiste títulos ou suba sua reputação para ${reqRep}+ para reabrir conversas.`,
+    ]
+    const reason = reasons[(clubRep + managerRep) % reasons.length]
+    return { accepted: false, reason }
+  }
+
+  const terms = buildOfferTerms(
+    clubObj.name,
+    clubRep,
+    Number(targetRow?.finance_balance || 2_000_000),
+    leagueName
+  )
+  terms.clubId = clubObj.id
+
+  return { accepted: true, offer: terms }
+}
+
 /**
  * Permite ao treinador aceitar uma proposta e assumir outro clube
  * dentro da mesma carreira isolada (inclusive em outro país!).
@@ -42,14 +173,6 @@ export async function acceptJobOffer(
     return { success: false, error: 'Você já comanda este clube.' }
   }
 
-  // Verifica se o treinador tem reputação mínima para o cargo (margem de +18 acima da rep atual)
-  if (targetClub.reputation > (manager.reputation || 20) + 18) {
-    return {
-      success: false,
-      error: `A diretoria do ${targetClub.name} exige reputação mínima de ${targetClub.reputation - 18} (sua atual: ${manager.reputation}).`,
-    }
-  }
-
   const oldClubObj: any = Array.isArray(manager.clubs) ? manager.clubs[0] : manager.clubs
   const oldClubName = oldClubObj?.name || 'Clube Anterior'
 
@@ -67,7 +190,7 @@ export async function acceptJobOffer(
       })
       .eq('id', save.id),
     supabase.from('save_tactics').upsert(
-      { save_id: save.id, club_id: targetClub.id },
+      { save_id: save.id, club_id: targetClub.id, defensive_line: 'NORMAL' },
       { onConflict: 'save_id,club_id' }
     ),
     supabase.from('save_training_plans').upsert(

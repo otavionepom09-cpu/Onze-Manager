@@ -28,6 +28,7 @@ import {
   type PlayerAttributesFM,
 } from '@/lib/constants/football'
 import { formatDateBR, formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
+import { useToast } from '@/components/ui/ToastProvider'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import {
   getLocalizedPosition,
@@ -100,6 +101,7 @@ export function SquadManager({
   currency?: CurrencyCode
 }) {
   const { locale } = useLocale()
+  const toast = useToast()
   const [players, setPlayers] = useState(initialPlayers)
   const [sectorFilter, setSectorFilter] = useState<PositionSector>('ALL')
   const [sortBy, setSortBy] = useState<'POSITION' | 'OVERALL' | 'AGE' | 'STATUS'>('POSITION')
@@ -128,7 +130,7 @@ export function SquadManager({
     setTalking(false)
     if (res?.error) setTalkReply(`Erro: ${res.error}`)
     else {
-      alert(`Emprestado ao ${res.destClub} para evoluir! Você pode chamá-lo de volta na seção de Emprestados.`)
+      toast.success(`Emprestado ao ${res.destClub} para ganhar minutos e evoluir!`, 'Empréstimo concluído')
       setPlayers((prev) => prev.filter((p) => p.player_id !== player.player_id))
       setSelectedPlayer(null)
     }
@@ -138,9 +140,9 @@ export function SquadManager({
     setTalking(true)
     const res = await recallLoanedPlayerAction(saveId, playerId)
     setTalking(false)
-    if (res?.error) alert(res.error)
+    if (res?.error) toast.error(res.error, 'Erro ao chamar atleta')
     else {
-      alert(`${res.playerName} retornou do empréstimo com +${res.gain} OVR de evolução!`)
+      toast.success(`${res.playerName} retornou do empréstimo com +${res.gain} OVR de evolução!`, 'Retorno de empréstimo')
       setLoanedOut((prev) => prev.filter((p) => p.player_id !== playerId))
     }
   }
@@ -167,8 +169,8 @@ export function SquadManager({
     setRenewingId(player.player_id)
     const res = await renewPlayerContract(saveId, player.player_id)
     setRenewingId(null)
-    if (res?.error) alert(res.error)
-    else alert(`Contrato renovado até ${res.until}! Moral do atleta subiu para 100%.`)
+    if (res?.error) toast.error(res.error, 'Erro na renovação')
+    else toast.success(`Contrato renovado até ${res.until}! Moral do atleta subiu para 100%.`, 'Contrato renovado')
   }
 
   const handleStatusChange = (playerId: string, newStatus: string) => {
@@ -185,8 +187,8 @@ export function SquadManager({
     }))
     const res = await updateSquadStatus(saveId, updates)
     setIsSaving(false)
-    if (res?.error) alert(res.error)
-    else alert('Escalação salva com sucesso!')
+    if (res?.error) toast.error(res.error, 'Erro ao salvar escalação')
+    else toast.success('Escalação salva e sincronizada com o elenco!', 'Elenco salvo')
   }
 
   const startingCount = players.filter((p) => p.squad_status === 'STARTING').length

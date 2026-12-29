@@ -41,6 +41,7 @@ import {
 } from '@/lib/formatters'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { getLocalizedPosition } from '@/lib/i18n/positions'
+import { useToast } from '@/components/ui/ToastProvider'
 
 interface CountryInfo {
   code?: string | null
@@ -109,6 +110,7 @@ export function MarketBrowser({
 }) {
   const router = useRouter()
   const { locale } = useLocale()
+  const toast = useToast()
   const [q, setQ] = useState(filters.q)
   const [pos, setPos] = useState(filters.pos)
   const [country, setCountry] = useState(filters.country || 'ALL')
@@ -215,9 +217,9 @@ export function MarketBrowser({
     const res = await sellPlayer(saveId, p.player_id)
     setSellingId(null)
     if (res?.error) {
-      alert(res.error)
+      toast.error(res.error, 'Erro na venda')
     } else {
-      alert(`Vendido para ${res.buyerName}!`)
+      toast.success(`Transferência concluída para ${res.buyerName}!`, 'Jogador vendido')
       router.refresh()
     }
   }

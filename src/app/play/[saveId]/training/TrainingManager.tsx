@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dumbbell, Save } from 'lucide-react'
 import { saveTrainingPlan } from './actions'
+import { useToast } from '@/components/ui/ToastProvider'
 
 const FOCUS_OPTIONS = [
   { value: 'BALANCED', label: 'Equilibrado', desc: 'Desenvolvimento uniforme entre físico, técnico e tático.' },
@@ -35,6 +36,7 @@ export function TrainingManager({
   avgFitness: number
   youngPlayersCount: number
 }) {
+  const toast = useToast()
   const [focus, setFocus] = useState(initialFocus)
   const [intensity, setIntensity] = useState(initialIntensity)
   const [isSaving, setIsSaving] = useState(false)
@@ -47,8 +49,8 @@ export function TrainingManager({
       intensity,
     })
     setIsSaving(false)
-    if (res?.error) alert(res.error)
-    else alert('Plano de treinamento atualizado!')
+    if (res?.error) toast.error(res.error, 'Erro ao salvar treino')
+    else toast.success('Plano de treinamento atualizado com sucesso!', 'Treinamento salvo')
   }
 
   return (

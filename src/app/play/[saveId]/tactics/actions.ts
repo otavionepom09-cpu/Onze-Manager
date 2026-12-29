@@ -5,18 +5,45 @@ import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/se
 import { uuidSchema } from '@/lib/validation/schemas'
 import { z } from 'zod'
 
+const VALID_FORMATIONS = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2'] as const
+const VALID_MENTALITIES = ['VERY_DEFENSIVE', 'DEFENSIVE', 'BALANCED', 'ATTACKING', 'VERY_ATTACKING'] as const
+const VALID_PLAY_STYLES = ['POSSESSION', 'COUNTER', 'DIRECT', 'WING_PLAY', 'BALANCED'] as const
+const VALID_PRESSING = ['LOW', 'MEDIUM', 'HIGH', 'GEGENPRESS'] as const
+const VALID_DEFENSIVE_LINES = ['DEEP', 'NORMAL', 'HIGH'] as const
+
+function normalizeDefensiveLine(v: unknown): (typeof VALID_DEFENSIVE_LINES)[number] {
+  const s = String(v ?? '').toUpperCase().trim()
+  if (s === 'DEEP' || s === 'LOW' || s === 'LOW_BLOCK' || s === 'BAIXA') return 'DEEP'
+  if (s === 'HIGH' || s === 'ALTA' || s === 'ULTRA_HIGH') return 'HIGH'
+  return 'NORMAL'
+}
+
+function normalizeEnum<T extends readonly string[]>(v: unknown, allowed: T, fallback: T[number]): T[number] {
+  const s = String(v ?? '').toUpperCase().trim()
+  return (allowed as readonly string[]).includes(s) ? (s as T[number]) : fallback
+}
+
 const tacticsSchema = z.object({
   saveId: uuidSchema,
-  formation: z.enum(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2']),
-  mentality: z.enum(['VERY_DEFENSIVE', 'DEFENSIVE', 'BALANCED', 'ATTACKING', 'VERY_ATTACKING']),
-  play_style: z.enum(['POSSESSION', 'COUNTER', 'DIRECT', 'WING_PLAY', 'BALANCED']),
-  pressing: z.enum(['LOW', 'MEDIUM', 'HIGH', 'GEGENPRESS']),
-  defensive_line: z.enum(['DEEP', 'NORMAL', 'HIGH']),
-  captain_player_id: z.union([uuidSchema, z.literal(''), z.null()]).optional().transform((v) => v || null),
-  penalty_taker_id: z.union([uuidSchema, z.literal(''), z.null()]).optional().transform((v) => v || null),
-  free_kick_taker_id: z.union([uuidSchema, z.literal(''), z.null()]).optional().transform((v) => v || null),
-  corner_taker_id: z.union([uuidSchema, z.literal(''), z.null()]).optional().transform((v) => v || null),
-  lineup_slots: z.record(z.string(), uuidSchema).optional(),
+  formation: z.any().transform((v) => normalizeEnum(v, VALID_FORMATIONS, '4-3-3')),
+  mentality: z.any().transform((v) => normalizeEnum(v, VALID_MENTALITIES, 'BALANCED')),
+  play_style: z.any().transform((v) => normalizeEnum(v, VALID_PLAY_STYLES, 'BALANCED')),
+  pressing: z.any().transform((v) => normalizeEnum(v, VALID_PRESSING, 'MEDIUM')),
+  defensive_line: z.any().transform((v) => normalizeDefensiveLine(v)),
+  captain_player_id: z.any().optional().transform((v) => (uuidSchema.safeParse(v).success ? (v as string) : null)),
+  penalty_taker_id: z.any().optional().transform((v) => (uuidSchema.safeParse(v).success ? (v as string) : null)),
+  free_kick_taker_id: z.any().optional().transform((v) => (uuidSchema.safeParse(v).success ? (v as string) : null)),
+  corner_taker_id: z.any().optional().transform((v) => (uuidSchema.safeParse(v).success ? (v as string) : null)),
+  lineup_slots: z.any().optional().transform((v) => {
+    if (!v || typeof v !== 'object') return {} as Record<string, string>
+    const clean: Record<string, string> = {}
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+      if (uuidSchema.safeParse(val).success) {
+        clean[String(k)] = val as string
+      }
+    }
+    return clean
+  }),
 })
 
 export async function saveTactics(input: z.input<typeof tacticsSchema>) {

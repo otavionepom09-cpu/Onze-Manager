@@ -3,6 +3,7 @@ import { Outfit } from "next/font/google";
 import "./globals.css";
 import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import { FeedbackWidget } from "@/components/feedback/FeedbackWidget";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -52,8 +53,10 @@ export default function RootLayout({
     <html lang="pt-BR" className={`dark ${outfit.variable} font-sans antialiased`}>
       <body className="min-h-screen bg-background text-foreground flex flex-col">
         <LocaleProvider>
-          {children}
-          <FeedbackWidget />
+          <ToastProvider>
+            {children}
+            <FeedbackWidget />
+          </ToastProvider>
         </LocaleProvider>
       </body>
     </html>

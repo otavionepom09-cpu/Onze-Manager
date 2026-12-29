@@ -38,12 +38,28 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
       .eq('club_id', userClubId),
   ])
 
+  const rawDefLine = String(tactics?.defensive_line || 'NORMAL').toUpperCase()
+  const safeDefLine =
+    rawDefLine === 'DEEP' || rawDefLine === 'LOW'
+      ? 'DEEP'
+      : rawDefLine === 'HIGH'
+      ? 'HIGH'
+      : 'NORMAL'
+
   const initialTactics = {
-    formation: (tactics?.formation || '4-3-3') as any,
-    mentality: (tactics?.mentality || 'BALANCED') as any,
-    play_style: (tactics?.play_style || 'BALANCED') as any,
-    pressing: (tactics?.pressing || 'MEDIUM') as any,
-    defensive_line: (tactics?.defensive_line || 'NORMAL') as any,
+    formation: (['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2'].includes(tactics?.formation || '')
+      ? tactics?.formation
+      : '4-3-3') as any,
+    mentality: (['VERY_DEFENSIVE', 'DEFENSIVE', 'BALANCED', 'ATTACKING', 'VERY_ATTACKING'].includes(tactics?.mentality || '')
+      ? tactics?.mentality
+      : 'BALANCED') as any,
+    play_style: (['POSSESSION', 'COUNTER', 'DIRECT', 'WING_PLAY', 'BALANCED'].includes(tactics?.play_style || '')
+      ? tactics?.play_style
+      : 'BALANCED') as any,
+    pressing: (['LOW', 'MEDIUM', 'HIGH', 'GEGENPRESS'].includes(tactics?.pressing || '')
+      ? tactics?.pressing
+      : 'MEDIUM') as any,
+    defensive_line: safeDefLine as any,
     captain_player_id: tactics?.captain_player_id || null,
     penalty_taker_id: tactics?.penalty_taker_id || null,
     free_kick_taker_id: tactics?.free_kick_taker_id || null,

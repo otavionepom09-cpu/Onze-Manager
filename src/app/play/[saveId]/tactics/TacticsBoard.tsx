@@ -9,6 +9,7 @@ import { ArrowLeftRight, Move, RotateCcw, Save, Shield, Sparkles, Wand2 } from '
 import { saveTactics } from './actions'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { getLocalizedPosition } from '@/lib/i18n/positions'
+import { useToast } from '@/components/ui/ToastProvider'
 
 interface Player {
   player_id: string
@@ -202,6 +203,7 @@ export function TacticsBoard({
   })
 
   const { locale } = useLocale()
+  const toast = useToast()
   const pitchRef = useRef<HTMLDivElement | null>(null)
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null)
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null)
@@ -365,8 +367,13 @@ export function TacticsBoard({
     setFeedback(null)
     const res = await saveTactics({ saveId, ...tactics })
     setIsSaving(false)
-    if (res?.error) setFeedback(`Erro: ${res.error}`)
-    else setFeedback('Táticas e 11 titulares salvos e sincronizados com o Dia de Jogo!')
+    if (res?.error) {
+      setFeedback(`Erro: ${res.error}`)
+      toast.error(res.error, 'Erro ao salvar táticas')
+    } else {
+      setFeedback('Táticas e 11 titulares salvos e sincronizados com o Dia de Jogo!')
+      toast.success('Táticas e 11 titulares salvos e sincronizados com o Dia de Jogo!', 'Táticas salvas')
+    }
   }
 
   return (
@@ -626,6 +633,19 @@ export function TacticsBoard({
                     <option value="MEDIUM">Média</option>
                     <option value="HIGH">Alta</option>
                     <option value="GEGENPRESS">Gegenpress</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-xs">Linha Defensiva</Label>
+                  <select
+                    value={tactics.defensive_line}
+                    onChange={(e) => setTactics({ ...tactics, defensive_line: e.target.value as any })}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                  >
+                    <option value="DEEP">Baixa (Bloco Recuado)</option>
+                    <option value="NORMAL">Normal (Equilibrada)</option>
+                    <option value="HIGH">Alta (Pressão na Saída)</option>
                   </select>
                 </div>
               </div>

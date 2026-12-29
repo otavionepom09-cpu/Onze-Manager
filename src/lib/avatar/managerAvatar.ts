@@ -1,147 +1,138 @@
 /**
- * Onze Avatar Studio — Motor de configuração do personagem do Treinador.
- * Codifica todas as características em ~26 caracteres para salvar diretamente
- * em `managers.avatar_key` (100% compatível com o banco atual, sem migration!).
+ * Onze Manager Pro License — Identidade Visual Fotorealista do Treinador.
+ * Codificação compacta em `managers.avatar_key`: "pro:<portraitId>:<frameId>"
+ * (ex: "pro:3:emerald" — 13 caracteres, 100% compatível com o banco atual).
  */
 
-export interface ManagerAvatarConfig {
-  gender: 'M' | 'F'
-  skin: number // 0..5
-  hairStyle: number // 0..7
-  hairColor: number // 0..6
-  eyeColor: number // 0..4
-  expression: number // 0..3
-  beard: number // 0..4
-  glasses: number // 0..3
-  outfit: number // 0..3
+export interface ManagerPortraitPreset {
+  id: string
+  label: string
+  roleTag: string
+  imageUrl: string
 }
 
-export const SKIN_TONES = [
-  { label: 'Claro', base: '#FBD9C4', shadow: '#E3B498' },
-  { label: 'Bege', base: '#F1C29B', shadow: '#D39B72' },
-  { label: 'Dourado', base: '#D9A074', shadow: '#B87C50' },
-  { label: 'Moreno', base: '#B87A52', shadow: '#945B37' },
-  { label: 'Castanho', base: '#8C5638', shadow: '#6B3D24' },
-  { label: 'Escuro', base: '#5C3824', shadow: '#3F2415' },
-] as const
-
-export const HAIR_STYLES = [
-  'Raspado / Careca',
-  'Curto Executivo',
-  'Social Clássico',
-  'Ondulado Moderno',
-  'Black Power',
-  'Coque / Amarrado',
-  'Longo Liso',
-  'Longo Ondulado',
-] as const
-
-export const HAIR_COLORS = [
-  { label: 'Preto', hex: '#1A1A20', highlight: '#333340' },
-  { label: 'Castanho Esc.', hex: '#3B2618', highlight: '#5A3B27' },
-  { label: 'Castanho Cl.', hex: '#6E472B', highlight: '#8C5E3C' },
-  { label: 'Loiro', hex: '#D4A84F', highlight: '#E8C574' },
-  { label: 'Ruivo', hex: '#A84226', highlight: '#C95A3A' },
-  { label: 'Grisalho', hex: '#8A93A2', highlight: '#B5BDC9' },
-  { label: 'Platinado', hex: '#E5E7EB', highlight: '#FFFFFF' },
-] as const
-
-export const EYE_COLORS = [
-  { label: 'Castanho', hex: '#3B2314' },
-  { label: 'Azul', hex: '#2563EB' },
-  { label: 'Verde', hex: '#059669' },
-  { label: 'Mel', hex: '#B45309' },
-  { label: 'Cinza', hex: '#475569' },
-] as const
-
-export const EXPRESSIONS = [
-  'Confiante',
-  'Sério / Tático',
-  'Sorriso Largo',
-  'Intenso',
-] as const
-
-export const BEARDS = [
-  'Sem barba',
-  'Por fazer',
-  'Barba curta',
-  'Barba cheia',
-  'Cavanhaque',
-] as const
-
-export const GLASSES = [
-  'Nenhum',
-  'Óculos Executivo',
-  'Óculos Escuros',
-  'Fone Tático',
-] as const
-
-export const OUTFITS = [
-  { label: 'Terno Executivo', primary: '#1E293B', accent: '#10B981', shirt: '#F8FAFC' },
-  { label: 'Agasalho Onze', primary: '#065F46', accent: '#34D399', shirt: '#0F172A' },
-  { label: 'Polo Tática', primary: '#0F172A', accent: '#F59E0B', shirt: '#1E293B' },
-  { label: 'Suéter Clássico', primary: '#312E81', accent: '#E2E8F0', shirt: '#FFFFFF' },
-] as const
-
-export const DEFAULT_AVATAR_CONFIG: ManagerAvatarConfig = {
-  gender: 'M',
-  skin: 1,
-  hairStyle: 1,
-  hairColor: 0,
-  eyeColor: 0,
-  expression: 0,
-  beard: 1,
-  glasses: 0,
-  outfit: 0,
+export interface LicenseFrame {
+  id: 'emerald' | 'gold' | 'obsidian' | 'crimson'
+  label: string
+  ringClass: string
+  cardGradient: string
+  accentText: string
+  swatch: string
 }
 
-/**
- * Codifica em string compacta de 11 caracteres: ex "av:M11000100"
- */
-export function encodeAvatarConfig(c: ManagerAvatarConfig): string {
-  return `av:${c.gender}${c.skin}${c.hairStyle}${c.hairColor}${c.eyeColor}${c.expression}${c.beard}${c.glasses}${c.outfit}`
+export const MANAGER_PORTRAITS: ManagerPortraitPreset[] = [
+  {
+    id: '1',
+    label: 'Tático Moderno',
+    roleTag: 'Estrategista',
+    imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&h=400&q=85',
+  },
+  {
+    id: '2',
+    label: 'Treinadora Pro',
+    roleTag: 'Visionária',
+    imageUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&h=400&q=85',
+  },
+  {
+    id: '3',
+    label: 'Comandante Veterano',
+    roleTag: 'Experiência',
+    imageUrl: '/avatars/veteran.jpg',
+  },
+  {
+    id: '4',
+    label: 'Líder de Vestiário',
+    roleTag: 'Motivador',
+    imageUrl: 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?auto=format&fit=crop&w=400&h=400&q=85',
+  },
+  {
+    id: '5',
+    label: 'Gestora Moderna',
+    roleTag: 'Liderança',
+    imageUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&h=400&q=85',
+  },
+  {
+    id: '6',
+    label: 'Executivo de Campo',
+    roleTag: 'Disciplinador',
+    imageUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&h=400&q=85',
+  },
+  {
+    id: '7',
+    label: 'Treinadora de Elite',
+    roleTag: 'Tática',
+    imageUrl: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&w=400&h=400&q=85',
+  },
+  {
+    id: '8',
+    label: 'Mestre Clássico',
+    roleTag: 'Formador',
+    imageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&h=400&q=85',
+  },
+]
+
+export const LICENSE_FRAMES: LicenseFrame[] = [
+  {
+    id: 'emerald',
+    label: 'Esmeralda Pro',
+    ringClass: 'ring-emerald-400/70',
+    cardGradient: 'from-emerald-950 via-[#0B1220] to-[#070B14] border-emerald-400/50',
+    accentText: 'text-emerald-400',
+    swatch: '#10B981',
+  },
+  {
+    id: 'gold',
+    label: 'Ouro Lendário',
+    ringClass: 'ring-amber-400/75',
+    cardGradient: 'from-amber-950/90 via-[#12101A] to-[#070B14] border-amber-400/60',
+    accentText: 'text-amber-300',
+    swatch: '#F59E0B',
+  },
+  {
+    id: 'obsidian',
+    label: 'Obsidiana Carbono',
+    ringClass: 'ring-slate-300/60',
+    cardGradient: 'from-slate-800/90 via-[#0C101A] to-[#05070D] border-white/25',
+    accentText: 'text-slate-200',
+    swatch: '#94A3B8',
+  },
+  {
+    id: 'crimson',
+    label: 'Rubi Clássico',
+    ringClass: 'ring-rose-500/70',
+    cardGradient: 'from-rose-950/90 via-[#120C14] to-[#070B14] border-rose-500/50',
+    accentText: 'text-rose-400',
+    swatch: '#F43F5E',
+  },
+]
+
+export const CUSTOM_AVATAR_STORAGE_KEY = 'onze_manager_custom_photo'
+
+export function encodeProAvatarKey(portraitId: string, frameId: LicenseFrame['id']): string {
+  return `pro:${portraitId}:${frameId}`
 }
 
-/**
- * Decodifica qualquer avatar_key (inclusive legados 'tactical-1'..'tactical-5')
- */
-export function decodeAvatarConfig(key?: string | null): ManagerAvatarConfig {
-  if (key && key.startsWith('av:') && key.length >= 12) {
-    const body = key.slice(3)
-    const gender = body[0] === 'F' ? 'F' : 'M'
-    const num = (idx: number, max: number, fallback: number) => {
-      const n = parseInt(body[idx], 10)
-      return Number.isFinite(n) && n >= 0 && n <= max ? n : fallback
-    }
-    return {
-      gender,
-      skin: num(1, SKIN_TONES.length - 1, 1),
-      hairStyle: num(2, HAIR_STYLES.length - 1, 1),
-      hairColor: num(3, HAIR_COLORS.length - 1, 0),
-      eyeColor: num(4, EYE_COLORS.length - 1, 0),
-      expression: num(5, EXPRESSIONS.length - 1, 0),
-      beard: num(6, BEARDS.length - 1, 0),
-      glasses: num(7, GLASSES.length - 1, 0),
-      outfit: num(8, OUTFITS.length - 1, 0),
+export function decodeProAvatarKey(key?: string | null): {
+  portraitId: string
+  frame: LicenseFrame
+  imageUrl: string | null
+  isCustom: boolean
+} {
+  let portraitId = '3'
+  let frameId: LicenseFrame['id'] = 'emerald'
+
+  if (key && key.startsWith('pro:')) {
+    const parts = key.split(':')
+    if (parts[1]) portraitId = parts[1]
+    if (parts[2] && LICENSE_FRAMES.some((f) => f.id === parts[2])) {
+      frameId = parts[2] as LicenseFrame['id']
     }
   }
-  return { ...DEFAULT_AVATAR_CONFIG }
-}
 
-export function randomizeAvatarConfig(): ManagerAvatarConfig {
-  const gender: 'M' | 'F' = Math.random() < 0.5 ? 'M' : 'F'
-  return {
-    gender,
-    skin: Math.floor(Math.random() * SKIN_TONES.length),
-    hairStyle:
-      gender === 'F'
-        ? [5, 6, 7, 3][Math.floor(Math.random() * 4)]
-        : Math.floor(Math.random() * 6),
-    hairColor: Math.floor(Math.random() * HAIR_COLORS.length),
-    eyeColor: Math.floor(Math.random() * EYE_COLORS.length),
-    expression: Math.floor(Math.random() * EXPRESSIONS.length),
-    beard: gender === 'F' ? 0 : Math.floor(Math.random() * BEARDS.length),
-    glasses: Math.random() < 0.45 ? Math.floor(Math.random() * GLASSES.length) : 0,
-    outfit: Math.floor(Math.random() * OUTFITS.length),
+  const frame = LICENSE_FRAMES.find((f) => f.id === frameId) || LICENSE_FRAMES[0]
+  if (portraitId === 'custom') {
+    return { portraitId: 'custom', frame, imageUrl: null, isCustom: true }
   }
+  const preset = MANAGER_PORTRAITS.find((p) => p.id === portraitId) || MANAGER_PORTRAITS[2]
+  return { portraitId: preset.id, frame, imageUrl: preset.imageUrl, isCustom: false }
 }

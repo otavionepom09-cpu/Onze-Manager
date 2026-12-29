@@ -14,6 +14,7 @@ import {
   Search,
   Settings2,
   Shield,
+  Shuffle,
   Sliders,
   Trophy,
   User,
@@ -27,6 +28,21 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrencyCompact, formatCurrencyEUR } from '@/lib/formatters'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { ManagerAvatar, ManagerAvatarStage3D } from '@/components/domain/ManagerAvatar'
+import {
+  BEARDS,
+  DEFAULT_AVATAR_CONFIG,
+  encodeAvatarConfig,
+  EXPRESSIONS,
+  EYE_COLORS,
+  GLASSES,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  OUTFITS,
+  randomizeAvatarConfig,
+  SKIN_TONES,
+  type ManagerAvatarConfig,
+} from '@/lib/avatar/managerAvatar'
 import { createSave } from './actions'
 
 interface Country {
@@ -251,7 +267,8 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [experienceLevel, setExperienceLevel] = useState<(typeof EXPERIENCE_OPTIONS)[number]['value']>(
     activeChallenge?.exp || 'SEMI_PRO'
   )
-  const [avatarKey, setAvatarKey] = useState('tactical-1')
+  const [avatarConfig, setAvatarConfig] = useState<ManagerAvatarConfig>(DEFAULT_AVATAR_CONFIG)
+  const avatarKey = encodeAvatarConfig(avatarConfig)
 
   // Step 2-4: World selection
   const [selectedCountryId, setSelectedCountryId] = useState(presetCountryId)
@@ -439,32 +456,190 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
               <CardDescription>Defina quem vai comandar a área técnica na sua carreira.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 p-4 rounded-xl border border-border bg-background/40">
-                <div
-                  className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} flex items-center justify-center text-2xl font-black text-white shadow-lg shrink-0`}
-                >
-                  {initials}
+              {/* Onze Avatar Studio 3D */}
+              <div className="grid gap-6 lg:grid-cols-12 p-4 rounded-2xl border border-border bg-background/40">
+                <div className="lg:col-span-5 flex flex-col justify-between gap-3">
+                  <ManagerAvatarStage3D config={avatarConfig} name={managerName} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAvatarConfig(randomizeAvatarConfig())}
+                    className="w-full gap-2 font-bold text-xs"
+                  >
+                    <Shuffle className="h-3.5 w-3.5 text-primary" />
+                    Aleatorizar Personagem
+                  </Button>
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-xs uppercase tracking-wider text-muted-foreground">
-                    Cor do perfil (avatar)
-                  </Label>
-                  <div className="flex flex-wrap gap-2">
-                    {AVATAR_PRESETS.map((preset) => (
-                      <button
-                        key={preset.key}
-                        type="button"
-                        onClick={() => setAvatarKey(preset.key)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 ${
-                          avatarKey === preset.key
-                            ? 'border-primary bg-primary/15 text-foreground'
-                            : 'border-border hover:bg-accent text-muted-foreground'
-                        }`}
+
+                <div className="lg:col-span-7 space-y-4">
+                  {/* Gênero + Tom de Pele */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                        Perfil
+                      </Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { v: 'M' as const, l: 'Masculino' },
+                          { v: 'F' as const, l: 'Feminino' },
+                        ].map((g) => (
+                          <Button
+                            key={g.v}
+                            type="button"
+                            size="sm"
+                            variant={avatarConfig.gender === g.v ? 'default' : 'outline'}
+                            onClick={() =>
+                              setAvatarConfig((prev) => ({
+                                ...prev,
+                                gender: g.v,
+                                beard: g.v === 'F' ? 0 : prev.beard,
+                                hairStyle: g.v === 'F' && prev.hairStyle < 3 ? 6 : prev.hairStyle,
+                              }))
+                            }
+                            className="text-xs font-bold"
+                          >
+                            {g.l}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                        Tom de Pele
+                      </Label>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {SKIN_TONES.map((tone, idx) => (
+                          <button
+                            key={tone.label}
+                            type="button"
+                            title={tone.label}
+                            onClick={() => setAvatarConfig((p) => ({ ...p, skin: idx }))}
+                            style={{ backgroundColor: tone.base }}
+                            className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${
+                              avatarConfig.skin === idx ? 'border-emerald-400 scale-110 ring-2 ring-emerald-400/40' : 'border-white/20'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cor do Cabelo + Cor dos Olhos */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                        Cor do Cabelo
+                      </Label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {HAIR_COLORS.map((hc, idx) => (
+                          <button
+                            key={hc.label}
+                            type="button"
+                            title={hc.label}
+                            onClick={() => setAvatarConfig((p) => ({ ...p, hairColor: idx }))}
+                            style={{ backgroundColor: hc.hex }}
+                            className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                              avatarConfig.hairColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                        Cor dos Olhos
+                      </Label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {EYE_COLORS.map((ec, idx) => (
+                          <button
+                            key={ec.label}
+                            type="button"
+                            title={ec.label}
+                            onClick={() => setAvatarConfig((p) => ({ ...p, eyeColor: idx }))}
+                            style={{ backgroundColor: ec.hex }}
+                            className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                              avatarConfig.eyeColor === idx ? 'border-emerald-400 scale-110' : 'border-white/25'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Selects de Cabelo, Expressão, Barba, Acessórios, Traje */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Estilo de Cabelo</Label>
+                      <select
+                        value={avatarConfig.hairStyle}
+                        onChange={(e) => setAvatarConfig((p) => ({ ...p, hairStyle: Number(e.target.value) }))}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
                       >
-                        <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${preset.bg}`} />
-                        {preset.label}
-                      </button>
-                    ))}
+                        {HAIR_STYLES.map((h, idx) => (
+                          <option key={h} value={idx}>{h}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Expressão Facial</Label>
+                      <select
+                        value={avatarConfig.expression}
+                        onChange={(e) => setAvatarConfig((p) => ({ ...p, expression: Number(e.target.value) }))}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                      >
+                        {EXPRESSIONS.map((ex, idx) => (
+                          <option key={ex} value={idx}>{ex}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Barba / Bigode</Label>
+                      <select
+                        value={avatarConfig.beard}
+                        onChange={(e) => setAvatarConfig((p) => ({ ...p, beard: Number(e.target.value) }))}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                      >
+                        {BEARDS.map((b, idx) => (
+                          <option key={b} value={idx}>{b}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Acessório</Label>
+                      <select
+                        value={avatarConfig.glasses}
+                        onChange={(e) => setAvatarConfig((p) => ({ ...p, glasses: Number(e.target.value) }))}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                      >
+                        {GLASSES.map((g, idx) => (
+                          <option key={g} value={idx}>{g}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-[11px] text-muted-foreground">Traje de Beira de Campo</Label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {OUTFITS.map((o, idx) => (
+                          <Button
+                            key={o.label}
+                            type="button"
+                            size="sm"
+                            variant={avatarConfig.outfit === idx ? 'default' : 'outline'}
+                            onClick={() => setAvatarConfig((p) => ({ ...p, outfit: idx }))}
+                            className="text-[11px] h-8"
+                          >
+                            {o.label}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -822,11 +997,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                     Treinador
                   </div>
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`w-12 h-12 rounded-xl bg-gradient-to-br ${selectedAvatar.bg} flex items-center justify-center font-black text-white`}
-                    >
-                      {initials}
-                    </div>
+                    <ManagerAvatar config={avatarConfig} size={56} className="ring-2 ring-emerald-500/40" />
                     <div>
                       <div className="font-bold text-lg">{managerName}</div>
                       <div className="text-xs text-muted-foreground">

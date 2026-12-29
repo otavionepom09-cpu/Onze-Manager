@@ -7,6 +7,7 @@ import { formatDateBR } from '@/lib/formatters'
 import { CloudAccountCard } from './CloudAccountCard'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 import { DeleteSaveButton } from './DeleteSaveButton'
+import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
 
 export default async function SavesPage() {
   const supabase = await createClient()
@@ -25,6 +26,7 @@ export default async function SavesPage() {
         current_date,
         managers (
           name,
+          avatar_key,
           clubs (name)
         )
       `)
@@ -99,12 +101,19 @@ export default async function SavesPage() {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {saves.map((save) => (
             <Card key={save.id} className="hover:border-primary/50 transition-colors">
-              <CardHeader>
-                <CardTitle>{save.name}</CardTitle>
-                <CardDescription className="flex items-center gap-1 mt-1">
-                  <CalendarIcon className="h-3 w-3" />
-                  {formatDateBR(save.current_date)}
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center gap-3 space-y-0">
+                <ManagerAvatar
+                  avatarKey={save.managers?.[0]?.avatar_key}
+                  size={48}
+                  className="ring-1 ring-emerald-500/30"
+                />
+                <div className="min-w-0">
+                  <CardTitle className="truncate">{save.name}</CardTitle>
+                  <CardDescription className="flex items-center gap-1 mt-1">
+                    <CalendarIcon className="h-3 w-3" />
+                    {formatDateBR(save.current_date)}
+                  </CardDescription>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="text-sm text-muted-foreground space-y-1">

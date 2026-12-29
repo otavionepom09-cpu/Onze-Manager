@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { advanceCalendar, advanceToNextMatch } from './actions'
 import { ActionSubmitButton } from '@/components/layout/ActionSubmitButton'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
 import Link from 'next/link'
 
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatters'
@@ -31,7 +32,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
       name,
       current_date,
       current_season,
-      managers(id, name, club_id, clubs(default_competition_id, countries(code)))
+      managers(id, name, avatar_key, club_id, clubs(default_competition_id, countries(code)))
     `)
     .eq('id', saveId)
     .eq('user_id', user.id)
@@ -129,6 +130,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="animate-in fade-in slide-in-from-left-4 duration-700 flex items-center gap-4">
                 <ClubCrest name={clubName} shortName={clubMeta?.short_name} size={64} />
+                <ManagerAvatar
+                  avatarKey={manager.avatar_key}
+                  size={56}
+                  className="ring-2 ring-white/40 shadow-xl hidden sm:block"
+                />
                 <div>
                   <h1 className="text-3xl md:text-5xl font-extrabold text-white drop-shadow-md tracking-tight">
                     {clubName}

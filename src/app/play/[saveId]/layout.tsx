@@ -29,6 +29,7 @@ export default async function PlayLayout({
       current_date,
       managers (
         name,
+        avatar_key,
         clubs (name)
       )
     `)
@@ -53,6 +54,7 @@ export default async function PlayLayout({
       saveName={save.name}
       clubName={clubName}
       managerName={manager.name}
+      managerAvatarKey={manager.avatar_key || null}
       currentDateFormatted={formatDateBR(save.current_date)}
     >
       {children}

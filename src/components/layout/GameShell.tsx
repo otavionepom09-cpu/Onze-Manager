@@ -7,12 +7,14 @@ import { Button } from '@/components/ui/button'
 import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
+import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
 
 interface GameShellProps {
   saveId: string
   saveName: string
   clubName: string
   managerName: string
+  managerAvatarKey?: string | null
   currentDateFormatted: string
   children: React.ReactNode
 }
@@ -22,6 +24,7 @@ export function GameShell({
   saveName,
   clubName,
   managerName,
+  managerAvatarKey,
   currentDateFormatted,
   children,
 }: GameShellProps) {
@@ -150,11 +153,15 @@ export function GameShell({
           })}
         </nav>
 
-        <div className="p-4 border-t border-border text-xs text-muted-foreground space-y-2">
+        <div className="p-4 border-t border-border text-xs text-muted-foreground space-y-2.5">
+          <div className="flex items-center gap-2.5">
+            <ManagerAvatar avatarKey={managerAvatarKey} size={42} className="ring-1 ring-emerald-500/40" />
+            <div className="min-w-0">
+              <div className="font-bold text-foreground truncate">{managerName}</div>
+              <div className="text-[11px] text-primary font-semibold">{currentDateFormatted}</div>
+            </div>
+          </div>
           <LanguageSwitcher compact />
-          <div className="font-medium text-foreground truncate">{managerName}</div>
-          <div className="truncate">{saveName}</div>
-          <div className="text-primary font-semibold">{currentDateFormatted}</div>
           <AutoSaveGuard saveId={saveId} />
         </div>
       </aside>

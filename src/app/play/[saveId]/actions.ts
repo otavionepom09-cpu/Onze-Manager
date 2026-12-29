@@ -437,7 +437,7 @@ async function simulateDateWindow(
     }
   }
 
-  // 6. Atualiza data do save + autosave pós-rodada
+  // 6. Atualiza data do save + autosave pós-rodada + avaliação de empréstimos/Transfer Ban
   const nextDateStr = addDaysISO(endDateInclusive, 1)
   const nowIso = new Date().toISOString()
 
@@ -456,6 +456,13 @@ async function simulateDateWindow(
         })
       : Promise.resolve(),
   ])
+
+  // Avalia vencimento de empréstimos do Onze Capital Bank e aplica punições de Transfer Ban
+  try {
+    await supabase.rpc('evaluate_bank_loans_for_save', { p_save_id: saveId })
+  } catch {
+    // Ignora silenciosamente se migration de banco ainda não foi executada
+  }
 
   // Revalida o layout do save inteiro uma única vez
   revalidatePath(`/play/${saveId}`, 'layout')

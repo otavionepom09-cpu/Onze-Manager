@@ -45,3 +45,40 @@ export async function signSponsorAction(
     return { error: err?.message || 'Erro ao assinar patrocínio.' }
   }
 }
+
+export async function takeBankLoanAction(saveId: string, amountEur: number) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('take_bank_loan', {
+      p_save_id: saveId,
+      p_amount_eur: amountEur,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, dueDate: data?.due_date as string }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao contratar empréstimo.' }
+  }
+}
+
+export async function payBankLoanAction(saveId: string, loanId: string, amountEur: number) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success || !uuidSchema.safeParse(loanId).success) {
+      return { error: 'Identificador inválido.' }
+    }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('pay_bank_loan', {
+      p_save_id: saveId,
+      p_loan_id: loanId,
+      p_amount_eur: amountEur,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, remaining: Number(data?.remaining ?? 0) }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao pagar empréstimo.' }
+  }
+}

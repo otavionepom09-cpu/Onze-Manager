@@ -6,6 +6,7 @@ import { Building2, Landmark, Users, Wallet } from 'lucide-react'
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency, EUR_TO_BRL_RATE } from '@/lib/formatters'
 import { FinancesChart } from './FinancesChart'
 import { FacilitiesAndSponsorPanel } from './FacilitiesAndSponsorPanel'
+import { BankLoanPanel, type BankLoanRow } from './BankLoanPanel'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -33,7 +34,7 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
   const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
   const userCurrency = getClubCurrency(userCountryCode)
 
-  const [{ data: clubState }, { data: squadWages }, { data: ledger }] = await Promise.all([
+  const [{ data: clubState }, { data: squadWages }, { data: ledger }, { data: bankLoans }] = await Promise.all([
     supabase
       .from('save_clubs')
       .select('*, clubs(name, reputation, stadium_name)')
@@ -52,6 +53,12 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
       .eq('club_id', userClubId)
       .order('entry_date', { ascending: false })
       .limit(30),
+    supabase
+      .from('save_bank_loans')
+      .select('*')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .order('created_at', { ascending: false }),
   ])
 
   const balance = Number(clubState?.finance_balance || 0)
@@ -116,6 +123,15 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
           </CardContent>
         </Card>
       </div>
+
+      <BankLoanPanel
+        saveId={saveId}
+        currency={userCurrency}
+        balance={balance}
+        transferBanLevel={Number((clubState as any)?.transfer_ban_level || 0)}
+        forcedRelegation={Boolean((clubState as any)?.forced_relegation)}
+        loans={(bankLoans || []) as BankLoanRow[]}
+      />
 
       <FacilitiesAndSponsorPanel
         saveId={saveId}

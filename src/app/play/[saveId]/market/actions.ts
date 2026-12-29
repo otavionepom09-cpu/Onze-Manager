@@ -81,7 +81,7 @@ export async function negotiateTransfer(
       .single(),
     supabase
       .from('save_clubs')
-      .select('finance_balance')
+      .select('finance_balance, transfer_ban_level')
       .eq('save_id', save.id)
       .eq('club_id', manager.club_id)
       .single(),
@@ -89,6 +89,13 @@ export async function negotiateTransfer(
 
   if (!sp || !buyerClub) {
     return { status: 'ERROR', message: 'Atleta ou clube não encontrado.' }
+  }
+
+  if (Number((buyerClub as any).transfer_ban_level || 0) >= 1) {
+    return {
+      status: 'ERROR',
+      message: `TRANSFER BAN ATIVO (Nível ${(buyerClub as any).transfer_ban_level}): seu clube está proibido de contratar jogadores até quitar a dívida com o Onze Capital Bank em Finanças.`,
+    }
   }
 
   if (sp.club_id === manager.club_id) {
@@ -223,7 +230,7 @@ export async function sellPlayer(saveId: string, playerId: string) {
         .single(),
       supabase
         .from('save_clubs')
-        .select('finance_balance')
+        .select('finance_balance, transfer_ban_level')
         .eq('save_id', save.id)
         .eq('club_id', manager.club_id)
         .single(),
@@ -235,6 +242,12 @@ export async function sellPlayer(saveId: string, playerId: string) {
         .order('finance_balance', { ascending: false })
         .limit(15),
     ])
+
+  if (Number((clubState as any)?.transfer_ban_level || 0) >= 2) {
+    return {
+      error: `TRANSFER BAN TOTAL (Nível ${(clubState as any).transfer_ban_level}): seu clube está proibido de contratar, inscrever e vender jogadores até quitar a dívida bancária em Finanças.`,
+    }
+  }
 
   if ((squadCountRows?.length || 0) <= 14) {
     return { error: 'Você precisa manter pelo menos 14 jogadores no elenco.' }
@@ -311,6 +324,24 @@ export async function acquirePlayerDealAction(
     const parsed = buyPlayerSchema.safeParse({ saveId, playerId })
     if (!parsed.success) return { error: 'Dados inválidos.' }
     const { supabase } = await requireAuthenticatedUser()
+    const { data: mgr } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', parsed.data.saveId)
+      .maybeSingle()
+    if (mgr?.club_id) {
+      const { data: sc } = await supabase
+        .from('save_clubs')
+        .select('transfer_ban_level')
+        .eq('save_id', parsed.data.saveId)
+        .eq('club_id', mgr.club_id)
+        .maybeSingle()
+      if (Number((sc as any)?.transfer_ban_level || 0) >= 1) {
+        return {
+          error: `TRANSFER BAN ATIVO (Nível ${(sc as any).transfer_ban_level}): proibido contratar ou emprestar jogadores até quitar a dívida com o Onze Capital Bank.`,
+        }
+      }
+    }
     const { data, error } = await supabase.rpc('acquire_player_deal', {
       p_save_id: parsed.data.saveId,
       p_player_id: parsed.data.playerId,

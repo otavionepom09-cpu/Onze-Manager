@@ -1,5 +1,6 @@
 import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { getClubCurrency } from '@/lib/formatters'
 import { MarketBrowser } from './MarketBrowser'
 import { IncomingOffers } from './IncomingOffers'
@@ -94,7 +95,7 @@ export default async function MarketPage({
   ] = await Promise.all([
     supabase
       .from('save_clubs')
-      .select('finance_balance')
+      .select('finance_balance, transfer_ban_level')
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .single(),
@@ -121,9 +122,30 @@ export default async function MarketPage({
   ])
 
   const financeBalance = Number(clubState?.finance_balance || 0)
+  const transferBanLevel = Number((clubState as any)?.transfer_ban_level || 0)
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
+      {transferBanLevel > 0 && (
+        <div className="p-4 rounded-xl border border-destructive/50 bg-destructive/15 text-destructive flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="font-black text-sm">
+              TRANSFER BAN ATIVO — NÍVEL {transferBanLevel} (Dívida no Onze Capital Bank)
+            </div>
+            <p className="text-xs mt-0.5">
+              {transferBanLevel === 1
+                ? 'Seu clube está impedido de contratar jogadores até quitar a dívida bancária.'
+                : 'Transfer Ban Total: seu clube está impedido de contratar, inscrever atletas e vender jogadores!'}
+            </p>
+          </div>
+          <Link
+            href={`/play/${saveId}/finances`}
+            className="text-xs font-bold underline whitespace-nowrap"
+          >
+            Ir para Finanças e Quitar →
+          </Link>
+        </div>
+      )}
       <IncomingOffers
         saveId={saveId}
         offers={(incomingOffers || []) as any}

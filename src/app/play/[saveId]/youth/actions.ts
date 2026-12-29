@@ -34,6 +34,24 @@ export async function promoteYouthPlayer(saveId: string, prospectId: string) {
   }
 
   const { supabase } = await requireAuthenticatedUser()
+  const { data: mgr } = await supabase
+    .from('managers')
+    .select('club_id')
+    .eq('save_id', parsedSave.data)
+    .maybeSingle()
+  if (mgr?.club_id) {
+    const { data: sc } = await supabase
+      .from('save_clubs')
+      .select('transfer_ban_level')
+      .eq('save_id', parsedSave.data)
+      .eq('club_id', mgr.club_id)
+      .maybeSingle()
+    if (Number((sc as any)?.transfer_ban_level || 0) >= 2) {
+      return {
+        error: `TRANSFER BAN TOTAL (Nível ${(sc as any).transfer_ban_level}): seu clube está proibido de inscrever novos jogadores (inclusive da base) até quitar a dívida bancária.`,
+      }
+    }
+  }
   const { data, error } = await supabase.rpc('promote_youth_prospect', {
     p_save_id: parsedSave.data,
     p_prospect_id: parsedProspect.data,

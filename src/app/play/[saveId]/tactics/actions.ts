@@ -66,24 +66,46 @@ export async function saveTactics(input: z.input<typeof tacticsSchema>) {
       return { error: 'Clube do treinador não encontrado.' }
     }
 
-    const { error } = await supabase.from('save_tactics').upsert(
+    const basePayload = {
+      save_id: parsed.data.saveId,
+      club_id: manager.club_id,
+      formation: parsed.data.formation,
+      mentality: parsed.data.mentality,
+      play_style: parsed.data.play_style,
+      pressing: parsed.data.pressing,
+      captain_player_id: parsed.data.captain_player_id || null,
+      penalty_taker_id: parsed.data.penalty_taker_id || null,
+      free_kick_taker_id: parsed.data.free_kick_taker_id || null,
+      corner_taker_id: parsed.data.corner_taker_id || null,
+      lineup_slots: parsed.data.lineup_slots || {},
+      updated_at: new Date().toISOString(),
+    }
+
+    let { error } = await supabase.from('save_tactics').upsert(
       {
-        save_id: parsed.data.saveId,
-        club_id: manager.club_id,
-        formation: parsed.data.formation,
-        mentality: parsed.data.mentality,
-        play_style: parsed.data.play_style,
-        pressing: parsed.data.pressing,
+        ...basePayload,
         defensive_line: parsed.data.defensive_line,
-        captain_player_id: parsed.data.captain_player_id || null,
-        penalty_taker_id: parsed.data.penalty_taker_id || null,
-        free_kick_taker_id: parsed.data.free_kick_taker_id || null,
-        corner_taker_id: parsed.data.corner_taker_id || null,
-        lineup_slots: parsed.data.lineup_slots || {},
-        updated_at: new Date().toISOString(),
       },
       { onConflict: 'save_id,club_id' }
     )
+
+    // Compatibilidade automática caso a coluna defensive_line no banco legado seja INTEGER (ex: 30/50/75)
+    if (error && (error.code === '22P02' || String(error.message || '').includes('type integer'))) {
+      const defLineInt =
+        parsed.data.defensive_line === 'DEEP'
+          ? 30
+          : parsed.data.defensive_line === 'HIGH'
+          ? 75
+          : 50
+      const retry = await supabase.from('save_tactics').upsert(
+        {
+          ...basePayload,
+          defensive_line: defLineInt as any,
+        },
+        { onConflict: 'save_id,club_id' }
+      )
+      error = retry.error
+    }
 
     if (error) {
       console.error('saveTactics error:', error)

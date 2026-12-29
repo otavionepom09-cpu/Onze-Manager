@@ -38,13 +38,20 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
       .eq('club_id', userClubId),
   ])
 
-  const rawDefLine = String(tactics?.defensive_line || 'NORMAL').toUpperCase()
-  const safeDefLine =
-    rawDefLine === 'DEEP' || rawDefLine === 'LOW'
+  const rawDef = tactics?.defensive_line
+  const numDef = typeof rawDef === 'number' ? rawDef : Number(rawDef)
+  const rawDefStr = String(rawDef || 'NORMAL').toUpperCase()
+  const safeDefLine = !Number.isNaN(numDef) && rawDef !== null && rawDef !== ''
+    ? numDef <= 35
       ? 'DEEP'
-      : rawDefLine === 'HIGH'
+      : numDef >= 65
       ? 'HIGH'
       : 'NORMAL'
+    : rawDefStr === 'DEEP' || rawDefStr === 'LOW'
+    ? 'DEEP'
+    : rawDefStr === 'HIGH'
+    ? 'HIGH'
+    : 'NORMAL'
 
   const initialTactics = {
     formation: (['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2'].includes(tactics?.formation || '')

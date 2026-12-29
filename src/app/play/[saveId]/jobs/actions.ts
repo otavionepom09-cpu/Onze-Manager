@@ -190,7 +190,7 @@ export async function acceptJobOffer(
       })
       .eq('id', save.id),
     supabase.from('save_tactics').upsert(
-      { save_id: save.id, club_id: targetClub.id, defensive_line: 'NORMAL' },
+      { save_id: save.id, club_id: targetClub.id },
       { onConflict: 'save_id,club_id' }
     ),
     supabase.from('save_training_plans').upsert(

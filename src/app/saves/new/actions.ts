@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { ensureSessionUser } from '@/lib/supabase/session'
 import { createSaveSchema } from '@/lib/validation/schemas'
+import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
 
 export type CreateSaveResult =
   | { success: true; saveId: string }
@@ -63,6 +64,15 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
         // fallback silencioso — avatar_key compacto já garante a identidade completa
       }
     }
+
+    // Sorteia automaticamente o Campeonato Estadual logo no início da temporada (01/01/2026) para clubes brasileiros!
+    await ensureStateChampionshipDrawn(
+      supabase,
+      String(saveId),
+      parsed.data.clubId,
+      2026,
+      '2026-01-01'
+    )
 
     revalidatePath('/saves')
     return { success: true, saveId: String(saveId) }

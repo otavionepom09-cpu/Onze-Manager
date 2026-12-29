@@ -7,8 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Crown, Flame, Footprints, Globe2, Play, Sparkles, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { CountryFlag } from '@/components/domain/CountryFlag'
+import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
 import { formatDateBR } from '@/lib/formatters'
 import { getLeagueRuleSet, getZoneForPosition } from '@/lib/constants/leagueRules'
+import { getStateChampionshipRule } from '@/lib/constants/stateChampionships'
+import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
 import {
   advanceCupStageAction,
   advancePreliminaryToMainAction,
@@ -32,16 +36,16 @@ export default async function CompetitionsPage({
   searchParams,
 }: {
   params: Promise<{ saveId: string }>
-  searchParams: Promise<{ comp?: string }>
+  searchParams: Promise<{ comp?: string; country?: string }>
 }) {
   const { saveId } = await params
-  const { comp } = await searchParams
+  const { comp, country: selectedCountryParam } = await searchParams
   const { supabase, user } = await getCachedClientAndUser()
   if (!user) redirect('/saves')
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, current_season, managers!inner(club_id, clubs(country_id, default_competition_id, countries(code)))')
+    .select('id, current_date, current_season, managers!inner(club_id, clubs(country_id, state_code, default_competition_id, countries(code, name)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -54,25 +58,54 @@ export default async function CompetitionsPage({
   const userClubId = manager.club_id
   const userClubObj = unwrapOne(manager.clubs)
   const userCountryId = userClubObj?.country_id
-  const userCountryCode = unwrapOne(userClubObj?.countries)?.code
+  const userCountryCode = unwrapOne(userClubObj?.countries)?.code || 'BRA'
+  const userStateCode = userClubObj?.state_code || 'SP'
+  const stateRule = getStateChampionshipRule(userStateCode)
+  const currentSeason = save.current_season || 2026
+  const currentDate = save.current_date || `${currentSeason}-01-01`
+
+  // Se for clube brasileiro e o Estadual ainda não estiver sorteado nesta temporada, sorteia automaticamente!
+  if (userCountryCode === 'BRA') {
+    await ensureStateChampionshipDrawn(supabase, saveId, userClubId, currentSeason, currentDate)
+  }
+
+  // Carrega TODOS os países do universo que têm ligas ativas (Mundo Vivo!)
+  const { data: allCountries } = await supabase
+    .from('countries')
+    .select('id, name, code, is_playable')
+    .order('is_playable', { ascending: false })
+    .order('name', { ascending: true })
+
+  const activeCountry =
+    (selectedCountryParam
+      ? (allCountries || []).find((c) => c.code.toUpperCase() === selectedCountryParam.toUpperCase())
+      : null) ||
+    (allCountries || []).find((c) => c.id === userCountryId) ||
+    (allCountries || [])[0]
+
+  const viewCountryId = activeCountry?.id || userCountryId
+  const viewCountryCode = activeCountry?.code || userCountryCode
+
   const continentalCompId =
     userCountryCode === 'BRA'
       ? '99999999-9999-4999-a999-000000000001'
       : '99999999-9999-4999-a999-000000000002'
   const continentalName =
     userCountryCode === 'BRA' ? 'Copa Libertadores da América' : 'UEFA Champions League'
-  const currentSeason = save.current_season || 2026
 
   const { data: leagues } = await supabase
     .from('competitions')
     .select('id, name, tier, country_id')
-    .eq('country_id', userCountryId)
+    .eq('country_id', viewCountryId)
     .eq('type', 'LEAGUE')
     .eq('scope', 'NATIONAL')
     .order('tier', { ascending: true })
 
   const activeCompId =
-    comp || unwrapOne(manager.clubs)?.default_competition_id || leagues?.[0]?.id || ''
+    (comp && (leagues || []).some((l) => l.id === comp) ? comp : null) ||
+    (viewCountryId === userCountryId ? unwrapOne(manager.clubs)?.default_competition_id : null) ||
+    leagues?.[0]?.id ||
+    ''
 
   const [{ data: standings }, { data: playedMatches }, { data: nationalCup }] = await Promise.all([
     activeCompId
@@ -262,33 +295,60 @@ export default async function CompetitionsPage({
   const totalStandingsTeams = (standings || []).length || 20
   const leagueRules = getLeagueRuleSet(
     activeLeague?.name || '',
-    userCountryCode,
+    viewCountryCode,
     activeLeague?.tier,
     totalStandingsTeams
   )
 
   return (
-    <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
+    <main className="flex-1 overflow-auto flex flex-col p-4 md:p-6 space-y-5">
       <div>
-        <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
+        <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-2">
           <Trophy className="h-7 w-7 text-primary" />
-          Competições — Temporada {currentSeason}
+          Competições do Mundo — Temporada {currentSeason}
         </h2>
-        <p className="text-muted-foreground mt-1">
-          Classificações, artilharia e líderes de assistências da temporada atual.
+        <p className="text-muted-foreground mt-1 text-sm">
+          Acompanhe todas as ligas do universo rodando em paralelo (Brasil, Espanha, Inglaterra e demais ligas mundiais), artilharia, copas e estaduais.
         </p>
       </div>
 
+      {/* Seletor Global de Países (Mundo Vivo) */}
+      <div className="space-y-2">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          Explorar Ligas por País (Universo Global em Andamento)
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(allCountries || []).map((c) => {
+            const isSelected = c.id === viewCountryId
+            return (
+              <Link
+                key={c.id}
+                href={`/play/${saveId}/competitions?country=${c.code}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
+                  isSelected
+                    ? 'border-primary bg-primary/15 text-primary shadow-sm'
+                    : 'border-border/70 bg-card/40 text-muted-foreground hover:text-foreground hover:border-primary/40'
+                }`}
+              >
+                <CountryFlag code={c.code} className="w-4 h-3" />
+                <span>{c.name}</span>
+              </Link>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Divisões do País Selecionado */}
       <div className="flex flex-wrap gap-2">
         {(leagues || []).map((l) => (
-          <a key={l.id} href={`/play/${saveId}/competitions?comp=${l.id}`}>
+          <Link key={l.id} href={`/play/${saveId}/competitions?country=${viewCountryCode}&comp=${l.id}`}>
             <Badge
               variant={l.id === activeCompId ? 'default' : 'outline'}
               className="px-3 py-1.5 text-xs cursor-pointer"
             >
               {l.name}
             </Badge>
-          </a>
+          </Link>
         ))}
       </div>
 
@@ -847,9 +907,17 @@ export default async function CompetitionsPage({
           <TabsContent value="state">
             <Card className="bg-card/40 border-emerald-500/20">
               <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <CardTitle>Campeonato Estadual — {currentSeason}</CardTitle>
-                  <CardDescription>Torneio tradicional do 1º trimestre (Jan–Mar)</CardDescription>
+                <div className="flex items-center gap-3.5">
+                  <TrophyIllustration slug={stateRule.trophySlug} name={stateRule.name} className="w-12 h-12 shrink-0" />
+                  <div>
+                    <CardTitle>{stateRule.name} — {currentSeason}</CardTitle>
+                    <CardDescription>
+                      {stateRule.federation} • Sorteio automático em 01/01 (Jan–Mar)
+                    </CardDescription>
+                    <p className="text-[11px] text-emerald-300/90 mt-1">
+                      <strong>Formato Oficial:</strong> {stateRule.format} — {stateRule.knockoutSummary}
+                    </p>
+                  </div>
                 </div>
                 {(!stateMatches || stateMatches.length === 0) && (
                   <form action={startStateChampionshipAction.bind(null, saveId)}>

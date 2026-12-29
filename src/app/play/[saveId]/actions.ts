@@ -5,6 +5,7 @@ import { simulateMatch } from '@/engine/match/simulator'
 import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
 import { uuidSchema } from '@/lib/validation/schemas'
 import { addDaysISO } from '@/lib/formatters'
+import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlayerAttributesFM } from '@/lib/constants/football'
 
@@ -457,6 +458,62 @@ async function simulateDateWindow(
       : Promise.resolve(),
   ])
 
+  // 5b. Universo Global Vivo: movimentações entre clubes da IA (transferências reais e trocas de técnico)
+  if (matchesPlayed > 0 && Math.random() < 0.22) {
+    try {
+      const [{ data: aiPlayers }, { data: aiClubs }] = await Promise.all([
+        supabase
+          .from('save_players')
+          .select('player_id, club_id, current_overall, players(first_name, last_name, value), clubs!club_id(name)')
+          .eq('save_id', saveId)
+          .neq('club_id', userClubId || '00000000-0000-0000-0000-000000000000')
+          .gte('current_overall', 74)
+          .limit(24),
+        supabase
+          .from('save_clubs')
+          .select('club_id, finance_balance, clubs(name, countries(name))')
+          .eq('save_id', saveId)
+          .neq('club_id', userClubId || '00000000-0000-0000-0000-000000000000')
+          .gt('finance_balance', 15000000)
+          .limit(16),
+      ])
+
+      if (aiPlayers && aiPlayers.length > 0 && aiClubs && aiClubs.length > 0) {
+        const pickedP: any = aiPlayers[Math.floor(Math.random() * aiPlayers.length)]
+        const pickedBuyer: any = aiClubs.find((c: any) => c.club_id !== pickedP.club_id)
+        if (pickedBuyer) {
+          const pMeta: any = unwrapOne(pickedP.players)
+          const oldClub: any = unwrapOne(pickedP.clubs)
+          const buyerClub: any = unwrapOne(pickedBuyer.clubs)
+          const fee = Math.max(2000000, Number(pMeta?.value || 5000000))
+          if (Number(pickedBuyer.finance_balance) >= fee) {
+            await Promise.all([
+              supabase
+                .from('save_players')
+                .update({ club_id: pickedBuyer.club_id })
+                .eq('save_id', saveId)
+                .eq('player_id', pickedP.player_id),
+              supabase
+                .from('save_clubs')
+                .update({ finance_balance: Number(pickedBuyer.finance_balance) - fee })
+                .eq('save_id', saveId)
+                .eq('club_id', pickedBuyer.club_id),
+              supabase.from('save_news_events').insert({
+                save_id: saveId,
+                event_date: endDateInclusive,
+                category: 'TRANSFER',
+                title: `Mercado Global: ${buyerClub?.name || 'Clube'} contrata ${pMeta?.first_name || ''} ${pMeta?.last_name || ''}`,
+                body: `O ${buyerClub?.name || 'clube'} acertou a contratação de ${pMeta?.first_name || ''} ${pMeta?.last_name || ''} (OVR ${pickedP.current_overall}) junto ao ${oldClub?.name || 'clube anterior'} em movimentação de destaque no mercado internacional.`,
+              }),
+            ])
+          }
+        }
+      }
+    } catch {
+      // Não bloqueia avanço do calendário
+    }
+  }
+
   // Avalia vencimento de empréstimos do Onze Capital Bank e folha salarial mensal
   try {
     await Promise.all([
@@ -614,6 +671,18 @@ export async function startNextSeason(saveId: string) {
   if (error) {
     console.error('advance_season RPC error:', error)
     throw new Error('Não foi possível iniciar a próxima temporada.')
+  }
+
+  // Sorteia automaticamente o Campeonato Estadual da nova temporada (ex: 2027, 2028...)!
+  if (manager?.club_id) {
+    const nextSeason = currentSeason + 1
+    await ensureStateChampionshipDrawn(
+      supabase,
+      parsedSaveId.data,
+      manager.club_id,
+      nextSeason,
+      `${nextSeason}-01-01`
+    )
   }
 
   revalidatePath(`/play/${parsedSaveId.data}`, 'layout')

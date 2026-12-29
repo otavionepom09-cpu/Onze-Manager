@@ -106,38 +106,75 @@ export function TacticalPitch3DCanvas() {
 
       ctx.clearRect(0, 0, width, height)
 
-      // Holofotes radiais de estádio ao fundo
-      const glow = ctx.createRadialGradient(width * 0.5, height * 0.35, 20, width * 0.5, height * 0.5, width * 0.65)
-      glow.addColorStop(0, 'rgba(16, 185, 129, 0.20)')
-      glow.addColorStop(0.5, 'rgba(16, 185, 129, 0.05)')
-      glow.addColorStop(1, 'rgba(9, 13, 22, 0)')
-      ctx.fillStyle = glow
+      // Holofotes diagonais de estádio em noite de final
+      const spotL = ctx.createRadialGradient(width * 0.15, height * 0.05, 10, width * 0.35, height * 0.45, width * 0.55)
+      spotL.addColorStop(0, 'rgba(16, 185, 129, 0.24)')
+      spotL.addColorStop(0.5, 'rgba(16, 185, 129, 0.06)')
+      spotL.addColorStop(1, 'rgba(6, 10, 18, 0)')
+      ctx.fillStyle = spotL
+      ctx.fillRect(0, 0, width, height)
+
+      const spotR = ctx.createRadialGradient(width * 0.85, height * 0.05, 10, width * 0.68, height * 0.45, width * 0.52)
+      spotR.addColorStop(0, 'rgba(245, 158, 11, 0.16)')
+      spotR.addColorStop(0.5, 'rgba(16, 185, 129, 0.05)')
+      spotR.addColorStop(1, 'rgba(6, 10, 18, 0)')
+      ctx.fillStyle = spotR
       ctx.fillRect(0, 0, width, height)
 
       const scrollFactor = Math.min(1, window.scrollY / 900)
-      const rotY = Math.sin(t * 0.45) * 0.28 + smoothX * 0.22
-      const rotX = 0.62 + smoothY * 0.08 + scrollFactor * 0.16
+      const rotY = Math.sin(t * 0.45) * 0.26 + smoothX * 0.2
+      const rotX = 0.58 + smoothY * 0.07 + scrollFactor * 0.16
 
       // Dimensões do campo 3D no plano Y = 0
-      const W = 1.45
-      const H = 0.92
+      const W = 1.62
+      const H = 1.02
 
-      // Grade holográfica do gramado
-      for (let gx = -W; gx <= W + 0.01; gx += W / 6) {
-        drawLine3D({ x: gx, y: 0, z: -H }, { x: gx, y: 0, z: H }, rotY, rotX, 'rgba(16, 185, 129, 0.10)', 1)
-      }
-      for (let gz = -H; gz <= H + 0.01; gz += H / 4) {
-        drawLine3D({ x: -W, y: 0, z: gz }, { x: W, y: 0, z: gz }, rotY, rotX, 'rgba(16, 185, 129, 0.10)', 1)
+      // Preenchimento do gramado 3D com faixas de corte sutis
+      const c1 = project({ x: -W, y: 0, z: -H }, rotY, rotX)
+      const c2 = project({ x: W, y: 0, z: -H }, rotY, rotX)
+      const c3 = project({ x: W, y: 0, z: H }, rotY, rotX)
+      const c4 = project({ x: -W, y: 0, z: H }, rotY, rotX)
+      ctx.beginPath()
+      ctx.moveTo(c1.x, c1.y)
+      ctx.lineTo(c2.x, c2.y)
+      ctx.lineTo(c3.x, c3.y)
+      ctx.lineTo(c4.x, c4.y)
+      ctx.closePath()
+      const turfGrad = ctx.createLinearGradient(0, c1.y, 0, c3.y)
+      turfGrad.addColorStop(0, 'rgba(6, 78, 59, 0.36)')
+      turfGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.16)')
+      turfGrad.addColorStop(1, 'rgba(6, 78, 59, 0.42)')
+      ctx.fillStyle = turfGrad
+      ctx.fill()
+
+      // Faixas alternadas de gramado 3D
+      const stripes = 10
+      const stripeW = (W * 2) / stripes
+      for (let s = 0; s < stripes; s += 2) {
+        const sx0 = -W + s * stripeW
+        const sx1 = sx0 + stripeW
+        const p1 = project({ x: sx0, y: 0, z: -H }, rotY, rotX)
+        const p2 = project({ x: sx1, y: 0, z: -H }, rotY, rotX)
+        const p3 = project({ x: sx1, y: 0, z: H }, rotY, rotX)
+        const p4 = project({ x: sx0, y: 0, z: H }, rotY, rotX)
+        ctx.beginPath()
+        ctx.moveTo(p1.x, p1.y)
+        ctx.lineTo(p2.x, p2.y)
+        ctx.lineTo(p3.x, p3.y)
+        ctx.lineTo(p4.x, p4.y)
+        ctx.closePath()
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.055)'
+        ctx.fill()
       }
 
-      // Contorno principal do campo
-      const lineMain = 'rgba(52, 211, 153, 0.55)'
-      drawLine3D({ x: -W, y: 0, z: -H }, { x: W, y: 0, z: -H }, rotY, rotX, lineMain, 1.8)
-      drawLine3D({ x: W, y: 0, z: -H }, { x: W, y: 0, z: H }, rotY, rotX, lineMain, 1.8)
-      drawLine3D({ x: W, y: 0, z: H }, { x: -W, y: 0, z: H }, rotY, rotX, lineMain, 1.8)
-      drawLine3D({ x: -W, y: 0, z: H }, { x: -W, y: 0, z: -H }, rotY, rotX, lineMain, 1.8)
+      // Contorno principal do campo (mais nítido e vivo)
+      const lineMain = 'rgba(110, 231, 183, 0.72)'
+      drawLine3D({ x: -W, y: 0, z: -H }, { x: W, y: 0, z: -H }, rotY, rotX, lineMain, 2.1)
+      drawLine3D({ x: W, y: 0, z: -H }, { x: W, y: 0, z: H }, rotY, rotX, lineMain, 2.1)
+      drawLine3D({ x: W, y: 0, z: H }, { x: -W, y: 0, z: H }, rotY, rotX, lineMain, 2.1)
+      drawLine3D({ x: -W, y: 0, z: H }, { x: -W, y: 0, z: -H }, rotY, rotX, lineMain, 2.1)
       // Linha do meio-campo
-      drawLine3D({ x: 0, y: 0, z: -H }, { x: 0, y: 0, z: H }, rotY, rotX, lineMain, 1.5)
+      drawLine3D({ x: 0, y: 0, z: -H }, { x: 0, y: 0, z: H }, rotY, rotX, lineMain, 1.8)
 
       // Grandes áreas
       const boxW = 0.34

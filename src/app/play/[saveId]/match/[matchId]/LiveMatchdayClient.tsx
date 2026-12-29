@@ -12,8 +12,11 @@ import {
   Play,
   Shield,
   Sparkles,
+  Volume2,
+  VolumeX,
   Zap,
 } from 'lucide-react'
+import { stadiumAudio } from '@/lib/sound/stadiumAudio'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -91,6 +94,7 @@ export function LiveMatchdayClient({
   )
 
   const [isRunning, setIsRunning] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState(true)
   const [speedMs, setSpeedMs] = useState<number>(450) // 1x = 450ms, 2x = 220ms, 4x = 90ms
   const [halfTimePaused, setHalfTimePaused] = useState(false)
   const [halfTimeTalkUsed, setHalfTimeTalkUsed] = useState(false)
@@ -105,6 +109,17 @@ export function LiveMatchdayClient({
       setState((prev) => {
         if (prev.minute >= 90) return prev
         const next = stepLiveMatchMinute(prev)
+
+        if (soundEnabled) {
+          const newEvents = next.events.slice(prev.events.length)
+          for (const ev of newEvents) {
+            if (ev.type === 'GOAL') stadiumAudio.playGoalHorn()
+            else if (ev.type === 'YELLOW_CARD' || ev.type === 'RED_CARD') stadiumAudio.playCardBeep()
+          }
+          if (next.minute === 45) stadiumAudio.playWhistle(false)
+          if (next.minute >= 90) stadiumAudio.playWhistle(true)
+        }
+
         if (next.minute === 45 && !halfTimeTalkUsed) {
           setIsRunning(false)
           setHalfTimePaused(true)
@@ -116,7 +131,7 @@ export function LiveMatchdayClient({
       })
     }, speedMs)
     return () => clearInterval(timer)
-  }, [isRunning, isFinished, speedMs, halfTimeTalkUsed])
+  }, [isRunning, isFinished, speedMs, halfTimeTalkUsed, soundEnabled])
 
   const userTeam = userSide === 'home' ? state.homeTeam : state.awayTeam
   const userBench = userSide === 'home' ? state.homeBench : state.awayBench
@@ -228,6 +243,16 @@ export function LiveMatchdayClient({
               <span>{formatDateBR(matchDate)}</span>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setSoundEnabled((s) => !s)}
+                title={soundEnabled ? 'Silenciar estádio' : 'Ativar som do estádio'}
+              >
+                {soundEnabled ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
+              </Button>
               <span>{WEATHER_LABELS[state.weather] || state.weather}</span>
               <Badge variant={isRunning ? 'default' : 'secondary'} className="font-mono font-bold">
                 {isFinished ? 'FIM' : halfTimePaused ? 'INTERVALO' : `${state.minute}'`}
@@ -309,6 +334,7 @@ export function LiveMatchdayClient({
                 <Button
                   type="button"
                   onClick={() => {
+                    if (state.minute === 0 && soundEnabled) stadiumAudio.playWhistle(false)
                     setHalfTimePaused(false)
                     setIsRunning((r) => !r)
                   }}

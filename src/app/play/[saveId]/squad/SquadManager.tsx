@@ -12,8 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Eye, Save } from 'lucide-react'
-import { updateSquadStatus } from './actions'
+import { Eye, FileSignature, Save } from 'lucide-react'
+import { renewPlayerContract, updateSquadStatus } from './actions'
 import { ATTRIBUTE_GROUPS, ATTRIBUTE_LABELS_PT, type PlayerAttributesFM } from '@/lib/constants/football'
 import { formatDateBR, formatMoneyFromEUR, type CurrencyCode } from '@/lib/formatters'
 
@@ -59,7 +59,16 @@ export function SquadManager({
 }) {
   const [players, setPlayers] = useState(initialPlayers)
   const [isSaving, setIsSaving] = useState(false)
+  const [renewingId, setRenewingId] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null)
+
+  const handleRenew = async (player: Player) => {
+    setRenewingId(player.player_id)
+    const res = await renewPlayerContract(saveId, player.player_id)
+    setRenewingId(null)
+    if (res?.error) alert(res.error)
+    else alert(`Contrato renovado até ${res.until}! Moral do atleta subiu para 100%.`)
+  }
 
   const handleStatusChange = (playerId: string, newStatus: string) => {
     setPlayers((prev) =>
@@ -249,6 +258,22 @@ export function SquadManager({
                   <span className="text-muted-foreground block">Moral / Cond.</span>
                   <span className="font-bold">{selectedPlayer.morale ?? 100}% / {selectedPlayer.fitness ?? 100}%</span>
                 </div>
+              </div>
+
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={renewingId === selectedPlayer.player_id}
+                  onClick={() => handleRenew(selectedPlayer)}
+                  className="gap-1.5"
+                >
+                  <FileSignature className="h-3.5 w-3.5 text-primary" />
+                  {renewingId === selectedPlayer.player_id
+                    ? 'Renovando...'
+                    : 'Renovar Contrato (+2 anos)'}
+                </Button>
               </div>
 
               {selectedAttrs ? (

@@ -822,3 +822,62 @@ export async function finalizeLiveMatch(input: {
     }
   }
 }
+
+export async function holdPressConference(
+  saveId: string,
+  tone: 'PRAISE' | 'DEMAND' | 'CALM'
+): Promise<{ success: true; message: string } | { success: false; error: string }> {
+  const parsed = uuidSchema.safeParse(saveId)
+  if (!parsed.success) return { success: false, error: 'Carreira inválida.' }
+
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsed.data, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id, name')
+    .eq('save_id', save.id)
+    .maybeSingle()
+
+  if (!manager?.club_id) return { success: false, error: 'Clube não encontrado.' }
+
+  const headline =
+    tone === 'PRAISE'
+      ? `${manager.name} elogia entrega do grupo em coletiva`
+      : tone === 'DEMAND'
+      ? `${manager.name} cobra padrão de campeão e foco total`
+      : `${manager.name} blinda o vestiário contra pressão externa`
+
+  const body =
+    tone === 'PRAISE'
+      ? 'O elenco reagiu positivamente às palavras do treinador. Moral do grupo elevada!'
+      : tone === 'DEMAND'
+      ? 'A diretoria aprovou a postura firme e ambiciosa diante da imprensa.'
+      : 'Ambiente tranquilo no centro de treinamento para a sequência de jogos.'
+
+  await Promise.all([
+    supabase
+      .from('save_players')
+      .update({ morale: tone === 'PRAISE' ? 95 : tone === 'CALM' ? 88 : 84 })
+      .eq('save_id', save.id)
+      .eq('club_id', manager.club_id),
+    supabase.from('save_news_events').insert({
+      save_id: save.id,
+      event_date: save.current_date,
+      category: 'BOARD',
+      title: headline,
+      body,
+    }),
+  ])
+
+  revalidatePath(`/play/${save.id}`, 'layout')
+  return { success: true, message: body }
+}
+
+export async function startNationalCupAction(saveId: string) {
+  const parsed = uuidSchema.safeParse(saveId)
+  if (!parsed.success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('start_national_cup', { p_save_id: parsed.data })
+  revalidatePath(`/play/${parsed.data}`, 'layout')
+}

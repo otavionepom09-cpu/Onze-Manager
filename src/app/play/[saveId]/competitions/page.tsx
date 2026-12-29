@@ -1,9 +1,19 @@
 import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Trophy } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Flame, Footprints, Play, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { formatDateBR } from '@/lib/formatters'
+import { startNationalCupAction } from '../actions'
+
+function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
+  if (!val) return null
+  return Array.isArray(val) ? val[0] || null : val
+}
 
 export default async function CompetitionsPage({
   params,
@@ -30,7 +40,7 @@ export default async function CompetitionsPage({
 
   const manager: any = save.managers[0]
   const userClubId = manager.club_id
-  const userCountryId = manager.clubs?.country_id
+  const userCountryId = unwrapOne(manager.clubs)?.country_id
   const currentSeason = save.current_season || 2026
 
   const { data: leagues } = await supabase
@@ -42,19 +52,94 @@ export default async function CompetitionsPage({
     .order('tier', { ascending: true })
 
   const activeCompId =
-    comp || manager.clubs?.default_competition_id || leagues?.[0]?.id || ''
+    comp || unwrapOne(manager.clubs)?.default_competition_id || leagues?.[0]?.id || ''
 
-  const { data: standings } = activeCompId
+  const [{ data: standings }, { data: playedMatches }, { data: nationalCup }] = await Promise.all([
+    activeCompId
+      ? supabase
+          .from('save_competition_teams')
+          .select('*, clubs(id, name, short_name)')
+          .eq('save_id', saveId)
+          .eq('competition_id', activeCompId)
+          .eq('season_year', currentSeason)
+          .order('points', { ascending: false })
+          .order('won', { ascending: false })
+          .order('goals_for', { ascending: false })
+      : Promise.resolve({ data: [] }),
+    activeCompId
+      ? supabase
+          .from('save_matches')
+          .select('events, home_team_id, away_team_id')
+          .eq('save_id', saveId)
+          .eq('competition_id', activeCompId)
+          .eq('season_year', currentSeason)
+          .eq('played', true)
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from('competitions')
+      .select('id, name')
+      .eq('country_id', userCountryId)
+      .eq('type', 'CUP')
+      .eq('scope', 'NATIONAL')
+      .order('reputation', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ])
+
+  const { data: cupMatches } = nationalCup
     ? await supabase
-        .from('save_competition_teams')
-        .select('*, clubs(name)')
+        .from('save_matches')
+        .select('id, match_date, played, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
         .eq('save_id', saveId)
-        .eq('competition_id', activeCompId)
+        .eq('competition_id', nationalCup.id)
         .eq('season_year', currentSeason)
-        .order('points', { ascending: false })
-        .order('won', { ascending: false })
-        .order('goals_for', { ascending: false })
+        .order('match_date', { ascending: true })
     : { data: [] }
+
+  const clubNameMap = new Map<string, { name: string; short_name?: string | null }>()
+  for (const row of (standings || []) as any[]) {
+    const c = unwrapOne(row.clubs)
+    if (c) clubNameMap.set(row.club_id, { name: c.name, short_name: c.short_name })
+  }
+
+  // Agrega Artilharia e Líderes de Assistência a partir dos eventos reais da temporada
+  const scorersMap = new Map<string, { id: string; name: string; teamId: string; goals: number }>()
+  const assistsMap = new Map<string, { id: string; name: string; teamId: string; assists: number }>()
+
+  for (const m of (playedMatches || []) as any[]) {
+    const evs = Array.isArray(m.events) ? m.events : []
+    for (const ev of evs) {
+      if (ev.type === 'GOAL') {
+        if (ev.player_id && ev.player_id !== 'unknown' && ev.player_name) {
+          const prev = scorersMap.get(ev.player_id) || {
+            id: ev.player_id,
+            name: ev.player_name,
+            teamId: ev.team_id,
+            goals: 0,
+          }
+          prev.goals += 1
+          scorersMap.set(ev.player_id, prev)
+        }
+        if (ev.assist_player_id && ev.assist_player_name) {
+          const prev = assistsMap.get(ev.assist_player_id) || {
+            id: ev.assist_player_id,
+            name: ev.assist_player_name,
+            teamId: ev.team_id,
+            assists: 0,
+          }
+          prev.assists += 1
+          assistsMap.set(ev.assist_player_id, prev)
+        }
+      }
+    }
+  }
+
+  const topScorers = Array.from(scorersMap.values())
+    .sort((a, b) => b.goals - a.goals)
+    .slice(0, 15)
+  const topAssists = Array.from(assistsMap.values())
+    .sort((a, b) => b.assists - a.assists)
+    .slice(0, 15)
 
   const activeLeague = leagues?.find((l) => l.id === activeCompId)
 
@@ -66,7 +151,7 @@ export default async function CompetitionsPage({
           Competições — Temporada {currentSeason}
         </h2>
         <p className="text-muted-foreground mt-1">
-          Acompanhe todas as divisões do país na temporada atual.
+          Classificações, artilharia e líderes de assistências da temporada atual.
         </p>
       </div>
 
@@ -83,54 +168,225 @@ export default async function CompetitionsPage({
         ))}
       </div>
 
-      <Card className="bg-card/40 border-border">
-        <CardHeader>
-          <CardTitle>{activeLeague?.name || 'Classificação'}</CardTitle>
-          <CardDescription>Temporada {currentSeason}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="relative w-full overflow-auto">
-            <table className="w-full caption-bottom text-sm">
-              <thead>
-                <tr className="border-b border-border text-muted-foreground">
-                  <th className="h-10 px-3 text-left">#</th>
-                  <th className="h-10 px-3 text-left">Clube</th>
-                  <th className="h-10 px-3 text-center">Pts</th>
-                  <th className="h-10 px-3 text-center">J</th>
-                  <th className="h-10 px-3 text-center">V</th>
-                  <th className="h-10 px-3 text-center">E</th>
-                  <th className="h-10 px-3 text-center">D</th>
-                  <th className="h-10 px-3 text-center">SG</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(standings || []).map((team: any, idx: number) => (
-                  <tr
-                    key={team.club_id}
-                    className={`border-b border-border/50 ${
-                      team.club_id === userClubId ? 'bg-primary/10 font-bold' : ''
-                    }`}
-                  >
-                    <td className="p-3">{idx + 1}</td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-2.5">
-                        <ClubCrest name={team.clubs?.name || 'Clube'} size={22} />
-                        <span>{team.clubs?.name}</span>
+      <Tabs defaultValue="standings" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="standings" className="gap-1.5">
+            <Trophy className="h-4 w-4" /> Classificação
+          </TabsTrigger>
+          <TabsTrigger value="scorers" className="gap-1.5">
+            <Flame className="h-4 w-4" /> Artilharia ({topScorers.length})
+          </TabsTrigger>
+          <TabsTrigger value="assists" className="gap-1.5">
+            <Footprints className="h-4 w-4" /> Assistências ({topAssists.length})
+          </TabsTrigger>
+          <TabsTrigger value="cup" className="gap-1.5">
+            <Swords className="h-4 w-4" /> {nationalCup?.name || 'Copa Nacional'}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="standings">
+          <Card className="bg-card/40 border-border">
+            <CardHeader>
+              <CardTitle>{activeLeague?.name || 'Classificação'}</CardTitle>
+              <CardDescription>Temporada {currentSeason}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="relative w-full overflow-auto">
+                <table className="w-full caption-bottom text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground">
+                      <th className="h-10 px-3 text-left">#</th>
+                      <th className="h-10 px-3 text-left">Clube</th>
+                      <th className="h-10 px-3 text-center">Pts</th>
+                      <th className="h-10 px-3 text-center">J</th>
+                      <th className="h-10 px-3 text-center">V</th>
+                      <th className="h-10 px-3 text-center">E</th>
+                      <th className="h-10 px-3 text-center">D</th>
+                      <th className="h-10 px-3 text-center">SG</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(standings || []).map((team: any, idx: number) => {
+                      const club = unwrapOne(team.clubs)
+                      return (
+                        <tr
+                          key={team.club_id}
+                          className={`border-b border-border/50 ${
+                            team.club_id === userClubId ? 'bg-primary/10 font-bold' : ''
+                          }`}
+                        >
+                          <td className="p-3">{idx + 1}</td>
+                          <td className="p-3">
+                            <div className="flex items-center gap-2.5">
+                              <ClubCrest
+                                name={club?.name || 'Clube'}
+                                shortName={club?.short_name}
+                                size={24}
+                              />
+                              <span>{club?.name}</span>
+                            </div>
+                          </td>
+                          <td className="p-3 text-center font-bold text-primary">{team.points}</td>
+                          <td className="p-3 text-center">{team.played}</td>
+                          <td className="p-3 text-center">{team.won}</td>
+                          <td className="p-3 text-center">{team.drawn}</td>
+                          <td className="p-3 text-center">{team.lost}</td>
+                          <td className="p-3 text-center">{team.goals_for - team.goals_against}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="scorers">
+          <Card className="bg-card/40 border-border">
+            <CardHeader>
+              <CardTitle>Artilharia — {activeLeague?.name}</CardTitle>
+              <CardDescription>Goleadores da temporada {currentSeason}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {topScorers.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  Nenhum gol registrado ainda nesta temporada. Dispute as primeiras rodadas!
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {topScorers.map((p, idx) => {
+                    const club = clubNameMap.get(p.teamId)
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center justify-between p-3 rounded-lg border border-border bg-background/40 text-sm ${
+                          p.teamId === userClubId ? 'border-primary/40 bg-primary/10' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="font-black text-muted-foreground w-6">{idx + 1}º</span>
+                          <ClubCrest name={club?.name || 'Clube'} shortName={club?.short_name} size={26} />
+                          <div>
+                            <div className="font-bold">{p.name}</div>
+                            <div className="text-xs text-muted-foreground">{club?.name || 'Clube'}</div>
+                          </div>
+                        </div>
+                        <Badge className="text-sm font-black px-3">{p.goals} ⚽</Badge>
                       </div>
-                    </td>
-                    <td className="p-3 text-center font-bold text-primary">{team.points}</td>
-                    <td className="p-3 text-center">{team.played}</td>
-                    <td className="p-3 text-center">{team.won}</td>
-                    <td className="p-3 text-center">{team.drawn}</td>
-                    <td className="p-3 text-center">{team.lost}</td>
-                    <td className="p-3 text-center">{team.goals_for - team.goals_against}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="assists">
+          <Card className="bg-card/40 border-border">
+            <CardHeader>
+              <CardTitle>Líderes de Assistências — {activeLeague?.name}</CardTitle>
+              <CardDescription>Maiores garçons da temporada {currentSeason}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {topAssists.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  Nenhuma assistência registrada ainda nesta temporada.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {topAssists.map((p, idx) => {
+                    const club = clubNameMap.get(p.teamId)
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center justify-between p-3 rounded-lg border border-border bg-background/40 text-sm ${
+                          p.teamId === userClubId ? 'border-primary/40 bg-primary/10' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="font-black text-muted-foreground w-6">{idx + 1}º</span>
+                          <ClubCrest name={club?.name || 'Clube'} shortName={club?.short_name} size={26} />
+                          <div>
+                            <div className="font-bold">{p.name}</div>
+                            <div className="text-xs text-muted-foreground">{club?.name || 'Clube'}</div>
+                          </div>
+                        </div>
+                        <Badge variant="secondary" className="text-sm font-black px-3">
+                          {p.assists} 👟
+                        </Badge>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="cup">
+          <Card className="bg-card/40 border-border">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle>{nationalCup?.name || 'Copa Nacional'} — {currentSeason}</CardTitle>
+                <CardDescription>Mata-mata nacional da temporada</CardDescription>
+              </div>
+              {(!cupMatches || cupMatches.length === 0) && (
+                <form action={startNationalCupAction.bind(null, saveId)}>
+                  <Button type="submit" size="sm" className="font-bold gap-1.5">
+                    <Swords className="h-4 w-4" /> Sortear Oitavas de Final
+                  </Button>
+                </form>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {!cupMatches || cupMatches.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  As oitavas de final ainda não foram sorteadas nesta temporada. Clique em &quot;Sortear Oitavas de Final&quot; acima!
+                </p>
+              ) : (
+                cupMatches.map((m: any) => {
+                  const h = unwrapOne(m.home_team)
+                  const a = unwrapOne(m.away_team)
+                  const isUser = m.home_team_id === userClubId || m.away_team_id === userClubId
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
+                        isUser ? 'border-primary/50 bg-primary/10' : 'border-border bg-background/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 flex-wrap font-semibold">
+                        <ClubCrest name={h?.name || 'Casa'} shortName={h?.short_name} size={22} />
+                        <span>{h?.name}</span>
+                        {m.played ? (
+                          <Badge variant="secondary" className="font-black">
+                            {m.home_score} × {m.away_score}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">vs</span>
+                        )}
+                        <ClubCrest name={a?.name || 'Fora'} shortName={a?.short_name} size={22} />
+                        <span>{a?.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {!m.played && isUser && (
+                          <Link href={`/play/${saveId}/match/${m.id}`}>
+                            <Button size="sm" className="h-7 gap-1 text-xs font-bold">
+                              <Play className="h-3 w-3" /> Jogar
+                            </Button>
+                          </Link>
+                        )}
+                        <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </main>
   )
 }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, History, Home, Landmark, Newspaper, Shield, Trophy, Users } from 'lucide-react'
+import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, GraduationCap, History, Home, Landmark, Newspaper, Shield, Trophy, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
 
@@ -49,6 +49,12 @@ export function GameShell({
       label: 'Treinamento',
       icon: Dumbbell,
       active: pathname.startsWith(`/play/${saveId}/training`),
+    },
+    {
+      href: `/play/${saveId}/youth`,
+      label: 'Base (Sub-20)',
+      icon: GraduationCap,
+      active: pathname.startsWith(`/play/${saveId}/youth`),
     },
     {
       href: `/play/${saveId}/calendar`,

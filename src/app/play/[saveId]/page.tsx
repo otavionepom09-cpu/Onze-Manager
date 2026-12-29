@@ -10,6 +10,7 @@ import Link from 'next/link'
 
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatters'
 import { StadiumCard } from './StadiumCard'
+import { PressConferenceCard } from './PressConferenceCard'
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -339,6 +340,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                     </div>
                   )}
                 </div>
+
+                <PressConferenceCard saveId={save.id} />
 
               </CardContent>
             </Card>

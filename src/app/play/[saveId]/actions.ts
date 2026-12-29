@@ -927,6 +927,330 @@ export async function startContinentalCupAction(saveId: string) {
   revalidatePath(`/play/${parsed.data}`, 'layout')
 }
 
+/**
+ * Fase Preliminar (Pré-Libertadores na América do Sul / Play-off da UEFA Champions League na Europa).
+ * Os 4 vencedores avançam para a Fase Principal (Oitavas); os 4 eliminados caem para Sul-Americana / Europa League.
+ */
+export async function startPreliminaryContinentalAction(saveId: string) {
+  const parsed = uuidSchema.safeParse(saveId)
+  if (!parsed.success) return
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsed.data, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id, clubs(country_id, countries(code))')
+    .eq('save_id', save.id)
+    .single()
+
+  if (!manager?.club_id) return
+  const clubObj: any = unwrapOne(manager.clubs as any)
+  const countryCode = unwrapOne(clubObj?.countries)?.code || 'BRA'
+  const isSouthAmerica = countryCode === 'BRA'
+
+  const continentalCompId = isSouthAmerica
+    ? '99999999-9999-4999-a999-000000000001'
+    : '99999999-9999-4999-a999-000000000002'
+  const prelimLabel = isSouthAmerica ? 'Pré-Libertadores' : 'Play-off da UEFA Champions League'
+  const season = save.current_season || 2026
+
+  const { data: existing } = await supabase
+    .from('save_matches')
+    .select('id')
+    .eq('save_id', save.id)
+    .eq('competition_id', continentalCompId)
+    .eq('season_year', season)
+    .limit(1)
+
+  if (existing && existing.length > 0) return
+
+  const regionCodes = isSouthAmerica
+    ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
+    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+
+  const { data: regionClubs } = await supabase
+    .from('clubs')
+    .select('id, reputation, countries!inner(code)')
+    .in('countries.code', regionCodes)
+    .neq('id', manager.club_id)
+    .order('reputation', { ascending: false })
+    .limit(36)
+
+  // Seleciona 7 clubes competitivos da faixa intermediária-alta (equivalente a 5º/6º + sul-americanos/europeus de pré)
+  const pool = (regionClubs || []).slice(6, 30).sort(() => Math.random() - 0.5).slice(0, 7)
+  if (pool.length < 7) return
+
+  const participants = [manager.club_id, ...pool.map((c: any) => c.id)].sort(() => Math.random() - 0.5)
+  const matchDate = addDaysISO(save.current_date, 5)
+
+  const rows = []
+  for (let i = 0; i < 8; i += 2) {
+    rows.push({
+      save_id: save.id,
+      competition_id: continentalCompId,
+      home_team_id: participants[i],
+      away_team_id: participants[i + 1],
+      match_date: matchDate,
+      season_year: season,
+      stage: 'PRELIMINARY',
+      is_knockout: true,
+    })
+  }
+
+  await Promise.all([
+    supabase.from('save_matches').insert(rows),
+    supabase.from('save_news_events').insert({
+      save_id: save.id,
+      event_date: save.current_date,
+      category: 'MATCH',
+      title: `Sorteio da ${prelimLabel} (${season})`,
+      body: `8 clubes disputam 4 vagas na Fase Principal! Os vencedores avançam à ${isSouthAmerica ? 'Copa Libertadores' : 'UEFA Champions League'} e os eliminados caem para a ${isSouthAmerica ? 'Copa Sul-Americana' : 'UEFA Europa League'}.`,
+    }),
+  ])
+
+  revalidatePath(`/play/${save.id}`, 'layout')
+}
+
+/**
+ * Conclui a Pré-Libertadores / Play-off UCL:
+ * - Os 4 vencedores entram nas Oitavas da competição principal (com 12 classificados diretos)
+ * - Os 4 eliminados caem automaticamente para a Copa Sul-Americana / UEFA Europa League!
+ */
+export async function advancePreliminaryToMainAction(saveId: string) {
+  const parsed = uuidSchema.safeParse(saveId)
+  if (!parsed.success) return
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsed.data, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id, clubs(country_id, countries(code))')
+    .eq('save_id', save.id)
+    .single()
+
+  if (!manager?.club_id) return
+  const clubObj: any = unwrapOne(manager.clubs as any)
+  const countryCode = unwrapOne(clubObj?.countries)?.code || 'BRA'
+  const isSouthAmerica = countryCode === 'BRA'
+  const season = save.current_season || 2026
+
+  const mainCompId = isSouthAmerica
+    ? '99999999-9999-4999-a999-000000000001'
+    : '99999999-9999-4999-a999-000000000002'
+
+  const { data: prelimMatches } = await supabase
+    .from('save_matches')
+    .select('id, home_team_id, away_team_id, home_score, away_score, played')
+    .eq('save_id', save.id)
+    .eq('competition_id', mainCompId)
+    .eq('season_year', season)
+    .eq('stage', 'PRELIMINARY')
+
+  if (!prelimMatches || prelimMatches.length === 0 || !prelimMatches.every((m) => m.played)) {
+    return
+  }
+
+  // Evita duplicar se Oitavas já existirem
+  const { data: existingR16 } = await supabase
+    .from('save_matches')
+    .select('id')
+    .eq('save_id', save.id)
+    .eq('competition_id', mainCompId)
+    .eq('season_year', season)
+    .eq('stage', 'ROUND_OF_16')
+    .limit(1)
+
+  if (existingR16 && existingR16.length > 0) return
+
+  const winners: string[] = []
+  const losers: string[] = []
+  for (const m of prelimMatches) {
+    const hs = Number(m.home_score ?? 0)
+    const as = Number(m.away_score ?? 0)
+    if (hs >= as) {
+      winners.push(m.home_team_id)
+      losers.push(m.away_team_id)
+    } else {
+      winners.push(m.away_team_id)
+      losers.push(m.home_team_id)
+    }
+  }
+
+  const used = new Set([...winners, ...losers])
+  const regionCodes = isSouthAmerica
+    ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
+    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+
+  const { data: topClubs } = await supabase
+    .from('clubs')
+    .select('id, reputation, countries!inner(code)')
+    .in('countries.code', regionCodes)
+    .order('reputation', { ascending: false })
+    .limit(48)
+
+  const directQualifiers = (topClubs || [])
+    .map((c: any) => c.id as string)
+    .filter((id) => !used.has(id))
+    .slice(0, 12)
+
+  const mainParticipants = [...winners, ...directQualifiers].sort(() => Math.random() - 0.5)
+  const r16Date = addDaysISO(save.current_date, 8)
+  const mainRows = []
+  for (let i = 0; i + 1 < mainParticipants.length; i += 2) {
+    mainRows.push({
+      save_id: save.id,
+      competition_id: mainCompId,
+      home_team_id: mainParticipants[i],
+      away_team_id: mainParticipants[i + 1],
+      match_date: r16Date,
+      season_year: season,
+      stage: 'ROUND_OF_16',
+      is_knockout: true,
+    })
+  }
+
+  // Redireciona os 4 eliminados para Sul-Americana / UEFA Europa League!
+  const secondarySlug = isSouthAmerica ? 'conmebol-sul-americana' : 'uefa-europa-league'
+  const { data: secComp } = await supabase
+    .from('competitions')
+    .select('id, name')
+    .eq('slug', secondarySlug)
+    .maybeSingle()
+
+  const secRows: any[] = []
+  if (secComp?.id) {
+    const { data: existingSec } = await supabase
+      .from('save_matches')
+      .select('id')
+      .eq('save_id', save.id)
+      .eq('competition_id', secComp.id)
+      .eq('season_year', season)
+      .limit(1)
+
+    if (!existingSec || existingSec.length === 0) {
+      const mainSet = new Set(mainParticipants)
+      const secExtra = (topClubs || [])
+        .map((c: any) => c.id as string)
+        .filter((id) => !mainSet.has(id) && !losers.includes(id))
+        .slice(0, 12)
+      const secParticipants = [...losers, ...secExtra].sort(() => Math.random() - 0.5)
+      for (let i = 0; i + 1 < secParticipants.length; i += 2) {
+        secRows.push({
+          save_id: save.id,
+          competition_id: secComp.id,
+          home_team_id: secParticipants[i],
+          away_team_id: secParticipants[i + 1],
+          match_date: addDaysISO(save.current_date, 9),
+          season_year: season,
+          stage: 'ROUND_OF_16',
+          is_knockout: true,
+        })
+      }
+    }
+  }
+
+  await Promise.all([
+    mainRows.length > 0 ? supabase.from('save_matches').insert(mainRows) : Promise.resolve(),
+    secRows.length > 0 ? supabase.from('save_matches').insert(secRows) : Promise.resolve(),
+    supabase.from('save_news_events').insert({
+      save_id: save.id,
+      event_date: save.current_date,
+      category: 'MATCH',
+      title: isSouthAmerica
+        ? `Pré-Libertadores concluída: Oitavas da Libertadores & Sul-Americana definidas!`
+        : `Play-offs concluídos: Oitavas da Champions & Europa League definidas!`,
+      body: `Os 4 vencedores da fase preliminar avançaram para as Oitavas de Final ao lado dos classificados diretos, enquanto os 4 eliminados foram redirecionados para a ${secComp?.name || (isSouthAmerica ? 'Copa Sul-Americana' : 'UEFA Europa League')}.`,
+    }),
+  ])
+
+  revalidatePath(`/play/${save.id}`, 'layout')
+}
+
+/**
+ * Sorteia diretamente a Copa Sul-Americana (Brasil) ou UEFA Europa League (Europa).
+ */
+export async function startSecondaryContinentalAction(saveId: string) {
+  const parsed = uuidSchema.safeParse(saveId)
+  if (!parsed.success) return
+  const { supabase, user } = await requireAuthenticatedUser()
+  const save = await assertSaveOwnership(supabase, parsed.data, user.id)
+
+  const { data: manager } = await supabase
+    .from('managers')
+    .select('club_id, clubs(country_id, countries(code))')
+    .eq('save_id', save.id)
+    .single()
+
+  if (!manager?.club_id) return
+  const clubObj: any = unwrapOne(manager.clubs as any)
+  const countryCode = unwrapOne(clubObj?.countries)?.code || 'BRA'
+  const isSouthAmerica = countryCode === 'BRA'
+  const season = save.current_season || 2026
+
+  const secondarySlug = isSouthAmerica ? 'conmebol-sul-americana' : 'uefa-europa-league'
+  const { data: secComp } = await supabase
+    .from('competitions')
+    .select('id, name')
+    .eq('slug', secondarySlug)
+    .maybeSingle()
+
+  if (!secComp?.id) return
+
+  const { data: existing } = await supabase
+    .from('save_matches')
+    .select('id')
+    .eq('save_id', save.id)
+    .eq('competition_id', secComp.id)
+    .eq('season_year', season)
+    .limit(1)
+
+  if (existing && existing.length > 0) return
+
+  const regionCodes = isSouthAmerica
+    ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
+    : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
+
+  const { data: pool } = await supabase
+    .from('clubs')
+    .select('id, reputation, countries!inner(code)')
+    .in('countries.code', regionCodes)
+    .neq('id', manager.club_id)
+    .order('reputation', { ascending: false })
+    .limit(40)
+
+  const others = (pool || []).slice(8, 36).sort(() => Math.random() - 0.5).slice(0, 15).map((c: any) => c.id)
+  if (others.length < 15) return
+
+  const participants = [manager.club_id, ...others].sort(() => Math.random() - 0.5)
+  const matchDate = addDaysISO(save.current_date, 9)
+  const rows = []
+  for (let i = 0; i < 16; i += 2) {
+    rows.push({
+      save_id: save.id,
+      competition_id: secComp.id,
+      home_team_id: participants[i],
+      away_team_id: participants[i + 1],
+      match_date: matchDate,
+      season_year: season,
+      stage: 'ROUND_OF_16',
+      is_knockout: true,
+    })
+  }
+
+  await Promise.all([
+    supabase.from('save_matches').insert(rows),
+    supabase.from('save_news_events').insert({
+      save_id: save.id,
+      event_date: save.current_date,
+      category: 'MATCH',
+      title: `Sorteio: ${secComp.name} (${season})`,
+      body: `As Oitavas de Final da ${secComp.name} foram definidas com 16 clubes reais do continente!`,
+    }),
+  ])
+
+  revalidatePath(`/play/${save.id}`, 'layout')
+}
+
 export async function advanceCupStageAction(saveId: string, competitionId: string) {
   if (!uuidSchema.safeParse(saveId).success || !uuidSchema.safeParse(competitionId).success) return
   const { supabase } = await requireAuthenticatedUser()

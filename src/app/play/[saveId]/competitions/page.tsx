@@ -8,11 +8,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Crown, Flame, Footprints, Globe2, Play, Sparkles, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { formatDateBR } from '@/lib/formatters'
+import { getLeagueRuleSet, getZoneForPosition } from '@/lib/constants/leagueRules'
 import {
   advanceCupStageAction,
+  advancePreliminaryToMainAction,
   startContinentalCupAction,
   startIntercontinentalCupAction,
   startNationalCupAction,
+  startPreliminaryContinentalAction,
+  startSecondaryContinentalAction,
   startStateChampionshipAction,
   startSuperClubWorldCupAction,
   startSuperCupAction,
@@ -106,12 +110,24 @@ export default async function CompetitionsPage({
   const superCupCompId = '99999999-9999-4999-a999-000000000004'
   const intercontinentalCompId = '99999999-9999-4999-a999-000000000005'
   const superWorldCupCompId = '99999999-9999-4999-a999-000000000006'
+  const secondarySlug = userCountryCode === 'BRA' ? 'conmebol-sul-americana' : 'uefa-europa-league'
+  const secondaryName = userCountryCode === 'BRA' ? 'Copa Sul-Americana' : 'UEFA Europa League'
+  const prelimName = userCountryCode === 'BRA' ? 'Pré-Libertadores' : 'Play-offs da Champions'
   const matchSelect =
     'id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)'
+
+  const { data: secondaryCompRow } = await supabase
+    .from('competitions')
+    .select('id, name')
+    .eq('slug', secondarySlug)
+    .maybeSingle()
+
+  const secondaryCompId = secondaryCompRow?.id || ''
 
   const [
     { data: cupMatches },
     { data: continentalMatches },
+    { data: secondaryMatches },
     { data: stateMatches },
     { data: superCupMatches },
     { data: intercontinentalMatches },
@@ -133,6 +149,15 @@ export default async function CompetitionsPage({
       .eq('competition_id', continentalCompId)
       .eq('season_year', currentSeason)
       .order('match_date', { ascending: true }),
+    secondaryCompId
+      ? supabase
+          .from('save_matches')
+          .select(matchSelect)
+          .eq('save_id', saveId)
+          .eq('competition_id', secondaryCompId)
+          .eq('season_year', currentSeason)
+          .order('match_date', { ascending: true })
+      : Promise.resolve({ data: [] }),
     userCountryCode === 'BRA'
       ? supabase
           .from('save_matches')
@@ -166,15 +191,23 @@ export default async function CompetitionsPage({
   ])
 
   const STAGE_LABELS: Record<string, string> = {
+    PRELIMINARY: prelimName,
     ROUND_OF_16: 'Oitavas',
     QUARTER_FINAL: 'Quartas',
     SEMI_FINAL: 'Semifinal',
     FINAL: 'FINAL',
   }
+  const prelimMatches = (continentalMatches || []).filter((m: any) => m.stage === 'PRELIMINARY')
+  const mainContinentalMatches = (continentalMatches || []).filter((m: any) => m.stage !== 'PRELIMINARY')
   const canAdvance = (list: any[] | null) =>
     (list || []).length > 0 && (list || []).every((m: any) => m.played)
   const canAdvanceNationalCup = Boolean(nationalCup) && canAdvance(cupMatches)
-  const canAdvanceContinental = canAdvance(continentalMatches)
+  const canAdvancePrelim =
+    prelimMatches.length > 0 &&
+    mainContinentalMatches.length === 0 &&
+    prelimMatches.every((m: any) => m.played)
+  const canAdvanceContinental = canAdvance(mainContinentalMatches)
+  const canAdvanceSecondary = Boolean(secondaryCompId) && canAdvance(secondaryMatches)
   const canAdvanceState = canAdvance(stateMatches)
   const canAdvanceSuperCup = canAdvance(superCupMatches)
   const canAdvanceIntercontinental = canAdvance(intercontinentalMatches)
@@ -226,6 +259,13 @@ export default async function CompetitionsPage({
     .slice(0, 15)
 
   const activeLeague = leagues?.find((l) => l.id === activeCompId)
+  const totalStandingsTeams = (standings || []).length || 20
+  const leagueRules = getLeagueRuleSet(
+    activeLeague?.name || '',
+    userCountryCode,
+    activeLeague?.tier,
+    totalStandingsTeams
+  )
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
@@ -267,7 +307,10 @@ export default async function CompetitionsPage({
             <Swords className="h-4 w-4" /> {nationalCup?.name || 'Copa Nacional'}
           </TabsTrigger>
           <TabsTrigger value="continental" className="gap-1.5">
-            <Globe2 className="h-4 w-4 text-amber-400" /> {userCountryCode === 'BRA' ? 'Libertadores' : 'Champions League'}
+            <Globe2 className="h-4 w-4 text-amber-400" /> {userCountryCode === 'BRA' ? 'Libertadores / Pré' : 'Champions / Play-off'}
+          </TabsTrigger>
+          <TabsTrigger value="secondary" className="gap-1.5">
+            <Globe2 className="h-4 w-4 text-sky-400" /> {userCountryCode === 'BRA' ? 'Sul-Americana' : 'Europa League'}
           </TabsTrigger>
           {userCountryCode === 'BRA' && (
             <TabsTrigger value="state" className="gap-1.5">
@@ -289,15 +332,18 @@ export default async function CompetitionsPage({
           <Card className="bg-card/40 border-border">
             <CardHeader>
               <CardTitle>{activeLeague?.name || 'Classificação'}</CardTitle>
-              <CardDescription>Temporada {currentSeason}</CardDescription>
+              <CardDescription>
+                Temporada {currentSeason} • Zonas oficiais de classificação continental, acesso e rebaixamento
+              </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <div className="relative w-full overflow-auto">
                 <table className="w-full caption-bottom text-sm">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground">
-                      <th className="h-10 px-3 text-left">#</th>
+                      <th className="h-10 px-3 text-left w-16">#</th>
                       <th className="h-10 px-3 text-left">Clube</th>
+                      <th className="h-10 px-3 text-center hidden sm:table-cell">Zona</th>
                       <th className="h-10 px-3 text-center">Pts</th>
                       <th className="h-10 px-3 text-center">J</th>
                       <th className="h-10 px-3 text-center">V</th>
@@ -308,15 +354,32 @@ export default async function CompetitionsPage({
                   </thead>
                   <tbody>
                     {(standings || []).map((team: any, idx: number) => {
+                      const pos = idx + 1
                       const club = unwrapOne(team.clubs)
+                      const zone = getZoneForPosition(pos, totalStandingsTeams, leagueRules)
+                      const isUser = team.club_id === userClubId
                       return (
                         <tr
                           key={team.club_id}
-                          className={`border-b border-border/50 ${
-                            team.club_id === userClubId ? 'bg-primary/10 font-bold' : ''
+                          className={`border-b border-border/50 transition-colors ${
+                            isUser
+                              ? 'bg-primary/15 font-bold'
+                              : zone
+                              ? zone.rowClass
+                              : ''
                           }`}
                         >
-                          <td className="p-3">{idx + 1}</td>
+                          <td className="p-0">
+                            <div className="flex items-center gap-2.5 h-full py-3 pr-2">
+                              <span
+                                className={`w-1.5 h-7 rounded-r-full shrink-0 ${
+                                  zone ? zone.barClass : 'bg-transparent'
+                                }`}
+                                title={zone?.label || 'Permanência'}
+                              />
+                              <span className="font-bold tabular-nums">{pos}º</span>
+                            </div>
+                          </td>
                           <td className="p-3">
                             <div className="flex items-center gap-2.5">
                               <ClubCrest
@@ -324,8 +387,21 @@ export default async function CompetitionsPage({
                                 shortName={club?.short_name}
                                 size={24}
                               />
-                              <span>{club?.name}</span>
+                              <span className="truncate">{club?.name}</span>
                             </div>
+                          </td>
+                          <td className="p-3 text-center hidden sm:table-cell">
+                            {zone ? (
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] font-bold px-1.5 py-0 ${zone.badgeClass}`}
+                                title={zone.label}
+                              >
+                                {zone.shortBadge}
+                              </Badge>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">—</span>
+                            )}
                           </td>
                           <td className="p-3 text-center font-bold text-primary">{team.points}</td>
                           <td className="p-3 text-center">{team.played}</td>
@@ -338,6 +414,40 @@ export default async function CompetitionsPage({
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Legenda Explicativa Oficial da Liga */}
+              <div className="p-4 rounded-xl border border-border/70 bg-background/50 space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Critérios & Zonas Oficiais — {activeLeague?.name || 'Liga'}
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs">
+                  {leagueRules.zones.map((z) => {
+                    const rangeLabel =
+                      z.from < 0
+                        ? `${Math.max(1, totalStandingsTeams + z.from + 1)}º–${totalStandingsTeams}º`
+                        : z.from === z.to
+                        ? `${z.from}º`
+                        : `${z.from}º–${z.to}º`
+                    return (
+                      <div key={z.id} className="flex items-center gap-2">
+                        <span className={`w-3 h-3 rounded-sm shrink-0 ${z.dotClass}`} />
+                        <span className="font-semibold text-foreground">{rangeLabel}:</span>
+                        <span className="text-muted-foreground">{z.label}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+                {leagueRules.cupQualificationNote && (
+                  <p className="text-xs text-muted-foreground pt-2 border-t border-border/60 leading-relaxed">
+                    <strong className="text-foreground">Vagas via Copas:</strong> {leagueRules.cupQualificationNote}
+                  </p>
+                )}
+                {leagueRules.preliminaryNote && (
+                  <p className="text-xs text-teal-300/90 leading-relaxed">
+                    <strong>Fase Preliminar:</strong> {leagueRules.preliminaryNote}
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -430,7 +540,14 @@ export default async function CompetitionsPage({
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle>{nationalCup?.name || 'Copa Nacional'} — {currentSeason}</CardTitle>
-                <CardDescription>Mata-mata nacional da temporada</CardDescription>
+                <CardDescription>
+                  Mata-mata nacional •{' '}
+                  <strong className="text-emerald-400">
+                    {userCountryCode === 'BRA'
+                      ? 'Campeão garante vaga direta na Fase de Grupos da Libertadores'
+                      : 'Campeão garante vaga direta na UEFA Europa League'}
+                  </strong>
+                </CardDescription>
               </div>
               {(!cupMatches || cupMatches.length === 0) && (
                 <form action={startNationalCupAction.bind(null, saveId)}>
@@ -495,40 +612,193 @@ export default async function CompetitionsPage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="continental">
+        <TabsContent value="continental" className="space-y-4">
           <Card className="bg-card/40 border-amber-500/20">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Globe2 className="h-5 w-5 text-amber-400" />
-                  {continentalName} — {currentSeason}
+                  {continentalName} &amp; {prelimName} — {currentSeason}
                 </CardTitle>
                 <CardDescription>
-                  Oitavas de final contra os maiores clubes reais do continente
+                  Dispute a fase preliminar ({prelimName}) para garantir vaga nas Oitavas ou sorteie direto a Fase Principal. Eliminados na Pré caem para a {secondaryName}!
                 </CardDescription>
               </div>
-              {(!continentalMatches || continentalMatches.length === 0) && (
-                <form action={startContinentalCupAction.bind(null, saveId)}>
-                  <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
-                    <Globe2 className="h-4 w-4" /> Sortear Oitavas Continentais
+              <div className="flex flex-wrap gap-2">
+                {(!continentalMatches || continentalMatches.length === 0) && (
+                  <>
+                    <form action={startPreliminaryContinentalAction.bind(null, saveId)}>
+                      <Button type="submit" size="sm" variant="outline" className="font-bold gap-1.5 border-teal-500/50 text-teal-300 hover:bg-teal-500/15">
+                        <Swords className="h-4 w-4" /> Iniciar {prelimName}
+                      </Button>
+                    </form>
+                    <form action={startContinentalCupAction.bind(null, saveId)}>
+                      <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
+                        <Globe2 className="h-4 w-4" /> Sortear Oitavas Diretas
+                      </Button>
+                    </form>
+                  </>
+                )}
+                {canAdvancePrelim && (
+                  <form action={advancePreliminaryToMainAction.bind(null, saveId)}>
+                    <Button type="submit" size="sm" className="font-bold gap-1.5 bg-teal-500 hover:bg-teal-400 text-black">
+                      <Trophy className="h-4 w-4" /> Avançar Classificados da Pré p/ Oitavas
+                    </Button>
+                  </form>
+                )}
+                {canAdvanceContinental && (
+                  <form action={advanceCupStageAction.bind(null, saveId, continentalCompId)}>
+                    <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
+                      <Trophy className="h-4 w-4" /> Avançar Fase / Coroar Campeão
+                    </Button>
+                  </form>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {!continentalMatches || continentalMatches.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  Escolha iniciar pela <strong>{prelimName}</strong> (8 clubes disputam 4 vagas na fase principal; eliminados vão para a {secondaryName}) ou sortear diretamente as Oitavas de Final.
+                </p>
+              ) : (
+                <>
+                  {prelimMatches.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-300">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-teal-500" />
+                        Fase Preliminar — {prelimName} (Vencedores → Oitavas • Eliminados → {secondaryName})
+                      </div>
+                      {prelimMatches.map((m: any) => {
+                        const h = unwrapOne(m.home_team)
+                        const a = unwrapOne(m.away_team)
+                        const isUser = m.home_team_id === userClubId || m.away_team_id === userClubId
+                        return (
+                          <div
+                            key={m.id}
+                            className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
+                              isUser ? 'border-teal-400/60 bg-teal-500/10' : 'border-border bg-background/40'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 flex-wrap font-semibold">
+                              <Badge variant="outline" className="text-[10px] border-teal-500/40 text-teal-300">
+                                {prelimName}
+                              </Badge>
+                              <ClubCrest name={h?.name || 'Casa'} shortName={h?.short_name} size={22} />
+                              <span>{h?.name}</span>
+                              {m.played ? (
+                                <Badge variant="secondary" className="font-black">
+                                  {m.home_score} × {m.away_score}
+                                </Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">vs</span>
+                              )}
+                              <ClubCrest name={a?.name || 'Fora'} shortName={a?.short_name} size={22} />
+                              <span>{a?.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {!m.played && isUser && (
+                                <Link href={`/play/${saveId}/match/${m.id}`}>
+                                  <Button size="sm" className="h-7 gap-1 text-xs font-bold">
+                                    <Play className="h-3 w-3" /> Jogar
+                                  </Button>
+                                </Link>
+                              )}
+                              <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {mainContinentalMatches.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+                        Fase Principal — {continentalName}
+                      </div>
+                      {mainContinentalMatches.map((m: any) => {
+                        const h = unwrapOne(m.home_team)
+                        const a = unwrapOne(m.away_team)
+                        const isUser = m.home_team_id === userClubId || m.away_team_id === userClubId
+                        return (
+                          <div
+                            key={m.id}
+                            className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
+                              isUser ? 'border-amber-400/60 bg-amber-500/10' : 'border-border bg-background/40'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 flex-wrap font-semibold">
+                              <Badge variant="outline" className="text-[10px]">
+                                {STAGE_LABELS[m.stage] || m.stage}
+                              </Badge>
+                              <ClubCrest name={h?.name || 'Casa'} shortName={h?.short_name} size={22} />
+                              <span>{h?.name}</span>
+                              {m.played ? (
+                                <Badge variant="secondary" className="font-black">
+                                  {m.home_score} × {m.away_score}
+                                </Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">vs</span>
+                              )}
+                              <ClubCrest name={a?.name || 'Fora'} shortName={a?.short_name} size={22} />
+                              <span>{a?.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {!m.played && isUser && (
+                                <Link href={`/play/${saveId}/match/${m.id}`}>
+                                  <Button size="sm" className="h-7 gap-1 text-xs font-bold">
+                                    <Play className="h-3 w-3" /> Jogar
+                                  </Button>
+                                </Link>
+                              )}
+                              <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="secondary">
+          <Card className="bg-card/40 border-sky-500/20">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Globe2 className="h-5 w-5 text-sky-400" />
+                  {secondaryName} — {currentSeason}
+                </CardTitle>
+                <CardDescription>
+                  Classificados da zona azul da liga + clubes eliminados na {prelimName}. Campeão garante vaga direta na {continentalName}!
+                </CardDescription>
+              </div>
+              {(!secondaryMatches || secondaryMatches.length === 0) && secondaryCompId && (
+                <form action={startSecondaryContinentalAction.bind(null, saveId)}>
+                  <Button type="submit" size="sm" className="font-bold gap-1.5 bg-sky-500 hover:bg-sky-400 text-black">
+                    <Globe2 className="h-4 w-4" /> Sortear {secondaryName}
                   </Button>
                 </form>
               )}
-              {canAdvanceContinental && (
-                <form action={advanceCupStageAction.bind(null, saveId, continentalCompId)}>
-                  <Button type="submit" size="sm" className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-400 text-black">
+              {canAdvanceSecondary && (
+                <form action={advanceCupStageAction.bind(null, saveId, secondaryCompId)}>
+                  <Button type="submit" size="sm" className="font-bold gap-1.5 bg-sky-500 hover:bg-sky-400 text-black">
                     <Trophy className="h-4 w-4" /> Avançar Fase / Coroar Campeão
                   </Button>
                 </form>
               )}
             </CardHeader>
             <CardContent className="space-y-2">
-              {!continentalMatches || continentalMatches.length === 0 ? (
+              {!secondaryMatches || secondaryMatches.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-8 text-center">
-                  As oitavas da {continentalName} ainda não foram sorteadas nesta temporada. Clique em &quot;Sortear Oitavas Continentais&quot; acima para enfrentar gigantes internacionais reais!
+                  A {secondaryName} ainda não começou nesta temporada. Clique em &quot;Sortear {secondaryName}&quot; ou conclua a {prelimName} para redirecionar os eliminados!
                 </p>
               ) : (
-                continentalMatches.map((m: any) => {
+                secondaryMatches.map((m: any) => {
                   const h = unwrapOne(m.home_team)
                   const a = unwrapOne(m.away_team)
                   const isUser = m.home_team_id === userClubId || m.away_team_id === userClubId
@@ -536,10 +806,13 @@ export default async function CompetitionsPage({
                     <div
                       key={m.id}
                       className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
-                        isUser ? 'border-amber-400/60 bg-amber-500/10' : 'border-border bg-background/40'
+                        isUser ? 'border-sky-400/60 bg-sky-500/10' : 'border-border bg-background/40'
                       }`}
                     >
                       <div className="flex items-center gap-2 flex-wrap font-semibold">
+                        <Badge variant="outline" className="text-[10px]">
+                          {STAGE_LABELS[m.stage] || m.stage}
+                        </Badge>
                         <ClubCrest name={h?.name || 'Casa'} shortName={h?.short_name} size={22} />
                         <span>{h?.name}</span>
                         {m.played ? (

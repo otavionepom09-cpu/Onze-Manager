@@ -130,7 +130,8 @@ export function MonthlyCalendarGrid({
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="overflow-x-auto">
+        <div className="min-w-[540px]">
         <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
           {WEEKDAYS.map((w) => (
             <div key={w} className="py-1">{w}</div>
@@ -198,6 +199,7 @@ export function MonthlyCalendarGrid({
               </div>
             )
           })}
+        </div>
         </div>
       </CardContent>
     </Card>

@@ -1,8 +1,9 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, GraduationCap, History, Home, Landmark, Newspaper, Shield, Trophy, Users } from 'lucide-react'
+import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, GraduationCap, History, Home, Landmark, Menu, Newspaper, Shield, Trophy, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
 import { useLocale } from '@/components/i18n/LocaleProvider'
@@ -32,6 +33,7 @@ export function GameShell({
   const pathname = usePathname()
   const { t } = useLocale()
   const clubTheme = getClubTheme(clubName)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const navItems = [
     {
@@ -189,33 +191,93 @@ export function GameShell({
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile Top Nav */}
-        <header className="md:hidden border-b border-border bg-sidebar px-3 py-2 flex items-center justify-between gap-2 sticky top-0 z-40">
-          <div className="flex items-center gap-2 min-w-0">
-            <Trophy className="h-5 w-5 text-primary shrink-0" />
-            <span className="font-bold text-sm truncate">{clubName}</span>
+      <div className="flex-1 flex flex-col min-w-0 w-full">
+        {/* Mobile Top Bar + Drawer */}
+        <header className="md:hidden border-b border-border bg-sidebar sticky top-0 z-40">
+          <div className="h-1 w-full" style={{ background: clubTheme.stripeCss }} />
+          <div className="px-3 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <ManagerAvatar avatarKey={managerAvatarKey} size={32} />
+              <div className="min-w-0">
+                <div className="font-black text-sm leading-tight truncate" style={{ color: clubTheme.accentText }}>
+                  {clubName}
+                </div>
+                <div className="text-[10px] text-muted-foreground truncate">
+                  {managerName} • {currentDateFormatted}
+                </div>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Abrir menu"
+              className="h-9 px-2.5 gap-1.5 shrink-0"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              <span className="text-xs font-bold">Menu</span>
+            </Button>
           </div>
-          <div className="flex items-center gap-1 overflow-x-auto">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              return (
-                <Link key={item.href} href={item.href}>
-                  <Button
-                    variant={item.active ? 'secondary' : 'ghost'}
-                    size="icon"
-                    title={item.label}
-                    aria-label={item.label}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </Button>
-                </Link>
-              )
-            })}
-          </div>
+
+          {mobileMenuOpen && (
+            <div className="border-t border-border bg-sidebar/98 backdrop-blur-xl px-3 py-3 max-h-[75vh] overflow-y-auto space-y-3 shadow-2xl">
+              <div className="grid grid-cols-2 gap-1.5">
+                {navItems.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block"
+                    >
+                      <Button
+                        variant={item.active ? 'secondary' : 'ghost'}
+                        size="sm"
+                        className="w-full justify-start gap-2 h-9 text-xs"
+                        style={
+                          item.active
+                            ? { borderLeft: `3px solid ${clubTheme.accentText}`, color: clubTheme.accentText }
+                            : undefined
+                        }
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </Button>
+                    </Link>
+                  )
+                })}
+              </div>
+              <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
+                <LanguageSwitcher compact />
+                <AutoSaveGuard saveId={saveId} />
+              </div>
+            </div>
+          )}
         </header>
 
-        <div className="flex-1 overflow-auto flex flex-col">{children}</div>
+        <div className="flex-1 overflow-auto flex flex-col pb-16 md:pb-0">{children}</div>
+
+        {/* Mobile Bottom Tab Bar (5 acessos rápidos) */}
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-sidebar/95 backdrop-blur-xl px-1 py-1 grid grid-cols-5 gap-1">
+          {[navItems[0], navItems[1], navItems[2], navItems[7], navItems[5]].map((item) => {
+            const Icon = item.icon
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-semibold transition-colors ${
+                  item.active ? 'bg-secondary/80' : 'text-muted-foreground'
+                }`}
+                style={item.active ? { color: clubTheme.accentText } : undefined}
+              >
+                <Icon className="h-4 w-4 mb-0.5" />
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
+              </Link>
+            )
+          })}
+        </nav>
       </div>
     </div>
   )

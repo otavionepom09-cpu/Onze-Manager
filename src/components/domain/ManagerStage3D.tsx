@@ -845,7 +845,7 @@ export function ManagerStage3D({ config, age, managerName, nationality }: Props)
       </div>
 
       {/* Canvas 3D Full-Body */}
-      <div ref={mountRef} className="w-full h-[470px] lg:h-[540px] touch-none" />
+      <div ref={mountRef} className="w-full h-[360px] sm:h-[470px] lg:h-[540px] touch-none" />
 
       {/* Rodapé */}
       <div className="absolute bottom-3 left-3 right-3 z-10 flex items-end justify-between gap-2 pointer-events-none">

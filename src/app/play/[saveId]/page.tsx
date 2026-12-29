@@ -124,12 +124,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
   return (
     <main className="flex-1 overflow-auto flex flex-col bg-background/95">
         {/* Hero Header com as Cores Oficiais do Clube */}
-        <header className="relative w-full h-48 sm:h-56 overflow-hidden shrink-0 border-b border-white/10">
+        <header className="relative w-full min-h-[12rem] sm:min-h-[14rem] overflow-hidden shrink-0 border-b border-white/10 flex flex-col justify-end">
           <div className="absolute inset-0" style={{ background: clubTheme.bannerGradient }} />
           <div className="absolute bottom-0 inset-x-0 h-1 z-20" style={{ background: clubTheme.stripeCss }} />
           <div className="absolute inset-0 bg-[url('/noise.png')] opacity-20 mix-blend-overlay" />
           
-          <div className="absolute inset-0 flex flex-col justify-end p-6 md:p-8 z-10">
+          <div className="relative flex flex-col justify-end p-4 sm:p-6 md:p-8 z-10">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="animate-in fade-in slide-in-from-left-4 duration-700 flex items-center gap-4">
                 <ClubCrest name={clubName} shortName={clubMeta?.short_name} size={64} />

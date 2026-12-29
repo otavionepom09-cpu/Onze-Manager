@@ -12,6 +12,13 @@ function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
 
 const PAGE_SIZE = 40
 
+const SECTOR_POSITIONS: Record<string, string[]> = {
+  GK: ['GK'],
+  DEF: ['CB', 'LB', 'RB', 'LWB', 'RWB'],
+  MID: ['DM', 'CM', 'AM', 'LM', 'RM'],
+  FWD: ['LW', 'RW', 'CF', 'ST'],
+}
+
 export default async function MarketPage({
   params,
   searchParams,
@@ -19,10 +26,17 @@ export default async function MarketPage({
   params: Promise<{ saveId: string }>
   searchParams: Promise<{
     q?: string
+    club?: string
+    sector?: string
     pos?: string
     country?: string
     minOvr?: string
+    maxOvr?: string
+    minAge?: string
     maxAge?: string
+    affordable?: string
+    expiring?: string
+    sort?: string
     page?: string
   }>
 }) {
@@ -30,10 +44,17 @@ export default async function MarketPage({
   const sp = await searchParams
 
   const q = (sp.q || '').trim()
-  const pos = (sp.pos || 'ALL').trim()
+  const clubQ = (sp.club || '').trim()
+  const sector = (sp.sector || 'ALL').trim().toUpperCase()
+  const pos = (sp.pos || 'ALL').trim().toUpperCase()
   const country = (sp.country || 'ALL').trim().toUpperCase()
   const minOvr = Math.max(35, Math.min(99, Number(sp.minOvr) || 40))
-  const maxAge = Math.max(15, Math.min(55, Number(sp.maxAge) || 55))
+  const maxOvr = Math.max(minOvr, Math.min(99, Number(sp.maxOvr) || 99))
+  const minAge = Math.max(15, Math.min(55, Number(sp.minAge) || 15))
+  const maxAge = Math.max(minAge, Math.min(55, Number(sp.maxAge) || 55))
+  const affordable = sp.affordable === '1'
+  const expiring = sp.expiring === '1'
+  const sort = (sp.sort || 'ovr_desc').trim()
   const page = Math.max(1, Number(sp.page) || 1)
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE - 1
@@ -57,6 +78,16 @@ export default async function MarketPage({
   const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
   const userCurrency = getClubCurrency(userCountryCode)
 
+  const { data: clubState } = await supabase
+    .from('save_clubs')
+    .select('finance_balance, transfer_ban_level')
+    .eq('save_id', saveId)
+    .eq('club_id', userClubId)
+    .single()
+
+  const financeBalance = Number(clubState?.finance_balance || 0)
+  const transferBanLevel = Number((clubState as any)?.transfer_ban_level || 0)
+
   // Query paginada server-side em todos os 10.000+ jogadores reais do universo!
   // Especifica FK `clubs!club_id!inner` para evitar ambiguidade PGRST201 com `loan_from_club_id`.
   let marketQuery = supabase
@@ -67,40 +98,61 @@ export default async function MarketPage({
       club_id,
       current_overall,
       players!inner (first_name, last_name, full_name, position, age, overall, potential, value, contract_until),
-      clubs!club_id!inner (name, countries!inner(code, name))
+      clubs!club_id!inner (name, short_name, countries!inner(code, name))
     `,
       { count: 'exact' }
     )
     .eq('save_id', saveId)
     .neq('club_id', userClubId)
     .gte('current_overall', minOvr)
+    .lte('current_overall', maxOvr)
+    .gte('players.age', minAge)
     .lte('players.age', maxAge)
 
   if (pos !== 'ALL') {
     marketQuery = marketQuery.eq('players.position', pos)
+  } else if (sector !== 'ALL' && SECTOR_POSITIONS[sector]) {
+    marketQuery = marketQuery.in('players.position', SECTOR_POSITIONS[sector])
   }
+
   if (country !== 'ALL') {
     marketQuery = marketQuery.eq('clubs.countries.code', country)
+  }
+  if (clubQ) {
+    marketQuery = marketQuery.ilike('clubs.name', `%${clubQ}%`)
   }
   if (q) {
     marketQuery = marketQuery.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,full_name.ilike.%${q}%`, {
       referencedTable: 'players',
     })
   }
+  if (affordable && financeBalance > 0) {
+    const capEur = (save as any).market_mode === 'ACCESSIBLE' ? Math.round(financeBalance / 0.8) : financeBalance
+    marketQuery = marketQuery.lte('players.value', capEur)
+  }
+  if (expiring) {
+    marketQuery = marketQuery.lte('players.contract_until', '2026-12-31')
+  }
+
+  // Ordenação selecionada pelo usuário
+  if (sort === 'val_asc') {
+    marketQuery = marketQuery.order('value', { referencedTable: 'players', ascending: true })
+  } else if (sort === 'val_desc') {
+    marketQuery = marketQuery.order('value', { referencedTable: 'players', ascending: false })
+  } else if (sort === 'age_asc') {
+    marketQuery = marketQuery.order('age', { referencedTable: 'players', ascending: true })
+  } else if (sort === 'pot_desc') {
+    marketQuery = marketQuery.order('potential', { referencedTable: 'players', ascending: false })
+  } else {
+    marketQuery = marketQuery.order('current_overall', { ascending: false })
+  }
 
   const [
-    { data: clubState },
     { data: availablePlayers, count: totalCount },
     { data: incomingOffers },
     { data: mySquad },
   ] = await Promise.all([
-    supabase
-      .from('save_clubs')
-      .select('finance_balance, transfer_ban_level')
-      .eq('save_id', saveId)
-      .eq('club_id', userClubId)
-      .single(),
-    marketQuery.order('current_overall', { ascending: false }).range(from, to),
+    marketQuery.range(from, to),
     supabase
       .from('save_transfer_offers')
       .select(`
@@ -122,11 +174,8 @@ export default async function MarketPage({
       .order('current_overall', { ascending: false }),
   ])
 
-  const financeBalance = Number(clubState?.finance_balance || 0)
-  const transferBanLevel = Number((clubState as any)?.transfer_ban_level || 0)
-
   return (
-    <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
+    <main className="flex-1 overflow-auto flex flex-col p-4 md:p-6 space-y-6">
       {transferBanLevel > 0 && (
         <div className="p-4 rounded-xl border border-destructive/50 bg-destructive/15 text-destructive flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -159,7 +208,21 @@ export default async function MarketPage({
         financeBalance={financeBalance}
         marketMode={(save as any).market_mode || 'REALISTIC'}
         userCurrency={userCurrency}
-        filters={{ q, pos, country, minOvr, maxAge, page }}
+        filters={{
+          q,
+          club: clubQ,
+          sector,
+          pos,
+          country,
+          minOvr,
+          maxOvr,
+          minAge,
+          maxAge,
+          affordable,
+          expiring,
+          sort,
+          page,
+        }}
         totalCount={totalCount || 0}
         pageSize={PAGE_SIZE}
       />

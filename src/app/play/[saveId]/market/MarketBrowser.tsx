@@ -42,6 +42,8 @@ import {
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { getLocalizedPosition } from '@/lib/i18n/positions'
 import { useToast } from '@/components/ui/ToastProvider'
+import { ClubCrest } from '@/components/domain/ClubCrest'
+import { CountryFlag } from '@/components/domain/CountryFlag'
 
 interface CountryInfo {
   code?: string | null
@@ -64,6 +66,7 @@ interface Player {
   }
   clubs?: {
     name: string
+    short_name?: string | null
     countries?: CountryInfo | CountryInfo[] | null
   }
 }
@@ -104,7 +107,21 @@ export function MarketBrowser({
   financeBalance: number
   marketMode?: string
   userCurrency?: CurrencyCode
-  filters: { q: string; pos: string; country?: string; minOvr: number; maxAge: number; page: number }
+  filters: {
+    q: string
+    club?: string
+    sector?: string
+    pos: string
+    country?: string
+    minOvr: number
+    maxOvr?: number
+    minAge?: number
+    maxAge: number
+    affordable?: boolean
+    expiring?: boolean
+    sort?: string
+    page: number
+  }
   totalCount: number
   pageSize: number
 }) {
@@ -112,10 +129,17 @@ export function MarketBrowser({
   const { locale } = useLocale()
   const toast = useToast()
   const [q, setQ] = useState(filters.q)
+  const [clubQ, setClubQ] = useState(filters.club || '')
+  const [sector, setSector] = useState(filters.sector || 'ALL')
   const [pos, setPos] = useState(filters.pos)
   const [country, setCountry] = useState(filters.country || 'ALL')
   const [minOvr, setMinOvr] = useState(filters.minOvr)
+  const [maxOvr, setMaxOvr] = useState(filters.maxOvr || 99)
+  const [minAge, setMinAge] = useState(filters.minAge || 15)
   const [maxAge, setMaxAge] = useState(filters.maxAge)
+  const [affordable, setAffordable] = useState(Boolean(filters.affordable))
+  const [expiring, setExpiring] = useState(Boolean(filters.expiring))
+  const [sort, setSort] = useState(filters.sort || 'ovr_desc')
 
   // Negociação interativa
   const [negPlayer, setNegPlayer] = useState<Player | null>(null)
@@ -130,22 +154,65 @@ export function MarketBrowser({
 
   const pushFilters = (
     nextPage = 1,
-    overrides?: { q?: string; pos?: string; country?: string; minOvr?: number; maxAge?: number }
+    overrides?: {
+      q?: string
+      club?: string
+      sector?: string
+      pos?: string
+      country?: string
+      minOvr?: number
+      maxOvr?: number
+      minAge?: number
+      maxAge?: number
+      affordable?: boolean
+      expiring?: boolean
+      sort?: string
+    }
   ) => {
     const nextQ = overrides?.q ?? q
+    const nextClub = overrides?.club ?? clubQ
+    const nextSector = overrides?.sector ?? sector
     const nextPos = overrides?.pos ?? pos
     const nextCountry = overrides?.country ?? country
     const nextMinOvr = overrides?.minOvr ?? minOvr
+    const nextMaxOvr = overrides?.maxOvr ?? maxOvr
+    const nextMinAge = overrides?.minAge ?? minAge
     const nextMaxAge = overrides?.maxAge ?? maxAge
+    const nextAffordable = overrides?.affordable ?? affordable
+    const nextExpiring = overrides?.expiring ?? expiring
+    const nextSort = overrides?.sort ?? sort
     const params = new URLSearchParams()
     if (nextQ.trim()) params.set('q', nextQ.trim())
+    if (nextClub.trim()) params.set('club', nextClub.trim())
+    if (nextSector !== 'ALL') params.set('sector', nextSector)
     if (nextPos !== 'ALL') params.set('pos', nextPos)
     if (nextCountry !== 'ALL') params.set('country', nextCountry)
     if (nextMinOvr !== 40) params.set('minOvr', String(nextMinOvr))
+    if (nextMaxOvr !== 99) params.set('maxOvr', String(nextMaxOvr))
+    if (nextMinAge !== 15) params.set('minAge', String(nextMinAge))
     if (nextMaxAge !== 55) params.set('maxAge', String(nextMaxAge))
+    if (nextAffordable) params.set('affordable', '1')
+    if (nextExpiring) params.set('expiring', '1')
+    if (nextSort !== 'ovr_desc') params.set('sort', nextSort)
     if (nextPage > 1) params.set('page', String(nextPage))
     const qs = params.toString()
     router.push(`/play/${saveId}/market${qs ? `?${qs}` : ''}`)
+  }
+
+  const handleResetFilters = () => {
+    setQ('')
+    setClubQ('')
+    setSector('ALL')
+    setPos('ALL')
+    setCountry('ALL')
+    setMinOvr(40)
+    setMaxOvr(99)
+    setMinAge(15)
+    setMaxAge(55)
+    setAffordable(false)
+    setExpiring(false)
+    setSort('ovr_desc')
+    router.push(`/play/${saveId}/market`)
   }
 
   const getEffectivePrice = (baseValue: number) =>
@@ -294,26 +361,51 @@ export function MarketBrowser({
                 }}
                 className="space-y-3"
               >
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                {/* Linha 1: Busca Jogador + Busca Clube + Botão Filtrar */}
+                <div className="grid gap-2 md:grid-cols-12">
+                  <div className="relative md:col-span-6">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Buscar em 10.000+ jogadores reais (ex: Mbappé, Garro, Kimmich, Lautaro)..."
-                      className="pl-10 h-11 bg-background/50 border-white/10"
+                      placeholder="Buscar jogador (ex: Mbappé, Garro, Estevão, Endrick)..."
+                      className="pl-9 h-10 bg-background/50 border-white/10"
                       value={q}
                       onChange={(e) => setQ(e.target.value)}
                     />
                   </div>
-                  <Button type="submit" className="h-11 px-6 font-bold">
-                    Filtrar
-                  </Button>
+                  <div className="relative md:col-span-4">
+                    <Input
+                      placeholder="Filtrar por clube (ex: Flamengo, Real Madrid)..."
+                      className="h-10 bg-background/50 border-white/10"
+                      value={clubQ}
+                      onChange={(e) => setClubQ(e.target.value)}
+                    />
+                  </div>
+                  <div className="md:col-span-2 flex gap-1.5">
+                    <Button type="submit" className="h-10 flex-1 font-bold">
+                      Filtrar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="h-10 px-2.5 text-xs text-muted-foreground"
+                      title="Limpar todos os filtros"
+                    >
+                      Limpar
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                {/* Linha 2: País, Setor, Posição, Faixas de OVR/Idade, Ordenação */}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <select
                     value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="h-9 rounded-md border border-input bg-background px-3"
+                    onChange={(e) => {
+                      setCountry(e.target.value)
+                      pushFilters(1, { country: e.target.value })
+                    }}
+                    className="h-9 rounded-md border border-input bg-background px-2.5"
                   >
                     <option value="ALL">Todos os países (16)</option>
                     <option value="BRA">Brasil</option>
@@ -325,78 +417,178 @@ export function MarketBrowser({
                     <option value="POR">Portugal</option>
                     <option value="ARG">Argentina</option>
                     <option value="NED">Países Baixos</option>
+                    <option value="USA">EUA (MLS)</option>
                     <option value="KSA">Arábia Saudita</option>
                     <option value="MEX">México</option>
                     <option value="URU">Uruguai</option>
                     <option value="COL">Colômbia</option>
+                    <option value="CHI">Chile</option>
                     <option value="JPN">Japão</option>
                   </select>
+
+                  <select
+                    value={sector}
+                    onChange={(e) => {
+                      setSector(e.target.value)
+                      setPos('ALL')
+                      pushFilters(1, { sector: e.target.value, pos: 'ALL' })
+                    }}
+                    className="h-9 rounded-md border border-input bg-background px-2.5"
+                  >
+                    <option value="ALL">Todos os setores</option>
+                    <option value="GK">Goleiros</option>
+                    <option value="DEF">Defensores (ZAG/LAT)</option>
+                    <option value="MID">Meio-Campistas (VOL/MC/MEI)</option>
+                    <option value="FWD">Atacantes (PE/PD/ATA)</option>
+                  </select>
+
                   <select
                     value={pos}
-                    onChange={(e) => setPos(e.target.value)}
-                    className="h-9 rounded-md border border-input bg-background px-3"
+                    onChange={(e) => {
+                      setPos(e.target.value)
+                      pushFilters(1, { pos: e.target.value })
+                    }}
+                    className="h-9 rounded-md border border-input bg-background px-2.5"
                   >
-                    <option value="ALL">Todas posições</option>
+                    <option value="ALL">Posição exata: Todas</option>
                     {['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'CF', 'ST'].map((code) => (
                       <option key={code} value={code}>
                         {getLocalizedPosition(code, locale)}
                       </option>
                     ))}
                   </select>
-                  <label className="flex items-center gap-2">
-                    <span className="text-muted-foreground">OVR mín:</span>
+
+                  <select
+                    value={sort}
+                    onChange={(e) => {
+                      setSort(e.target.value)
+                      pushFilters(1, { sort: e.target.value })
+                    }}
+                    className="h-9 rounded-md border border-input bg-background px-2.5"
+                  >
+                    <option value="ovr_desc">Ordenar: Maior OVR</option>
+                    <option value="pot_desc">Ordenar: Maior Potencial</option>
+                    <option value="val_asc">Ordenar: Menor Preço</option>
+                    <option value="val_desc">Ordenar: Maior Preço</option>
+                    <option value="age_asc">Ordenar: Mais Jovens</option>
+                  </select>
+
+                  <label className="flex items-center gap-1.5 bg-background/50 border border-input rounded-md px-2 h-9">
+                    <span className="text-muted-foreground">OVR:</span>
                     <input
                       type="number"
                       min={35}
-                      max={95}
+                      max={99}
                       value={minOvr}
                       onChange={(e) => setMinOvr(Number(e.target.value) || 35)}
-                      className="w-16 h-9 rounded-md border border-input bg-background px-2"
+                      className="w-11 bg-transparent text-center font-semibold focus:outline-none"
+                    />
+                    <span className="text-muted-foreground">–</span>
+                    <input
+                      type="number"
+                      min={35}
+                      max={99}
+                      value={maxOvr}
+                      onChange={(e) => setMaxOvr(Number(e.target.value) || 99)}
+                      className="w-11 bg-transparent text-center font-semibold focus:outline-none"
                     />
                   </label>
-                  <label className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Idade máx:</span>
+
+                  <label className="flex items-center gap-1.5 bg-background/50 border border-input rounded-md px-2 h-9">
+                    <span className="text-muted-foreground">Idade:</span>
+                    <input
+                      type="number"
+                      min={15}
+                      max={55}
+                      value={minAge}
+                      onChange={(e) => setMinAge(Number(e.target.value) || 15)}
+                      className="w-10 bg-transparent text-center font-semibold focus:outline-none"
+                    />
+                    <span className="text-muted-foreground">–</span>
                     <input
                       type="number"
                       min={15}
                       max={55}
                       value={maxAge}
                       onChange={(e) => setMaxAge(Number(e.target.value) || 55)}
-                      className="w-16 h-9 rounded-md border border-input bg-background px-2"
+                      className="w-10 bg-transparent text-center font-semibold focus:outline-none"
                     />
                   </label>
+                </div>
+
+                {/* Linha 3: Atalhos Inteligentes de Scout */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant={affordable ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-8 text-xs font-semibold"
+                    onClick={() => {
+                      const next = !affordable
+                      setAffordable(next)
+                      pushFilters(1, { affordable: next })
+                    }}
+                  >
+                    💰 Cabe no Orçamento
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={expiring ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-8 text-xs font-semibold"
+                    onClick={() => {
+                      const next = !expiring
+                      setExpiring(next)
+                      pushFilters(1, { expiring: next })
+                    }}
+                  >
+                    ⏳ Fim de Contrato 2026
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 text-xs"
+                    className="h-8 text-xs"
                     onClick={() => {
                       setMaxAge(21)
                       setMinOvr(68)
-                      pushFilters(1, { maxAge: 21, minOvr: 68 })
+                      setSort('pot_desc')
+                      pushFilters(1, { maxAge: 21, minOvr: 68, sort: 'pot_desc' })
                     }}
                   >
-                    Joias Sub-21
+                    🌟 Joias Sub-21
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 text-xs"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setCountry('BRA')
+                      pushFilters(1, { country: 'BRA' })
+                    }}
+                  >
+                    🇧🇷 Mercado Brasil
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
                     onClick={() => {
                       setCountry('ARG')
-                      setMaxAge(22)
+                      setMaxAge(23)
                       setMinOvr(68)
-                      pushFilters(1, { country: 'ARG', maxAge: 22, minOvr: 68 })
+                      pushFilters(1, { country: 'ARG', maxAge: 23, minOvr: 68 })
                     }}
                   >
-                    Scout: Joias Argentina
+                    🇦🇷 Joias Argentina
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 text-xs"
+                    className="h-8 text-xs"
                     onClick={() => {
                       setCountry('POR')
                       setMaxAge(24)
@@ -404,22 +596,22 @@ export function MarketBrowser({
                       pushFilters(1, { country: 'POR', maxAge: 24, minOvr: 72 })
                     }}
                   >
-                    Scout: Liga Portuguesa
+                    🇵🇹 Liga Portuguesa
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 text-xs"
+                    className="h-8 text-xs"
                     onClick={() => {
                       setMinOvr(80)
                       setMaxAge(55)
                       pushFilters(1, { minOvr: 80, maxAge: 55 })
                     }}
                   >
-                    Craques 80+
+                    🔥 Craques 80+
                   </Button>
-                  <Badge variant="outline">
+                  <Badge variant="outline" className="ml-auto">
                     {marketMode === 'ACCESSIBLE' ? 'Mercado Facilitado' : 'Mercado Realista'}
                   </Badge>
                 </div>
@@ -431,13 +623,13 @@ export function MarketBrowser({
                 <table className="w-full caption-bottom text-sm">
                   <thead className="[&_tr]:border-b bg-muted/20 sticky top-0 z-10 backdrop-blur-xl">
                     <tr className="border-b border-white/5">
-                      <th className="h-12 px-4 text-left font-medium text-muted-foreground">Nome</th>
-                      <th className="h-12 px-4 text-center font-medium text-muted-foreground w-[80px]">Pos</th>
-                      <th className="h-12 px-4 text-center font-medium text-muted-foreground w-[70px]">Idade</th>
-                      <th className="h-12 px-4 text-center font-medium text-muted-foreground w-[90px]">OVR</th>
-                      <th className="h-12 px-4 text-left font-medium text-muted-foreground">Clube</th>
-                      <th className="h-12 px-4 text-right font-medium text-muted-foreground">Valor</th>
-                      <th className="h-12 px-4 text-right font-medium text-muted-foreground w-[130px]">Ação</th>
+                      <th className="h-11 px-4 text-left font-medium text-muted-foreground">Jogador</th>
+                      <th className="h-11 px-3 text-center font-medium text-muted-foreground w-[76px]">Pos</th>
+                      <th className="h-11 px-3 text-center font-medium text-muted-foreground w-[64px]">Idade</th>
+                      <th className="h-11 px-3 text-center font-medium text-muted-foreground w-[92px]">OVR / POT</th>
+                      <th className="h-11 px-4 text-left font-medium text-muted-foreground">Clube</th>
+                      <th className="h-11 px-4 text-right font-medium text-muted-foreground">Valor</th>
+                      <th className="h-11 px-4 text-right font-medium text-muted-foreground w-[126px]">Ação</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -446,6 +638,17 @@ export function MarketBrowser({
                       const sellerCountry = unwrapCountry(player.clubs?.countries)
                       const sellerCurrency = getClubCurrency(sellerCountry?.code)
                       const money = getDualCurrencyDisplay(eurPrice, sellerCurrency, userCurrency)
+                      const ovr = player.current_overall || player.players.overall
+                      const pot = player.players.potential || ovr
+                      const canAfford = financeBalance >= eurPrice
+                      const ovrColor =
+                        ovr >= 86
+                          ? 'text-amber-300'
+                          : ovr >= 78
+                          ? 'text-emerald-400'
+                          : ovr >= 70
+                          ? 'text-sky-400'
+                          : 'text-foreground'
 
                       return (
                         <tr
@@ -454,21 +657,29 @@ export function MarketBrowser({
                         >
                           <td className="p-3.5 font-medium text-foreground">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span>
+                              <span className="font-bold">
                                 {player.players.first_name} {player.players.last_name}
                               </span>
                               {player.players.contract_until && player.players.contract_until <= '2026-12-31' && (
                                 <Badge
                                   variant="outline"
                                   className="text-[10px] px-1.5 py-0 border-amber-500/40 bg-amber-500/10 text-amber-300"
-                                  title={`Contrato expira em ${player.players.contract_until}`}
+                                  title={`Contrato expira em ${player.players.contract_until} — elegível para pré-contrato`}
                                 >
                                   Fim de Contrato
                                 </Badge>
                               )}
+                              {canAfford && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                                >
+                                  No Orçamento
+                                </Badge>
+                              )}
                             </div>
                           </td>
-                          <td className="p-3.5 text-center">
+                          <td className="p-3 text-center">
                             <Badge
                               variant="outline"
                               className={`${getPositionColor(player.players.position)} w-12 justify-center font-black`}
@@ -476,15 +687,34 @@ export function MarketBrowser({
                               {getLocalizedPosition(player.players.position, locale)}
                             </Badge>
                           </td>
-                          <td className="p-3.5 text-center">{player.players.age}</td>
-                          <td className="p-3.5 text-center font-bold text-primary text-base">
-                            {player.current_overall || player.players.overall}
-                          </td>
-                          <td className="p-3.5 text-muted-foreground">
-                            <div>{player.clubs?.name || 'Sem Clube'}</div>
-                            {sellerCountry?.name && (
-                              <div className="text-[11px] opacity-75">{sellerCountry.name}</div>
+                          <td className="p-3 text-center tabular-nums">{player.players.age}</td>
+                          <td className="p-3 text-center">
+                            <div className={`font-black text-base leading-none ${ovrColor}`}>{ovr}</div>
+                            {pot > ovr && (
+                              <div className="text-[10px] text-muted-foreground mt-0.5">
+                                POT <span className="text-emerald-400 font-bold">{pot}</span>
+                              </div>
                             )}
+                          </td>
+                          <td className="p-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <ClubCrest
+                                name={player.clubs?.name || 'Sem Clube'}
+                                shortName={player.clubs?.short_name}
+                                size={30}
+                              />
+                              <div className="min-w-0">
+                                <div className="font-semibold text-foreground truncate">
+                                  {player.clubs?.name || 'Sem Clube'}
+                                </div>
+                                {sellerCountry?.name && (
+                                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
+                                    <CountryFlag code={sellerCountry.code} className="w-4 h-2.5" />
+                                    <span className="truncate">{sellerCountry.name}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
                           </td>
                           <td className="p-3.5 text-right">
                             <div className="font-bold text-foreground">{money.primary}</div>

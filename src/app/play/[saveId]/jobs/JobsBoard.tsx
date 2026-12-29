@@ -82,7 +82,7 @@ export function JobsBoard({
   const router = useRouter()
   const toast = useToast()
   const [activeTab, setActiveTab] = useState<'OFFERS' | 'APPLY'>('OFFERS')
-  const [countryFilter, setCountryFilter] = useState<'ALL' | 'BRA' | 'ESP' | 'ENG'>('ALL')
+  const [countryFilter, setCountryFilter] = useState<string>('ALL')
   const [clubSearch, setClubSearch] = useState('')
   const [dismissedOffers, setDismissedOffers] = useState<Set<string>>(new Set())
   const [rejectedMap, setRejectedMap] = useState<Record<string, string>>({})
@@ -508,20 +508,25 @@ export function JobsBoard({
       {activeTab === 'APPLY' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {[
                 { code: 'ALL', label: `Todos (${clubs.length})` },
                 { code: 'BRA', label: 'Brasil' },
                 { code: 'ESP', label: 'Espanha' },
                 { code: 'ENG', label: 'Inglaterra' },
+                { code: 'ITA', label: 'Itália' },
+                { code: 'GER', label: 'Alemanha' },
+                { code: 'FRA', label: 'França' },
+                { code: 'POR', label: 'Portugal' },
+                { code: 'ARG', label: 'Argentina' },
               ].map((f) => (
                 <Button
                   key={f.code}
                   type="button"
                   size="sm"
                   variant={countryFilter === f.code ? 'default' : 'outline'}
-                  onClick={() => setCountryFilter(f.code as any)}
-                  className="gap-1.5"
+                  onClick={() => setCountryFilter(f.code)}
+                  className="gap-1.5 text-xs h-8"
                 >
                   {f.code !== 'ALL' && <CountryFlag code={f.code} className="w-4 h-3" />}
                   {f.label}

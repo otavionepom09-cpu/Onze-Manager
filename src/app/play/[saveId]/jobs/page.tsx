@@ -35,7 +35,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
   const currentClubRep = Number(currentClubObj?.reputation || 70)
   const currentSalaryEur = estimateMonthlySalaryEur(currentClubRep)
 
-  const [{ data: braClubs }, { data: espClubs }, { data: engClubs }, { data: myClubStatus }, { count: playedMatchesCount }] = await Promise.all([
+  const [{ data: allSaveClubs }, { data: myClubStatus }, { count: playedMatchesCount }] = await Promise.all([
     supabase
       .from('save_clubs')
       .select(`
@@ -52,44 +52,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
         )
       `)
       .eq('save_id', saveId)
-      .eq('clubs.countries.code', 'BRA')
-      .limit(150),
-    supabase
-      .from('save_clubs')
-      .select(`
-        club_id,
-        finance_balance,
-        stadium_capacity,
-        clubs!inner(
-          id,
-          name,
-          short_name,
-          reputation,
-          countries!inner(name, code),
-          competitions:default_competition_id(name)
-        )
-      `)
-      .eq('save_id', saveId)
-      .eq('clubs.countries.code', 'ESP')
-      .limit(150),
-    supabase
-      .from('save_clubs')
-      .select(`
-        club_id,
-        finance_balance,
-        stadium_capacity,
-        clubs!inner(
-          id,
-          name,
-          short_name,
-          reputation,
-          countries!inner(name, code),
-          competitions:default_competition_id(name)
-        )
-      `)
-      .eq('save_id', saveId)
-      .eq('clubs.countries.code', 'ENG')
-      .limit(150),
+      .limit(450),
     supabase
       .from('save_clubs')
       .select('board_confidence, fan_confidence, finance_balance')
@@ -104,7 +67,7 @@ export default async function JobsPage({ params }: { params: Promise<{ saveId: s
       .or(`home_team_id.eq.${manager.club_id},away_team_id.eq.${manager.club_id}`),
   ])
 
-  const clubRows = [...(braClubs || []), ...(espClubs || []), ...(engClubs || [])]
+  const clubRows = allSaveClubs || []
   const boardConfidence = Number((myClubStatus as any)?.board_confidence ?? 72)
   const fanConfidence = Number((myClubStatus as any)?.fan_confidence ?? 72)
 

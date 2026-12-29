@@ -24,7 +24,7 @@ export default async function NewSavePage({
     supabase
       .from('competitions')
       .select('id, country_id, name, slug, type, scope, tier, reputation, is_playable')
-      .eq('is_playable', true)
+      .eq('scope', 'NATIONAL')
       .order('tier', { ascending: true, nullsFirst: false })
       .order('name'),
     supabase

@@ -67,10 +67,11 @@ export async function processAutomaticDrawsAndStages(
     const countryObj: any = Array.isArray(club.countries) ? club.countries[0] : club.countries
     const countryCode = countryObj?.code || 'BRA'
     const isBra = countryCode === 'BRA'
+    const isConmebol = ['BRA', 'ARG', 'COL', 'URU', 'CHI'].includes(countryCode)
     const sched = getOfficialDrawSchedule(seasonYear, countryCode)
 
-    const mainContId = isBra ? LIBERTADORES_COMP_ID : CHAMPIONS_COMP_ID
-    const secSlug = isBra ? 'conmebol-sul-americana' : 'uefa-europa-league'
+    const mainContId = isConmebol ? LIBERTADORES_COMP_ID : CHAMPIONS_COMP_ID
+    const secSlug = isConmebol ? 'conmebol-sul-americana' : 'uefa-europa-league'
 
     const [{ data: natCup }, { data: secComp }, { data: seasonCupMatches }] = await Promise.all([
       supabase
@@ -119,7 +120,7 @@ export async function processAutomaticDrawsAndStages(
 
     // 4. PRÉ-LIBERTADORES / PLAY-OFFS DA CHAMPIONS (05/02)
     if (currentDate >= sched.prelimContinentalDrawDate && !byComp.has(mainContId)) {
-      const regionCodes = isBra
+      const regionCodes = isConmebol
         ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
         : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
       const { data: regionClubs } = await supabase
@@ -179,7 +180,7 @@ export async function processAutomaticDrawsAndStages(
         }
       }
       const used = new Set([...winners, ...losers])
-      const regionCodes = isBra
+      const regionCodes = isConmebol
         ? ['BRA', 'ARG', 'COL', 'URU', 'CHI']
         : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED']
       const { data: topClubs } = await supabase

@@ -248,7 +248,20 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [isPending, startTransition] = useTransition()
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const playableCountries = useMemo(() => countries.filter((c) => c.is_playable), [countries])
+  const playableCountries = useMemo(() => {
+    const withLeagues = countries.filter((c) =>
+      divisions.some((d) => d.country_id === c.id && d.clubCount > 0)
+    )
+    const priority = ['BRA', 'ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'ARG', 'MEX', 'USA', 'KSA', 'COL', 'URU', 'CHI', 'JPN']
+    return [...withLeagues].sort((a, b) => {
+      const ia = priority.indexOf(a.code)
+      const ib = priority.indexOf(b.code)
+      if (ia !== -1 && ib !== -1) return ia - ib
+      if (ia !== -1) return -1
+      if (ib !== -1) return 1
+      return b.reputation - a.reputation
+    })
+  }, [countries, divisions])
   const defaultBrazil = playableCountries.find((c) => c.code === 'BRA')?.id || playableCountries[0]?.id || ''
   const presetCountryId = activeChallenge?.countryCode
     ? playableCountries.find((c) => c.code === activeChallenge.countryCode)?.id || ''
@@ -552,12 +565,12 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
         {step === 1 && (
           <>
             <CardHeader>
-              <CardTitle>Etapa 1 — Escolha o País</CardTitle>
+              <CardTitle>Etapa 1 — Escolha o País ({playableCountries.length} países disponíveis)</CardTitle>
               <CardDescription>
-                Selecione o país onde deseja iniciar sua trajetória (todas as divisões e elencos reais).
+                Selecione qualquer um dos 16 países do universo para iniciar sua trajetória com clubes e atletas reais.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-3">
+            <CardContent className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 max-h-[58vh] overflow-y-auto pr-1">
               {playableCountries.map((country) => {
                 const active = selectedCountryId === country.id
                 const countryDivs = divisions.filter((d) => d.country_id === country.id)

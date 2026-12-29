@@ -7,6 +7,7 @@ import { formatDateBR, formatMoneyFromEUR, getClubCurrency, EUR_TO_BRL_RATE } fr
 import { FinancesChart } from './FinancesChart'
 import { FacilitiesAndSponsorPanel } from './FacilitiesAndSponsorPanel'
 import { BankLoanPanel, type BankLoanRow } from './BankLoanPanel'
+import { StadiumSocioPanel } from './StadiumSocioPanel'
 import { payOverdueWagesAction } from './actions'
 import { Button } from '@/components/ui/button'
 
@@ -151,6 +152,15 @@ export default async function FinancesPage({ params }: { params: Promise<{ saveI
         transferBanLevel={Number((clubState as any)?.transfer_ban_level || 0)}
         forcedRelegation={Boolean((clubState as any)?.forced_relegation)}
         loans={(bankLoans || []) as BankLoanRow[]}
+      />
+
+      <StadiumSocioPanel
+        saveId={saveId}
+        currency={userCurrency}
+        currentSeason={save.current_season || 2026}
+        ticketTier={((clubState as any)?.ticket_tier || 'STANDARD') as any}
+        socioMembers={Number((clubState as any)?.socio_members ?? 15000)}
+        lastSocioCampaignSeason={(clubState as any)?.last_socio_campaign_season || null}
       />
 
       <FacilitiesAndSponsorPanel

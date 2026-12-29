@@ -89,3 +89,41 @@ export async function payOverdueWagesAction(saveId: string) {
   await supabase.rpc('pay_overdue_wages', { p_save_id: saveId })
   revalidatePath(`/play/${saveId}`, 'layout')
 }
+
+export async function updateTicketPolicyAction(
+  saveId: string,
+  tier: 'POPULAR' | 'STANDARD' | 'PREMIUM'
+) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('update_ticket_policy', {
+      p_save_id: saveId,
+      p_ticket_tier: tier,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao atualizar política de ingressos.' }
+  }
+}
+
+export async function launchSocioCampaignAction(saveId: string) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('launch_socio_campaign', { p_save_id: saveId })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return {
+      success: true,
+      newMembers: Number(data?.new_members || 0),
+      netRevenue: Number(data?.net_revenue || 0),
+    }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro ao lançar campanha de Sócio-Torcedor.' }
+  }
+}

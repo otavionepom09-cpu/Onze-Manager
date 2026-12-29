@@ -12,8 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Eye, FileSignature, MessageSquare, Save } from 'lucide-react'
-import { renewPlayerContract, talkToPlayer, updateSquadStatus } from './actions'
+import { ArrowLeftRight, Eye, FileSignature, HeartPulse, MessageSquare, Save } from 'lucide-react'
+import { medicalTreatmentAction, renewPlayerContract, talkToPlayer, updateSquadStatus } from './actions'
 import {
   ATTRIBUTE_GROUPS,
   ATTRIBUTE_LABELS_PT,
@@ -86,6 +86,17 @@ export function SquadManager({
   const [talking, setTalking] = useState(false)
   const [talkReply, setTalkReply] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null)
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [compareA, setCompareA] = useState<string>(initialPlayers[0]?.player_id || '')
+  const [compareB, setCompareB] = useState<string>(initialPlayers[1]?.player_id || initialPlayers[0]?.player_id || '')
+
+  const handleMedical = async (player: Player, mode: 'INTENSIVE' | 'RUSH_RETURN') => {
+    setTalking(true)
+    const res = await medicalTreatmentAction(saveId, player.player_id, mode)
+    setTalking(false)
+    if (res?.error) setTalkReply(`DM: ${res.error}`)
+    else setTalkReply(`DM: ${res.message}`)
+  }
 
   const handleTalk = async (player: Player, tone: 'PRAISE' | 'DEMAND' | 'ASSURE') => {
     setTalking(true)
@@ -165,15 +176,27 @@ export function SquadManager({
             Gerencie titulares ({startingCount}/11), banco ({benchCount}/7) e consulte os atributos 1–20.
           </p>
         </div>
-        <Button
-          onClick={handleSave}
-          disabled={isSaving || startingCount !== 11}
-          size="lg"
-          className="gap-2 font-bold shadow-lg shadow-primary/20"
-        >
-          <Save className="h-5 w-5" />
-          {isSaving ? 'Salvando...' : 'Salvar Escalação'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => setCompareOpen(true)}
+            className="gap-2 font-bold"
+          >
+            <ArrowLeftRight className="h-4 w-4 text-primary" />
+            Comparar Atletas
+          </Button>
+          <Button
+            onClick={handleSave}
+            disabled={isSaving || startingCount !== 11}
+            size="lg"
+            className="gap-2 font-bold shadow-lg shadow-primary/20"
+          >
+            <Save className="h-5 w-5" />
+            {isSaving ? 'Salvando...' : 'Salvar Escalação'}
+          </Button>
+        </div>
       </div>
 
       {startingCount !== 11 && (
@@ -355,6 +378,17 @@ export function SquadManager({
                   >
                     Garantir Vaga
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={talking}
+                    onClick={() => handleMedical(selectedPlayer, 'INTENSIVE')}
+                    className="gap-1 text-xs"
+                  >
+                    <HeartPulse className="h-3.5 w-3.5 text-rose-400" />
+                    DM Intensivo
+                  </Button>
                 </div>
                 <Button
                   type="button"
@@ -435,6 +469,79 @@ export function SquadManager({
               )}
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Comparador de Jogadores (Scout Pro) */}
+      <Dialog open={compareOpen} onOpenChange={setCompareOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ArrowLeftRight className="h-5 w-5 text-primary" />
+              Comparador de Atletas (Scout Pro)
+            </DialogTitle>
+            <DialogDescription>
+              Compare atributos-chave (1–20), Overall, Potencial e Valor lado a lado.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-2 gap-3">
+            <select
+              value={compareA}
+              onChange={(e) => setCompareA(e.target.value)}
+              className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+            >
+              {players.map((p) => (
+                <option key={p.player_id} value={p.player_id}>
+                  [{p.players.position}] {p.players.first_name} {p.players.last_name} ({p.current_overall || p.players.overall})
+                </option>
+              ))}
+            </select>
+            <select
+              value={compareB}
+              onChange={(e) => setCompareB(e.target.value)}
+              className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+            >
+              {players.map((p) => (
+                <option key={p.player_id} value={p.player_id}>
+                  [{p.players.position}] {p.players.first_name} {p.players.last_name} ({p.current_overall || p.players.overall})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {(() => {
+            const pA = players.find((p) => p.player_id === compareA)
+            const pB = players.find((p) => p.player_id === compareB)
+            if (!pA || !pB) return null
+            const aA: any = Array.isArray(pA.players.player_attributes)
+              ? pA.players.player_attributes[0]
+              : pA.players.player_attributes
+            const aB: any = Array.isArray(pB.players.player_attributes)
+              ? pB.players.player_attributes[0]
+              : pB.players.player_attributes
+            const avg = (obj: any, keys: string[]) =>
+              obj ? Math.round((keys.reduce((s, k) => s + Number(obj[k] ?? 10), 0) / keys.length) * 10) / 10 : 10
+            const rows = [
+              { label: 'Overall', vA: pA.current_overall || pA.players.overall, vB: pB.current_overall || pB.players.overall },
+              { label: 'Potencial', vA: pA.players.potential, vB: pB.players.potential },
+              { label: 'Ataque / Finalização', vA: avg(aA, ['finishing', 'composure', 'anticipation']), vB: avg(aB, ['finishing', 'composure', 'anticipation']) },
+              { label: 'Passe / Técnica', vA: avg(aA, ['short_passing', 'technique', 'first_touch']), vB: avg(aB, ['short_passing', 'technique', 'first_touch']) },
+              { label: 'Defesa / Marcação', vA: avg(aA, ['marking', 'tackling', 'positioning']), vB: avg(aB, ['marking', 'tackling', 'positioning']) },
+              { label: 'Velocidade / Físico', vA: avg(aA, ['pace', 'acceleration', 'stamina', 'strength']), vB: avg(aB, ['pace', 'acceleration', 'stamina', 'strength']) },
+            ]
+            return (
+              <div className="space-y-2.5 pt-2">
+                {rows.map((r) => (
+                  <div key={r.label} className="grid grid-cols-3 items-center text-xs p-2 rounded-lg bg-muted/30">
+                    <span className={`font-black text-left ${r.vA > r.vB ? 'text-emerald-400' : ''}`}>{r.vA}</span>
+                    <span className="text-center text-muted-foreground font-medium">{r.label}</span>
+                    <span className={`font-black text-right ${r.vB > r.vA ? 'text-emerald-400' : ''}`}>{r.vB}</span>
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
         </DialogContent>
       </Dialog>
     </div>

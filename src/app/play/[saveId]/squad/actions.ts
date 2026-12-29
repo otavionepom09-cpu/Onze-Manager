@@ -173,3 +173,24 @@ export async function talkToPlayer(
     return { error: err?.message || 'Erro ao conversar com o atleta.' }
   }
 }
+
+export async function medicalTreatmentAction(
+  saveId: string,
+  playerId: string,
+  mode: 'INTENSIVE' | 'RUSH_RETURN'
+) {
+  try {
+    const { supabase } = await requireAuthenticatedUser()
+    const { data, error } = await supabase.rpc('medical_treatment_action', {
+      p_save_id: saveId,
+      p_player_id: playerId,
+      p_mode: mode,
+    })
+    if (error) return { error: error.message }
+    if (data?.error) return { error: data.error as string }
+    revalidatePath(`/play/${saveId}`, 'layout')
+    return { success: true, message: data?.message as string }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro no tratamento médico.' }
+  }
+}

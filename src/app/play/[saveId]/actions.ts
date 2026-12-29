@@ -923,3 +923,24 @@ export async function generateSeasonAwardsAction(saveId: string) {
   await supabase.rpc('generate_season_awards', { p_save_id: saveId })
   revalidatePath(`/play/${saveId}`, 'layout')
 }
+
+export async function startSuperCupAction(saveId: string) {
+  if (!uuidSchema.safeParse(saveId).success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('start_super_cup', { p_save_id: saveId })
+  revalidatePath(`/play/${saveId}`, 'layout')
+}
+
+export async function startIntercontinentalCupAction(saveId: string) {
+  if (!uuidSchema.safeParse(saveId).success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('start_intercontinental_cup', { p_save_id: saveId })
+  revalidatePath(`/play/${saveId}`, 'layout')
+}
+
+export async function startSuperClubWorldCupAction(saveId: string) {
+  if (!uuidSchema.safeParse(saveId).success) return
+  const { supabase } = await requireAuthenticatedUser()
+  await supabase.rpc('start_super_club_world_cup', { p_save_id: saveId })
+  revalidatePath(`/play/${saveId}`, 'layout')
+}

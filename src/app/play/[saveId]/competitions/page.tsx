@@ -5,14 +5,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Flame, Footprints, Globe2, Play, Swords, Trophy } from 'lucide-react'
+import { Crown, Flame, Footprints, Globe2, Play, Sparkles, Swords, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { formatDateBR } from '@/lib/formatters'
 import {
   advanceCupStageAction,
   startContinentalCupAction,
+  startIntercontinentalCupAction,
   startNationalCupAction,
   startStateChampionshipAction,
+  startSuperClubWorldCupAction,
+  startSuperCupAction,
 } from '../actions'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
@@ -100,11 +103,24 @@ export default async function CompetitionsPage({
   ])
 
   const stateCompId = '99999999-9999-4999-a999-000000000003'
-  const [{ data: cupMatches }, { data: continentalMatches }, { data: stateMatches }] = await Promise.all([
+  const superCupCompId = '99999999-9999-4999-a999-000000000004'
+  const intercontinentalCompId = '99999999-9999-4999-a999-000000000005'
+  const superWorldCupCompId = '99999999-9999-4999-a999-000000000006'
+  const matchSelect =
+    'id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)'
+
+  const [
+    { data: cupMatches },
+    { data: continentalMatches },
+    { data: stateMatches },
+    { data: superCupMatches },
+    { data: intercontinentalMatches },
+    { data: superWorldCupMatches },
+  ] = await Promise.all([
     nationalCup
       ? supabase
           .from('save_matches')
-          .select('id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+          .select(matchSelect)
           .eq('save_id', saveId)
           .eq('competition_id', nationalCup.id)
           .eq('season_year', currentSeason)
@@ -112,7 +128,7 @@ export default async function CompetitionsPage({
       : Promise.resolve({ data: [] }),
     supabase
       .from('save_matches')
-      .select('id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+      .select(matchSelect)
       .eq('save_id', saveId)
       .eq('competition_id', continentalCompId)
       .eq('season_year', currentSeason)
@@ -120,12 +136,33 @@ export default async function CompetitionsPage({
     userCountryCode === 'BRA'
       ? supabase
           .from('save_matches')
-          .select('id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name)')
+          .select(matchSelect)
           .eq('save_id', saveId)
           .eq('competition_id', stateCompId)
           .eq('season_year', currentSeason)
           .order('match_date', { ascending: true })
       : Promise.resolve({ data: [] }),
+    supabase
+      .from('save_matches')
+      .select(matchSelect)
+      .eq('save_id', saveId)
+      .eq('competition_id', superCupCompId)
+      .eq('season_year', currentSeason)
+      .order('match_date', { ascending: true }),
+    supabase
+      .from('save_matches')
+      .select(matchSelect)
+      .eq('save_id', saveId)
+      .eq('competition_id', intercontinentalCompId)
+      .eq('season_year', currentSeason)
+      .order('match_date', { ascending: true }),
+    supabase
+      .from('save_matches')
+      .select(matchSelect)
+      .eq('save_id', saveId)
+      .eq('competition_id', superWorldCupCompId)
+      .eq('season_year', currentSeason)
+      .order('match_date', { ascending: true }),
   ])
 
   const STAGE_LABELS: Record<string, string> = {
@@ -134,16 +171,14 @@ export default async function CompetitionsPage({
     SEMI_FINAL: 'Semifinal',
     FINAL: 'FINAL',
   }
-  const canAdvanceNationalCup =
-    Boolean(nationalCup) &&
-    (cupMatches || []).length > 0 &&
-    (cupMatches || []).every((m: any) => m.played)
-  const canAdvanceContinental =
-    (continentalMatches || []).length > 0 &&
-    (continentalMatches || []).every((m: any) => m.played)
-  const canAdvanceState =
-    (stateMatches || []).length > 0 &&
-    (stateMatches || []).every((m: any) => m.played)
+  const canAdvance = (list: any[] | null) =>
+    (list || []).length > 0 && (list || []).every((m: any) => m.played)
+  const canAdvanceNationalCup = Boolean(nationalCup) && canAdvance(cupMatches)
+  const canAdvanceContinental = canAdvance(continentalMatches)
+  const canAdvanceState = canAdvance(stateMatches)
+  const canAdvanceSuperCup = canAdvance(superCupMatches)
+  const canAdvanceIntercontinental = canAdvance(intercontinentalMatches)
+  const canAdvanceSuperWorldCup = canAdvance(superWorldCupMatches)
 
   const clubNameMap = new Map<string, { name: string; short_name?: string | null }>()
   for (const row of (standings || []) as any[]) {
@@ -239,6 +274,15 @@ export default async function CompetitionsPage({
               <Trophy className="h-4 w-4 text-emerald-400" /> Estadual
             </TabsTrigger>
           )}
+          <TabsTrigger value="supercup" className="gap-1.5">
+            <Sparkles className="h-4 w-4 text-sky-400" /> Supercopa
+          </TabsTrigger>
+          <TabsTrigger value="intercontinental" className="gap-1.5">
+            <Globe2 className="h-4 w-4 text-indigo-400" /> Intercontinental
+          </TabsTrigger>
+          <TabsTrigger value="superworldcup" className="gap-1.5 font-bold text-amber-300">
+            <Crown className="h-4 w-4 text-amber-400" /> Super Mundial
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="standings">
@@ -600,6 +644,121 @@ export default async function CompetitionsPage({
             </Card>
           </TabsContent>
         )}
+
+        {[
+          {
+            value: 'supercup',
+            title: `Supercopa Nacional — ${currentSeason}`,
+            desc: 'Decisão em jogo único entre campeões nacionais (€ 2,5M ao campeão)',
+            matches: superCupMatches,
+            canAdv: canAdvanceSuperCup,
+            compId: superCupCompId,
+            startAction: startSuperCupAction.bind(null, saveId),
+            startLabel: 'Agendar Final da Supercopa',
+            border: 'border-sky-500/25',
+            btnClass: '',
+          },
+          {
+            value: 'intercontinental',
+            title: `Copa Intercontinental da FIFA — ${currentSeason}`,
+            desc: 'Antigo Mundial de Clubes anual: campeões continentais em Semifinal e Final (€ 15M)',
+            matches: intercontinentalMatches,
+            canAdv: canAdvanceIntercontinental,
+            compId: intercontinentalCompId,
+            startAction: startIntercontinentalCupAction.bind(null, saveId),
+            startLabel: 'Sortear Copa Intercontinental',
+            border: 'border-indigo-500/25',
+            btnClass: '',
+          },
+          {
+            value: 'superworldcup',
+            title: `Super Mundial de Clubes da FIFA — ${currentSeason}`,
+            desc: 'O MAIOR TORNEIO DE CLUBES DA HISTÓRIA — 16 potências mundiais reais valendo € 40M e a taça suprema!',
+            matches: superWorldCupMatches,
+            canAdv: canAdvanceSuperWorldCup,
+            compId: superWorldCupCompId,
+            startAction: startSuperClubWorldCupAction.bind(null, saveId),
+            startLabel: 'Sortear Super Mundial da FIFA',
+            border: 'border-amber-400/50 bg-gradient-to-br from-card/60 via-card/40 to-amber-500/10',
+            btnClass: 'bg-amber-500 hover:bg-amber-400 text-black',
+          },
+        ].map((tab) => (
+          <TabsContent key={tab.value} value={tab.value}>
+            <Card className={`bg-card/40 ${tab.border}`}>
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    {tab.value === 'superworldcup' && <Crown className="h-5 w-5 text-amber-400" />}
+                    {tab.title}
+                  </CardTitle>
+                  <CardDescription>{tab.desc}</CardDescription>
+                </div>
+                {(!tab.matches || tab.matches.length === 0) && (
+                  <form action={tab.startAction}>
+                    <Button type="submit" size="sm" className={`font-bold gap-1.5 ${tab.btnClass}`}>
+                      <Trophy className="h-4 w-4" /> {tab.startLabel}
+                    </Button>
+                  </form>
+                )}
+                {tab.canAdv && (
+                  <form action={advanceCupStageAction.bind(null, saveId, tab.compId)}>
+                    <Button type="submit" size="sm" className={`font-bold gap-1.5 ${tab.btnClass}`}>
+                      <Trophy className="h-4 w-4" /> Avançar Fase / Coroar Campeão
+                    </Button>
+                  </form>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {!tab.matches || tab.matches.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-8 text-center">
+                    Esta competição ainda não foi iniciada nesta temporada. Clique no botão acima para sortear os confrontos!
+                  </p>
+                ) : (
+                  tab.matches.map((m: any) => {
+                    const h = unwrapOne(m.home_team)
+                    const a = unwrapOne(m.away_team)
+                    const isUser = m.home_team_id === userClubId || m.away_team_id === userClubId
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex items-center justify-between gap-2 p-3 rounded-lg border text-sm ${
+                          isUser ? 'border-amber-400/60 bg-amber-500/10' : 'border-border bg-background/40'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 flex-wrap font-semibold">
+                          <Badge variant="outline" className="text-[10px]">
+                            {STAGE_LABELS[m.stage] || m.stage}
+                          </Badge>
+                          <ClubCrest name={h?.name || 'Casa'} shortName={h?.short_name} size={22} />
+                          <span>{h?.name}</span>
+                          {m.played ? (
+                            <Badge variant="secondary" className="font-black">
+                              {m.home_score} × {m.away_score}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">vs</span>
+                          )}
+                          <ClubCrest name={a?.name || 'Fora'} shortName={a?.short_name} size={22} />
+                          <span>{a?.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {!m.played && isUser && (
+                            <Link href={`/play/${saveId}/match/${m.id}`}>
+                              <Button size="sm" className="h-7 gap-1 text-xs font-bold">
+                                <Play className="h-3 w-3" /> Jogar
+                              </Button>
+                            </Link>
+                          )}
+                          <Badge variant="outline">{formatDateBR(m.match_date)}</Badge>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        ))}
       </Tabs>
     </main>
   )

@@ -1,13 +1,17 @@
 import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Activity, Forward, Play } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Trophy, Calendar as CalendarIcon, Users, Euro, Shield, Forward, Play, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { advanceCalendar, advanceToNextMatch } from './actions'
 import { ActionSubmitButton } from '@/components/layout/ActionSubmitButton'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
 import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
 import { getClubTheme } from '@/lib/constants/clubColors'
+import { getLeagueRuleSet, getZoneForPosition } from '@/lib/constants/leagueRules'
+import { getStateChampionshipRule } from '@/lib/constants/stateChampionships'
 import Link from 'next/link'
 
 import { formatDateBR, formatMoneyFromEUR, getClubCurrency } from '@/lib/formatters'
@@ -33,7 +37,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
       name,
       current_date,
       current_season,
-      managers(id, name, avatar_key, club_id, clubs(default_competition_id, countries(code)))
+      managers(id, name, avatar_key, club_id, clubs(country_id, state_code, default_competition_id, countries(code), league:competitions!default_competition_id(id, name, slug, tier)))
     `)
     .eq('id', saveId)
     .eq('user_id', user.id)
@@ -45,15 +49,20 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
 
   const manager: any = save.managers[0]
   const userClubId = manager.club_id
-  const userCompId = manager.clubs?.default_competition_id
-  const userCountryCode = unwrap(unwrap(manager.clubs)?.countries)?.code
+  const userClubInfo = unwrap(manager.clubs) as any
+  const userCompId = userClubInfo?.default_competition_id
+  const userCountryId = userClubInfo?.country_id
+  const userCountryCode = unwrap(userClubInfo?.countries)?.code || 'BRA'
+  const userStateCode = userClubInfo?.state_code || 'SP'
+  const userLeagueMeta = unwrap(userClubInfo?.league) as any
   const userCurrency = getClubCurrency(userCountryCode)
   const currentSeason = save.current_season || 2026
+  const stateRule = getStateChampionshipRule(userStateCode)
 
   // Executa todas as consultas do dashboard em PARALELO e filtra a tabela pela liga do clube!
   const standingsQuery = supabase
     .from('save_competition_teams')
-    .select('club_id, points, played, won, drawn, lost, goals_for, goals_against, clubs(name)')
+    .select('club_id, points, played, won, drawn, lost, goals_for, goals_against, clubs(name, short_name)')
     .eq('save_id', saveId)
     .eq('season_year', currentSeason)
     .order('points', { ascending: false })
@@ -71,6 +80,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
     { data: standings },
     { data: nextMatch },
     { data: lastMatch },
+    { data: clubSeasonMatches },
+    { data: nationalCupMeta },
   ] = await Promise.all([
     supabase
       .from('save_clubs')
@@ -102,6 +113,23 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
       .order('match_date', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from('save_matches')
+      .select('competition_id, stage, played, competitions(id, name, slug)')
+      .eq('save_id', saveId)
+      .eq('season_year', currentSeason)
+      .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`),
+    userCountryId
+      ? supabase
+          .from('competitions')
+          .select('id, name, slug')
+          .eq('country_id', userCountryId)
+          .eq('type', 'CUP')
+          .eq('scope', 'NATIONAL')
+          .order('reputation', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ])
 
   const clubMeta = unwrap(clubData?.clubs)
@@ -120,6 +148,95 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
   const squadOverall = players.length > 0 
     ? Math.round(players.reduce((acc: number, sp: any) => acc + (sp.current_overall ?? sp.players.overall), 0) / players.length)
     : 0
+
+  const totalStandingsTeams = (standings || []).length || 20
+  const leagueName = userLeagueMeta?.name || 'Liga Nacional'
+  const leagueRules = getLeagueRuleSet(
+    leagueName,
+    userCountryCode,
+    userLeagueMeta?.tier,
+    totalStandingsTeams
+  )
+  const userPositionIdx = (standings || []).findIndex((t) => t.club_id === userClubId)
+  const userPosition = userPositionIdx >= 0 ? userPositionIdx + 1 : null
+
+  // Mapeia TODAS as competições que o clube do usuário disputa na temporada
+  const activeCompsMap = new Map<
+    string,
+    { id: string; name: string; slug: string; status: string; href: string }
+  >()
+
+  // 1. Liga Nacional principal
+  activeCompsMap.set(userCompId || 'league', {
+    id: userCompId || 'league',
+    name: leagueName,
+    slug: userLeagueMeta?.slug || leagueName,
+    status: userPosition ? `${userPosition}º colocado` : 'Em andamento',
+    href: `/play/${saveId}/competitions`,
+  })
+
+  // 2. Campeonato Estadual (para clubes brasileiros)
+  const stateCompId = '99999999-9999-4999-a999-000000000003'
+  if (userCountryCode === 'BRA') {
+    const stateMatchCount = (clubSeasonMatches || []).filter((m: any) => m.competition_id === stateCompId).length
+    activeCompsMap.set(stateCompId, {
+      id: stateCompId,
+      name: stateRule.name,
+      slug: stateRule.trophySlug,
+      status: stateMatchCount > 0 ? 'Chaveamento ativo' : 'Jan–Mar',
+      href: `/play/${saveId}/competitions`,
+    })
+  }
+
+  // 3. Copa Nacional (Copa do Brasil / Copa del Rey / FA Cup)
+  if (nationalCupMeta?.id) {
+    const cupMatchCount = (clubSeasonMatches || []).filter((m: any) => m.competition_id === nationalCupMeta.id).length
+    activeCompsMap.set(nationalCupMeta.id, {
+      id: nationalCupMeta.id,
+      name: nationalCupMeta.name,
+      slug: nationalCupMeta.slug || nationalCupMeta.name,
+      status: cupMatchCount > 0 ? 'Em disputa' : 'Disponível p/ sorteio',
+      href: `/play/${saveId}/competitions`,
+    })
+  }
+
+  // 4. Todas as outras competições em que o clube já tem jogos nesta temporada (Libertadores, Pré, Sul-Americana, Champions, Supercopa, Intercontinental, Super Mundial)
+  const STAGE_NAMES: Record<string, string> = {
+    PRELIMINARY: 'Fase Preliminar',
+    ROUND_OF_16: 'Oitavas de Final',
+    QUARTER_FINAL: 'Quartas de Final',
+    SEMI_FINAL: 'Semifinal',
+    FINAL: 'FINAL',
+  }
+  for (const m of (clubSeasonMatches || []) as any[]) {
+    if (!m.competition_id || activeCompsMap.has(m.competition_id)) continue
+    const cMeta = unwrap(m.competitions) as any
+    if (!cMeta) continue
+    activeCompsMap.set(m.competition_id, {
+      id: m.competition_id,
+      name: cMeta.name,
+      slug: cMeta.slug || cMeta.name,
+      status: STAGE_NAMES[m.stage] || 'Em disputa',
+      href: `/play/${saveId}/competitions`,
+    })
+  }
+
+  // 5. Mostra também o principal torneio continental do país como atalho se ainda não sorteado
+  const mainContId =
+    userCountryCode === 'BRA'
+      ? '99999999-9999-4999-a999-000000000001'
+      : '99999999-9999-4999-a999-000000000002'
+  if (!activeCompsMap.has(mainContId) && (userLeagueMeta?.tier || 1) === 1) {
+    activeCompsMap.set(mainContId, {
+      id: mainContId,
+      name: userCountryCode === 'BRA' ? 'Copa Libertadores / Pré' : 'UEFA Champions League',
+      slug: userCountryCode === 'BRA' ? 'conmebol-libertadores' : 'uefa-champions-league',
+      status: 'Pronto p/ sorteio',
+      href: `/play/${saveId}/competitions`,
+    })
+  }
+
+  const clubCompetitions = Array.from(activeCompsMap.values())
 
   return (
     <main className="flex-1 overflow-auto flex flex-col bg-background/95">
@@ -220,51 +337,156 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
             </div>
           </div>
 
+          {/* Competições em que o seu clube está participando */}
+          <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Trophy className="h-4 w-4 text-primary" />
+                  Competições do {clubName} ({currentSeason})
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Acesso rápido aos torneios que seu clube disputa nesta temporada
+                </CardDescription>
+              </div>
+              <Link href={`/play/${saveId}/competitions`}>
+                <Button variant="ghost" size="sm" className="gap-1 text-xs text-primary font-bold">
+                  Ver todas as ligas e artilharia <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {clubCompetitions.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={c.href}
+                    className="flex items-center gap-3 p-3 rounded-xl border border-border/70 bg-background/50 hover:border-primary/50 hover:bg-primary/5 transition-all"
+                  >
+                    <TrophyIllustration slug={c.slug} name={c.name} className="w-11 h-11 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs sm:text-sm truncate">{c.name}</div>
+                      <Badge variant="outline" className="mt-1 text-[10px] py-0 px-1.5 text-primary border-primary/40">
+                        {c.status}
+                      </Badge>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-            {/* Classification Table */}
-            <Card className="col-span-4">
-              <CardHeader>
-                <CardTitle>Classificação - Campeonato Brasileiro</CardTitle>
+            {/* Classification Table — idêntica à de Competições com zonas coloridas e legenda oficial */}
+            <Card className="lg:col-span-4 bg-card/40 border-border">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <div>
+                  <CardTitle className="text-lg">Classificação — {leagueName}</CardTitle>
+                  <CardDescription className="text-xs">
+                    Temporada {currentSeason} • Zonas oficiais
+                  </CardDescription>
+                </div>
+                <Link href={`/play/${saveId}/competitions`}>
+                  <Button variant="outline" size="sm" className="text-xs h-8">
+                    Detalhes
+                  </Button>
+                </Link>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 <div className="relative w-full overflow-auto">
                   <table className="w-full caption-bottom text-sm">
                     <thead className="[&_tr]:border-b">
-                      <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
-                        <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Pos</th>
-                        <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Clube</th>
-                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">Pts</th>
-                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">J</th>
-                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">V</th>
-                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">E</th>
-                        <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground">D</th>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="h-10 px-2.5 text-left w-14">#</th>
+                        <th className="h-10 px-2.5 text-left">Clube</th>
+                        <th className="h-10 px-2 text-center hidden sm:table-cell">Zona</th>
+                        <th className="h-10 px-2 text-center">Pts</th>
+                        <th className="h-10 px-2 text-center">J</th>
+                        <th className="h-10 px-2 text-center">V</th>
+                        <th className="h-10 px-2 text-center">E</th>
+                        <th className="h-10 px-2 text-center">D</th>
+                        <th className="h-10 px-2 text-center">SG</th>
                       </tr>
                     </thead>
                     <tbody className="[&_tr:last-child]:border-0">
-                      {standings?.map((team, idx) => (
-                        <tr key={team.club_id} className={`border-b transition-colors hover:bg-muted/50 ${team.club_id === userClubId ? 'bg-primary/5 font-semibold' : ''}`}>
-                          <td className="p-4 align-middle">{idx + 1}</td>
-                          <td className="p-4 align-middle">
-                            <div className="flex items-center gap-2.5">
-                              <ClubCrest name={unwrap(team.clubs)?.name || 'Clube'} size={24} />
-                              <span>{unwrap(team.clubs)?.name}</span>
-                            </div>
-                          </td>
-                          <td className="p-4 align-middle text-center">{team.points}</td>
-                          <td className="p-4 align-middle text-center">{team.played}</td>
-                          <td className="p-4 align-middle text-center">{team.won}</td>
-                          <td className="p-4 align-middle text-center">{team.drawn}</td>
-                          <td className="p-4 align-middle text-center">{team.lost}</td>
-                        </tr>
-                      ))}
+                      {standings?.map((team: any, idx: number) => {
+                        const pos = idx + 1
+                        const club = unwrap(team.clubs) as any
+                        const zone = getZoneForPosition(pos, totalStandingsTeams, leagueRules)
+                        const isUser = team.club_id === userClubId
+                        return (
+                          <tr
+                            key={team.club_id}
+                            className={`border-b border-border/50 transition-colors ${
+                              isUser ? 'bg-primary/15 font-bold' : zone ? zone.rowClass : ''
+                            }`}
+                          >
+                            <td className="p-0">
+                              <div className="flex items-center gap-2 py-2.5 pr-1">
+                                <span
+                                  className={`w-1.5 h-6 rounded-r-full shrink-0 ${
+                                    zone ? zone.barClass : 'bg-transparent'
+                                  }`}
+                                  title={zone?.label || 'Permanência'}
+                                />
+                                <span className="font-bold tabular-nums text-xs">{pos}º</span>
+                              </div>
+                            </td>
+                            <td className="p-2.5">
+                              <div className="flex items-center gap-2">
+                                <ClubCrest name={club?.name || 'Clube'} shortName={club?.short_name} size={22} />
+                                <span className="truncate">{club?.name}</span>
+                              </div>
+                            </td>
+                            <td className="p-2 text-center hidden sm:table-cell">
+                              {zone ? (
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[10px] font-bold px-1.5 py-0 ${zone.badgeClass}`}
+                                  title={zone.label}
+                                >
+                                  {zone.shortBadge}
+                                </Badge>
+                              ) : (
+                                <span className="text-[11px] text-muted-foreground">—</span>
+                              )}
+                            </td>
+                            <td className="p-2 text-center font-bold text-primary">{team.points}</td>
+                            <td className="p-2 text-center">{team.played}</td>
+                            <td className="p-2 text-center">{team.won}</td>
+                            <td className="p-2 text-center">{team.drawn}</td>
+                            <td className="p-2 text-center">{team.lost}</td>
+                            <td className="p-2 text-center">{team.goals_for - team.goals_against}</td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Legenda Oficial Compacta */}
+                <div className="p-3 rounded-xl border border-border/70 bg-background/50 flex flex-wrap gap-3 text-[11px]">
+                  {leagueRules.zones.map((z) => {
+                    const rangeLabel =
+                      z.from < 0
+                        ? `${Math.max(1, totalStandingsTeams + z.from + 1)}º–${totalStandingsTeams}º`
+                        : z.from === z.to
+                        ? `${z.from}º`
+                        : `${z.from}º–${z.to}º`
+                    return (
+                      <div key={z.id} className="flex items-center gap-1.5">
+                        <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${z.dotClass}`} />
+                        <span className="font-semibold text-foreground">{rangeLabel}:</span>
+                        <span className="text-muted-foreground">{z.label}</span>
+                      </div>
+                    )
+                  })}
                 </div>
               </CardContent>
             </Card>
 
             {/* Matches Context */}
-            <Card className="col-span-3">
+            <Card className="lg:col-span-3">
               <CardHeader>
                 <CardTitle>Agenda</CardTitle>
               </CardHeader>

@@ -378,7 +378,7 @@ export function TacticsBoard({
                     </div>
                     <div className="px-2 py-0.5 rounded bg-black/80 text-white text-[10px] font-semibold whitespace-nowrap max-w-[100px] truncate border border-white/10">
                       <span className="text-primary mr-1">{slot.label}</span>
-                      {player ? player.players.last_name : 'Vazio'}
+                      {player ? (player.players.last_name || player.players.first_name) : 'Vazio'}
                     </div>
                   </button>
                 )
@@ -539,7 +539,7 @@ export function TacticsBoard({
                       <option value="">Automático</option>
                       {players.map((p) => (
                         <option key={p.player_id} value={p.player_id}>
-                          {p.players.last_name} ({p.players.position})
+                          {p.players.last_name || p.players.first_name} ({p.players.position})
                         </option>
                       ))}
                     </select>

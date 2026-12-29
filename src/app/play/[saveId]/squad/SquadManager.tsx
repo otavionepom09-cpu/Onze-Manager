@@ -98,17 +98,14 @@ export function SquadManager({
 
   const handleSave = async () => {
     setIsSaving(true)
-    try {
-      const updates = players.map((p) => ({
-        player_id: p.player_id,
-        status: p.squad_status,
-      }))
-      await updateSquadStatus(saveId, updates)
-      alert('Escalação salva com sucesso!')
-    } catch (e: any) {
-      alert(e?.message || 'Erro ao salvar escalação.')
-    }
+    const updates = players.map((p) => ({
+      player_id: p.player_id,
+      status: p.squad_status,
+    }))
+    const res = await updateSquadStatus(saveId, updates)
     setIsSaving(false)
+    if (res?.error) alert(res.error)
+    else alert('Escalação salva com sucesso!')
   }
 
   const startingCount = players.filter((p) => p.squad_status === 'STARTING').length

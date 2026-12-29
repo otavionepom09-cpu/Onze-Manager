@@ -8,42 +8,69 @@ export async function updateSquadStatus(
   saveId: string,
   updates: { player_id: string; status: string }[]
 ) {
-  const parsed = updateSquadSchema.safeParse({ saveId, updates })
-  if (!parsed.success) {
-    throw new Error(parsed.error.issues[0]?.message || 'Escalação inválida.')
-  }
+  try {
+    const parsed = updateSquadSchema.safeParse({ saveId, updates })
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message || 'Escalação inválida.' }
+    }
 
-  const startersCount = parsed.data.updates.filter((u) => u.status === 'STARTING').length
-  if (startersCount !== 11) {
-    throw new Error(`Você precisa selecionar exatamente 11 titulares (atual: ${startersCount}).`)
-  }
+    const starters = parsed.data.updates.filter((u) => u.status === 'STARTING').map((u) => u.player_id)
+    const bench = parsed.data.updates.filter((u) => u.status === 'BENCH').map((u) => u.player_id)
+    const reserves = parsed.data.updates.filter((u) => u.status === 'RESERVE').map((u) => u.player_id)
 
-  const { supabase, user } = await requireAuthenticatedUser()
-  await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
+    if (starters.length !== 11) {
+      return { error: `Você precisa selecionar exatamente 11 titulares (atual: ${starters.length}).` }
+    }
 
-  const { data: manager } = await supabase
-    .from('managers')
-    .select('club_id')
-    .eq('save_id', parsed.data.saveId)
-    .single()
+    const { supabase, user } = await requireAuthenticatedUser()
+    await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
 
-  if (!manager?.club_id) {
-    throw new Error('Clube do treinador não encontrado.')
-  }
+    const { data: manager } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', parsed.data.saveId)
+      .single()
 
-  await Promise.all(
-    parsed.data.updates.map((update) =>
+    if (!manager?.club_id) {
+      return { error: 'Clube do treinador não encontrado.' }
+    }
+
+    const results = await Promise.all([
       supabase
         .from('save_players')
-        .update({ squad_status: update.status })
+        .update({ squad_status: 'STARTING' })
         .eq('save_id', parsed.data.saveId)
         .eq('club_id', manager.club_id)
-        .eq('player_id', update.player_id)
-    )
-  )
+        .in('player_id', starters),
+      bench.length > 0
+        ? supabase
+            .from('save_players')
+            .update({ squad_status: 'BENCH' })
+            .eq('save_id', parsed.data.saveId)
+            .eq('club_id', manager.club_id)
+            .in('player_id', bench)
+        : Promise.resolve({ error: null }),
+      reserves.length > 0
+        ? supabase
+            .from('save_players')
+            .update({ squad_status: 'RESERVE' })
+            .eq('save_id', parsed.data.saveId)
+            .eq('club_id', manager.club_id)
+            .in('player_id', reserves)
+        : Promise.resolve({ error: null }),
+    ])
 
-  revalidatePath(`/play/${parsed.data.saveId}/squad`)
-  revalidatePath(`/play/${parsed.data.saveId}`)
+    const dbError = results.find((r) => r.error)?.error
+    if (dbError) {
+      return { error: `Erro ao salvar escalação: ${dbError.message}` }
+    }
+
+    revalidatePath(`/play/${parsed.data.saveId}/squad`)
+    revalidatePath(`/play/${parsed.data.saveId}`)
+    return { success: true }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro inesperado ao salvar escalação.' }
+  }
 }
 
 export async function renewPlayerContract(saveId: string, playerId: string) {

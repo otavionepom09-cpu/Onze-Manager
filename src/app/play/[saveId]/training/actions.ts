@@ -12,40 +12,44 @@ const trainingSchema = z.object({
 })
 
 export async function saveTrainingPlan(input: z.infer<typeof trainingSchema>) {
-  const parsed = trainingSchema.safeParse(input)
-  if (!parsed.success) {
-    return { error: 'Configuração de treino inválida.' }
+  try {
+    const parsed = trainingSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: 'Configuração de treino inválida.' }
+    }
+
+    const { supabase, user } = await requireAuthenticatedUser()
+    await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
+
+    const { data: manager } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', parsed.data.saveId)
+      .single()
+
+    if (!manager?.club_id) {
+      return { error: 'Clube não encontrado.' }
+    }
+
+    const { error } = await supabase.from('save_training_plans').upsert(
+      {
+        save_id: parsed.data.saveId,
+        club_id: manager.club_id,
+        collective_focus: parsed.data.collective_focus,
+        intensity: parsed.data.intensity,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'save_id,club_id' }
+    )
+
+    if (error) {
+      console.error('saveTrainingPlan error:', error)
+      return { error: `Erro ao salvar treino (${error.code || 'DB'}): ${error.message}` }
+    }
+
+    revalidatePath(`/play/${parsed.data.saveId}/training`)
+    return { success: true }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro inesperado ao salvar plano de treinamento.' }
   }
-
-  const { supabase, user } = await requireAuthenticatedUser()
-  await assertSaveOwnership(supabase, parsed.data.saveId, user.id)
-
-  const { data: manager } = await supabase
-    .from('managers')
-    .select('club_id')
-    .eq('save_id', parsed.data.saveId)
-    .single()
-
-  if (!manager?.club_id) {
-    return { error: 'Clube não encontrado.' }
-  }
-
-  const { error } = await supabase.from('save_training_plans').upsert(
-    {
-      save_id: parsed.data.saveId,
-      club_id: manager.club_id,
-      collective_focus: parsed.data.collective_focus,
-      intensity: parsed.data.intensity,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'save_id,club_id' }
-  )
-
-  if (error) {
-    console.error('saveTrainingPlan error:', error)
-    return { error: 'Erro ao salvar plano de treinamento.' }
-  }
-
-  revalidatePath(`/play/${parsed.data.saveId}/training`)
-  return { success: true }
 }

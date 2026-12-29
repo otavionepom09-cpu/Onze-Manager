@@ -5,14 +5,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Input } from '@/components/ui/input'
 import {
   AlertTriangle,
   CheckCircle2,
   Flag,
   Globe2,
   HeartPulse,
+  Lock,
   Play,
   RefreshCw,
+  Search,
   Shield,
   Trophy,
   UserPlus,
@@ -22,9 +25,11 @@ import { CountryFlag } from '@/components/domain/CountryFlag'
 import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
 import { ChampionCelebrationModal } from '@/components/domain/ChampionCelebrationModal'
 import {
+  getRealMenSquadForCountry,
   getWomenSquadForCountry,
   NATIONAL_TEAMS,
   NATIONAL_TOURNAMENTS,
+  type Confederation,
   type GenderCategory,
   type NationalTournament,
 } from '@/lib/constants/nationalTeams'
@@ -77,6 +82,9 @@ export function NationalTeamsClient({
   const storageKey = `onze_national_job_${saveId}`
 
   const [genderFilter, setGenderFilter] = useState<GenderCategory>('MEN')
+  const [confedFilter, setConfedFilter] = useState<'ALL' | Confederation>('ALL')
+  const [searchTeam, setSearchTeam] = useState('')
+  const [onlyEligible, setOnlyEligible] = useState(false)
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null)
   const [calledUpIds, setCalledUpIds] = useState<string[]>([])
   const [injuredId, setInjuredId] = useState<string | null>(null)
@@ -118,9 +126,17 @@ export function NationalTeamsClient({
       return getWomenSquadForCountry(activeJob.countryCode)
     }
     const dbPool = menPoolByCountry[activeJob.countryCode] || []
-    if (dbPool.length >= 16) return dbPool
-    // Fallback complementar se o país tiver poucos jogadores com OVR >= 70
-    return dbPool
+    const tmPool = getRealMenSquadForCountry(activeJob.countryCode)
+    // Mescla jogadores reais do banco + dataset Transfermarkt sem duplicar nomes
+    const seen = new Set<string>()
+    const merged: NatPlayer[] = []
+    for (const p of [...tmPool, ...dbPool]) {
+      const key = p.name.toLowerCase().trim()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      merged.push(p)
+    }
+    return merged.sort((a, b) => b.ovr - a.ovr).slice(0, 32)
   }, [activeJob, menPoolByCountry])
 
   // Auto-convoca os 23 melhores quando assume uma seleção
@@ -346,10 +362,10 @@ export function NationalTeamsClient({
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Globe2 className="h-5 w-5 text-primary" />
-                  Convites de Seleções Nacionais
+                  Convites de Seleções Nacionais ({NATIONAL_TEAMS.length} Países FIFA)
                 </CardTitle>
                 <CardDescription>
-                  Escolha entre seleções Masculinas ou Femininas — você mantém seu cargo no {clubName} normalmente.
+                  Sua reputação atual: <strong className="text-primary">{managerRep}</strong>. Comece treinando seleções emergentes (ex: RD Congo, África do Sul, Bolívia, Panamá, Nova Zelândia) ou suba sua reputação para comandar gigantes!
                 </CardDescription>
               </div>
               <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border">
@@ -371,10 +387,55 @@ export function NationalTeamsClient({
                 </Button>
               </div>
             </div>
+
+            {/* Filtros por Confederação + Busca + Reputação */}
+            <div className="flex flex-col md:flex-row gap-3 pt-3">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={searchTeam}
+                  onChange={(e) => setSearchTeam(e.target.value)}
+                  placeholder="Buscar seleção (ex: RD Congo, África do Sul, Brasil...)"
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['ALL', 'CONMEBOL', 'UEFA', 'CAF', 'CONCACAF', 'AFC', 'OFC'] as const).map((cf) => (
+                  <Button
+                    key={cf}
+                    size="sm"
+                    variant={confedFilter === cf ? 'default' : 'outline'}
+                    onClick={() => setConfedFilter(cf)}
+                    className="h-8 text-[11px] font-bold px-2.5"
+                  >
+                    {cf === 'ALL' ? `Todas (${NATIONAL_TEAMS.length})` : cf}
+                  </Button>
+                ))}
+                <Button
+                  size="sm"
+                  variant={onlyEligible ? 'secondary' : 'outline'}
+                  onClick={() => setOnlyEligible((v) => !v)}
+                  className="h-8 text-[11px] font-bold px-2.5"
+                >
+                  {onlyEligible ? '✓ Apenas Convites Disponíveis' : 'Filtrar p/ Minha Reputação'}
+                </Button>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {NATIONAL_TEAMS.map((team) => {
+            {NATIONAL_TEAMS.filter((team) => {
+              if (confedFilter !== 'ALL' && team.confederation !== confedFilter) return false
+              if (searchTeam.trim()) {
+                const q = searchTeam.trim().toLowerCase()
+                if (!team.name.toLowerCase().includes(q) && !team.code.toLowerCase().includes(q)) return false
+              }
+              const reqRep = genderFilter === 'WOMEN' ? Math.max(5, team.minManagerRep - 8) : team.minManagerRep
+              if (onlyEligible && managerRep < reqRep) return false
+              return true
+            }).map((team) => {
               const rep = genderFilter === 'WOMEN' ? team.womenRep : team.menRep
+              const reqRep = genderFilter === 'WOMEN' ? Math.max(5, team.minManagerRep - 8) : team.minManagerRep
+              const canAccept = managerRep >= reqRep
               const isHomeNation = team.code === clubCountryCode
               return (
                 <div
@@ -382,7 +443,9 @@ export function NationalTeamsClient({
                   className={`p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all ${
                     isHomeNation
                       ? 'border-primary/50 bg-primary/10'
-                      : 'border-border bg-background/40 hover:border-primary/40'
+                      : canAccept
+                      ? 'border-border bg-background/40 hover:border-primary/40'
+                      : 'border-border/50 bg-background/20 opacity-80'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -395,19 +458,31 @@ export function NationalTeamsClient({
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>{genderFilter === 'WOMEN' ? 'Futebol Feminino' : 'Futebol Masculino'}</span>
-                    {isHomeNation && (
-                      <Badge variant="outline" className="text-[9px] border-primary/50 text-primary">
-                        Seu País
+                    <span>{genderFilter === 'WOMEN' ? 'Feminino' : 'Masculino'}</span>
+                    {canAccept ? (
+                      <Badge variant="outline" className="text-[9px] border-emerald-500/50 text-emerald-400">
+                        Convite Aberto
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[9px] border-amber-500/40 text-amber-300">
+                        Requer Rep. {reqRep}+
                       </Badge>
                     )}
                   </div>
                   <Button
                     size="sm"
-                    className="w-full font-bold text-xs"
+                    variant={canAccept ? 'default' : 'outline'}
+                    disabled={!canAccept}
+                    className="w-full font-bold text-xs gap-1.5"
                     onClick={() => handleAcceptJob(team.code, genderFilter)}
                   >
-                    Assumir Seleção
+                    {canAccept ? (
+                      'Assumir Seleção'
+                    ) : (
+                      <>
+                        <Lock className="h-3 w-3" /> Requer Rep. {reqRep}+
+                      </>
+                    )}
                   </Button>
                 </div>
               )

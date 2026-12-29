@@ -1,14 +1,18 @@
 /**
- * Catálogo Oficial de Seleções Nacionais (Masculino & Feminino) + Torneios de Seleções 2026.
- * Permite comando simultâneo de Clube + Seleção Nacional.
+ * Catálogo Oficial de 91 Seleções Nacionais FIFA (6 Confederações — Masculino & Feminino)
+ * + Todos os Torneios Internacionais (Copa do Mundo 2026, Copa América, Euro, Nations League,
+ * Copa Africana de Nações, Copa da Ásia, Copa Ouro, Copa da OFC, Confederações e Finalíssima).
  */
 
+import { REAL_MEN_NATIONAL_SQUADS } from './nationalSquadsData'
+
 export type GenderCategory = 'MEN' | 'WOMEN'
+export type Confederation = 'CONMEBOL' | 'UEFA' | 'CAF' | 'CONCACAF' | 'AFC' | 'OFC'
 
 export interface NationalTeamInfo {
   code: string
   name: string
-  confederation: 'CONMEBOL' | 'UEFA' | 'CONCACAF' | 'AFC'
+  confederation: Confederation
   menRep: number
   womenRep: number
   minManagerRep: number
@@ -19,13 +23,13 @@ export interface NationalTournament {
   slug: string
   name: string
   gender: GenderCategory
-  confederation: 'WORLD' | 'CONMEBOL' | 'UEFA'
+  confederation: 'WORLD' | Confederation
   reputation: number
   rounds: ('Oitavas de Final' | 'Quartas de Final' | 'Semifinal' | 'Grande Final')[]
   description: string
 }
 
-export interface WomenStarPlayer {
+export interface NationalStarPlayer {
   id: string
   name: string
   pos: string
@@ -34,25 +38,112 @@ export interface WomenStarPlayer {
 }
 
 export const NATIONAL_TEAMS: NationalTeamInfo[] = [
-  { code: 'BRA', name: 'Brasil', confederation: 'CONMEBOL', menRep: 93, womenRep: 91, minManagerRep: 15 },
-  { code: 'ARG', name: 'Argentina', confederation: 'CONMEBOL', menRep: 95, womenRep: 78, minManagerRep: 20 },
-  { code: 'ESP', name: 'Espanha', confederation: 'UEFA', menRep: 94, womenRep: 96, minManagerRep: 20 },
-  { code: 'ENG', name: 'Inglaterra', confederation: 'UEFA', menRep: 92, womenRep: 93, minManagerRep: 20 },
-  { code: 'FRA', name: 'França', confederation: 'UEFA', menRep: 94, womenRep: 90, minManagerRep: 20 },
-  { code: 'GER', name: 'Alemanha', confederation: 'UEFA', menRep: 90, womenRep: 91, minManagerRep: 18 },
-  { code: 'ITA', name: 'Itália', confederation: 'UEFA', menRep: 87, womenRep: 84, minManagerRep: 15 },
-  { code: 'POR', name: 'Portugal', confederation: 'UEFA', menRep: 90, womenRep: 81, minManagerRep: 18 },
-  { code: 'NED', name: 'Países Baixos', confederation: 'UEFA', menRep: 88, womenRep: 89, minManagerRep: 15 },
-  { code: 'URU', name: 'Uruguai', confederation: 'CONMEBOL', menRep: 86, womenRep: 74, minManagerRep: 12 },
-  { code: 'COL', name: 'Colômbia', confederation: 'CONMEBOL', menRep: 85, womenRep: 85, minManagerRep: 12 },
-  { code: 'CHI', name: 'Chile', confederation: 'CONMEBOL', menRep: 78, womenRep: 76, minManagerRep: 10 },
-  { code: 'USA', name: 'Estados Unidos', confederation: 'CONCACAF', menRep: 82, womenRep: 95, minManagerRep: 12 },
-  { code: 'MEX', name: 'México', confederation: 'CONCACAF', menRep: 81, womenRep: 80, minManagerRep: 10 },
-  { code: 'JPN', name: 'Japão', confederation: 'AFC', menRep: 84, womenRep: 89, minManagerRep: 12 },
-  { code: 'KSA', name: 'Arábia Saudita', confederation: 'AFC', menRep: 76, womenRep: 68, minManagerRep: 10 },
+  // CONMEBOL (10/10)
+  { code: 'ARG', name: 'Argentina', confederation: 'CONMEBOL', menRep: 95, womenRep: 78, minManagerRep: 55 },
+  { code: 'BRA', name: 'Brasil', confederation: 'CONMEBOL', menRep: 93, womenRep: 91, minManagerRep: 50 },
+  { code: 'URU', name: 'Uruguai', confederation: 'CONMEBOL', menRep: 86, womenRep: 74, minManagerRep: 35 },
+  { code: 'COL', name: 'Colômbia', confederation: 'CONMEBOL', menRep: 85, womenRep: 85, minManagerRep: 35 },
+  { code: 'ECU', name: 'Equador', confederation: 'CONMEBOL', menRep: 82, womenRep: 73, minManagerRep: 25 },
+  { code: 'PAR', name: 'Paraguai', confederation: 'CONMEBOL', menRep: 78, womenRep: 74, minManagerRep: 18 },
+  { code: 'CHI', name: 'Chile', confederation: 'CONMEBOL', menRep: 78, womenRep: 76, minManagerRep: 18 },
+  { code: 'PER', name: 'Peru', confederation: 'CONMEBOL', menRep: 76, womenRep: 70, minManagerRep: 15 },
+  { code: 'VEN', name: 'Venezuela', confederation: 'CONMEBOL', menRep: 76, womenRep: 74, minManagerRep: 15 },
+  { code: 'BOL', name: 'Bolívia', confederation: 'CONMEBOL', menRep: 71, womenRep: 66, minManagerRep: 5 },
+
+  // UEFA (36)
+  { code: 'ESP', name: 'Espanha', confederation: 'UEFA', menRep: 94, womenRep: 96, minManagerRep: 55 },
+  { code: 'FRA', name: 'França', confederation: 'UEFA', menRep: 94, womenRep: 90, minManagerRep: 55 },
+  { code: 'ENG', name: 'Inglaterra', confederation: 'UEFA', menRep: 92, womenRep: 93, minManagerRep: 50 },
+  { code: 'GER', name: 'Alemanha', confederation: 'UEFA', menRep: 90, womenRep: 91, minManagerRep: 48 },
+  { code: 'POR', name: 'Portugal', confederation: 'UEFA', menRep: 90, womenRep: 82, minManagerRep: 45 },
+  { code: 'NED', name: 'Países Baixos', confederation: 'UEFA', menRep: 88, womenRep: 89, minManagerRep: 42 },
+  { code: 'ITA', name: 'Itália', confederation: 'UEFA', menRep: 87, womenRep: 85, minManagerRep: 40 },
+  { code: 'BEL', name: 'Bélgica', confederation: 'UEFA', menRep: 86, womenRep: 82, minManagerRep: 35 },
+  { code: 'CRO', name: 'Croácia', confederation: 'UEFA', menRep: 85, womenRep: 74, minManagerRep: 32 },
+  { code: 'SUI', name: 'Suíça', confederation: 'UEFA', menRep: 83, womenRep: 82, minManagerRep: 28 },
+  { code: 'AUT', name: 'Áustria', confederation: 'UEFA', menRep: 82, womenRep: 81, minManagerRep: 25 },
+  { code: 'DEN', name: 'Dinamarca', confederation: 'UEFA', menRep: 82, womenRep: 84, minManagerRep: 25 },
+  { code: 'NOR', name: 'Noruega', confederation: 'UEFA', menRep: 82, womenRep: 85, minManagerRep: 25 },
+  { code: 'TUR', name: 'Turquia', confederation: 'UEFA', menRep: 82, womenRep: 72, minManagerRep: 24 },
+  { code: 'SWE', name: 'Suécia', confederation: 'UEFA', menRep: 81, womenRep: 90, minManagerRep: 24 },
+  { code: 'UKR', name: 'Ucrânia', confederation: 'UEFA', menRep: 81, womenRep: 75, minManagerRep: 22 },
+  { code: 'SRB', name: 'Sérvia', confederation: 'UEFA', menRep: 81, womenRep: 74, minManagerRep: 22 },
+  { code: 'POL', name: 'Polônia', confederation: 'UEFA', menRep: 80, womenRep: 76, minManagerRep: 20 },
+  { code: 'CZE', name: 'República Tcheca', confederation: 'UEFA', menRep: 79, womenRep: 77, minManagerRep: 18 },
+  { code: 'HUN', name: 'Hungria', confederation: 'UEFA', menRep: 79, womenRep: 72, minManagerRep: 18 },
+  { code: 'GRE', name: 'Grécia', confederation: 'UEFA', menRep: 79, womenRep: 71, minManagerRep: 18 },
+  { code: 'SCO', name: 'Escócia', confederation: 'UEFA', menRep: 79, womenRep: 78, minManagerRep: 18 },
+  { code: 'SVK', name: 'Eslováquia', confederation: 'UEFA', menRep: 78, womenRep: 71, minManagerRep: 15 },
+  { code: 'SVN', name: 'Eslovênia', confederation: 'UEFA', menRep: 78, womenRep: 72, minManagerRep: 15 },
+  { code: 'ROU', name: 'Romênia', confederation: 'UEFA', menRep: 77, womenRep: 71, minManagerRep: 15 },
+  { code: 'WAL', name: 'País de Gales', confederation: 'UEFA', menRep: 77, womenRep: 76, minManagerRep: 14 },
+  { code: 'GEO', name: 'Geórgia', confederation: 'UEFA', menRep: 77, womenRep: 66, minManagerRep: 12 },
+  { code: 'IRL', name: 'Irlanda', confederation: 'UEFA', menRep: 76, womenRep: 78, minManagerRep: 12 },
+  { code: 'ALB', name: 'Albânia', confederation: 'UEFA', menRep: 76, womenRep: 67, minManagerRep: 10 },
+  { code: 'BIH', name: 'Bósnia e Herzegovina', confederation: 'UEFA', menRep: 75, womenRep: 68, minManagerRep: 10 },
+  { code: 'FIN', name: 'Finlândia', confederation: 'UEFA', menRep: 74, womenRep: 77, minManagerRep: 8 },
+  { code: 'ISL', name: 'Islândia', confederation: 'UEFA', menRep: 74, womenRep: 81, minManagerRep: 8 },
+  { code: 'MKD', name: 'Macedônia do Norte', confederation: 'UEFA', menRep: 74, womenRep: 64, minManagerRep: 5 },
+  { code: 'KOS', name: 'Kosovo', confederation: 'UEFA', menRep: 74, womenRep: 65, minManagerRep: 5 },
+  { code: 'NIR', name: 'Irlanda do Norte', confederation: 'UEFA', menRep: 73, womenRep: 71, minManagerRep: 5 },
+  { code: 'MNE', name: 'Montenegro', confederation: 'UEFA', menRep: 73, womenRep: 65, minManagerRep: 5 },
+
+  // CAF — África (20)
+  { code: 'MAR', name: 'Marrocos', confederation: 'CAF', menRep: 85, womenRep: 78, minManagerRep: 32 },
+  { code: 'SEN', name: 'Senegal', confederation: 'CAF', menRep: 84, womenRep: 72, minManagerRep: 30 },
+  { code: 'NGA', name: 'Nigéria', confederation: 'CAF', menRep: 84, womenRep: 82, minManagerRep: 28 },
+  { code: 'CIV', name: 'Costa do Marfim', confederation: 'CAF', menRep: 83, womenRep: 71, minManagerRep: 26 },
+  { code: 'EGY', name: 'Egito', confederation: 'CAF', menRep: 82, womenRep: 68, minManagerRep: 24 },
+  { code: 'ALG', name: 'Argélia', confederation: 'CAF', menRep: 81, womenRep: 70, minManagerRep: 22 },
+  { code: 'CMR', name: 'Camarões', confederation: 'CAF', menRep: 80, womenRep: 75, minManagerRep: 20 },
+  { code: 'GHA', name: 'Gana', confederation: 'CAF', menRep: 79, womenRep: 74, minManagerRep: 18 },
+  { code: 'MLI', name: 'Mali', confederation: 'CAF', menRep: 79, womenRep: 70, minManagerRep: 15 },
+  { code: 'TUN', name: 'Tunísia', confederation: 'CAF', menRep: 78, womenRep: 69, minManagerRep: 15 },
+  { code: 'COD', name: 'RD Congo', confederation: 'CAF', menRep: 78, womenRep: 70, minManagerRep: 5 },
+  { code: 'RSA', name: 'África do Sul', confederation: 'CAF', menRep: 76, womenRep: 78, minManagerRep: 5 },
+  { code: 'BFA', name: 'Burkina Faso', confederation: 'CAF', menRep: 76, womenRep: 66, minManagerRep: 5 },
+  { code: 'GUI', name: 'Guiné', confederation: 'CAF', menRep: 76, womenRep: 66, minManagerRep: 5 },
+  { code: 'CPV', name: 'Cabo Verde', confederation: 'CAF', menRep: 74, womenRep: 65, minManagerRep: 5 },
+  { code: 'ANG', name: 'Angola', confederation: 'CAF', menRep: 74, womenRep: 65, minManagerRep: 5 },
+  { code: 'GAB', name: 'Gabão', confederation: 'CAF', menRep: 74, womenRep: 64, minManagerRep: 5 },
+  { code: 'ZAM', name: 'Zâmbia', confederation: 'CAF', menRep: 73, womenRep: 77, minManagerRep: 5 },
+  { code: 'UGA', name: 'Uganda', confederation: 'CAF', menRep: 71, womenRep: 65, minManagerRep: 5 },
+  { code: 'MOZ', name: 'Moçambique', confederation: 'CAF', menRep: 70, womenRep: 64, minManagerRep: 5 },
+
+  // CONCACAF (12)
+  { code: 'USA', name: 'Estados Unidos', confederation: 'CONCACAF', menRep: 82, womenRep: 95, minManagerRep: 28 },
+  { code: 'MEX', name: 'México', confederation: 'CONCACAF', menRep: 81, womenRep: 81, minManagerRep: 25 },
+  { code: 'CAN', name: 'Canadá', confederation: 'CONCACAF', menRep: 81, womenRep: 89, minManagerRep: 22 },
+  { code: 'JAM', name: 'Jamaica', confederation: 'CONCACAF', menRep: 76, womenRep: 77, minManagerRep: 10 },
+  { code: 'PAN', name: 'Panamá', confederation: 'CONCACAF', menRep: 75, womenRep: 72, minManagerRep: 8 },
+  { code: 'CRC', name: 'Costa Rica', confederation: 'CONCACAF', menRep: 75, womenRep: 74, minManagerRep: 8 },
+  { code: 'HON', name: 'Honduras', confederation: 'CONCACAF', menRep: 72, womenRep: 66, minManagerRep: 5 },
+  { code: 'HAI', name: 'Haiti', confederation: 'CONCACAF', menRep: 71, womenRep: 73, minManagerRep: 5 },
+  { code: 'CUW', name: 'Curaçao', confederation: 'CONCACAF', menRep: 71, womenRep: 64, minManagerRep: 5 },
+  { code: 'GUA', name: 'Guatemala', confederation: 'CONCACAF', menRep: 70, womenRep: 66, minManagerRep: 5 },
+  { code: 'SLV', name: 'El Salvador', confederation: 'CONCACAF', menRep: 69, womenRep: 65, minManagerRep: 5 },
+  { code: 'TRI', name: 'Trinidad e Tobago', confederation: 'CONCACAF', menRep: 69, womenRep: 67, minManagerRep: 5 },
+
+  // AFC — Ásia (12)
+  { code: 'JPN', name: 'Japão', confederation: 'AFC', menRep: 84, womenRep: 89, minManagerRep: 28 },
+  { code: 'KOR', name: 'Coreia do Sul', confederation: 'AFC', menRep: 83, womenRep: 81, minManagerRep: 26 },
+  { code: 'IRN', name: 'Irã', confederation: 'AFC', menRep: 80, womenRep: 68, minManagerRep: 20 },
+  { code: 'AUS', name: 'Austrália', confederation: 'AFC', menRep: 80, womenRep: 87, minManagerRep: 20 },
+  { code: 'KSA', name: 'Arábia Saudita', confederation: 'AFC', menRep: 76, womenRep: 66, minManagerRep: 12 },
+  { code: 'UZB', name: 'Uzbequistão', confederation: 'AFC', menRep: 76, womenRep: 71, minManagerRep: 10 },
+  { code: 'QAT', name: 'Catar', confederation: 'AFC', menRep: 75, womenRep: 64, minManagerRep: 10 },
+  { code: 'IRQ', name: 'Iraque', confederation: 'AFC', menRep: 74, womenRep: 64, minManagerRep: 8 },
+  { code: 'JOR', name: 'Jordânia', confederation: 'AFC', menRep: 74, womenRep: 68, minManagerRep: 8 },
+  { code: 'IDN', name: 'Indonésia', confederation: 'AFC', menRep: 73, womenRep: 65, minManagerRep: 5 },
+  { code: 'CHN', name: 'China', confederation: 'AFC', menRep: 72, womenRep: 80, minManagerRep: 5 },
+  { code: 'THA', name: 'Tailândia', confederation: 'AFC', menRep: 70, womenRep: 72, minManagerRep: 5 },
+
+  // OFC — Oceania (1 principal com elenco 100% real Transfermarkt)
+  { code: 'NZL', name: 'Nova Zelândia', confederation: 'OFC', menRep: 74, womenRep: 78, minManagerRep: 5 },
 ]
 
 export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
+  // MUNDIAIS FIFA
   {
     id: 'fifa-world-cup-men',
     slug: 'fifa-world-cup',
@@ -61,7 +152,7 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     confederation: 'WORLD',
     reputation: 100,
     rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'O maior torneio do planeta — edição 2026 nos EUA, México e Canadá.',
+    description: 'Edição 2026 nos EUA, México e Canadá — 48 seleções de todos os continentes.',
   },
   {
     id: 'fifa-world-cup-women',
@@ -71,8 +162,30 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     confederation: 'WORLD',
     reputation: 100,
     rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'A maior competição do futebol feminino mundial.',
+    description: 'O maior campeonato mundial do futebol feminino.',
   },
+  {
+    id: 'confederations-cup',
+    slug: 'copa-das-confederacoes',
+    name: 'Copa das Confederações',
+    gender: 'MEN',
+    confederation: 'WORLD',
+    reputation: 91,
+    rounds: ['Semifinal', 'Grande Final'],
+    description: 'Torneio dos campeões de cada confederação da FIFA.',
+  },
+  {
+    id: 'finalissima',
+    slug: 'finalissima',
+    name: 'Finalíssima (CONMEBOL × UEFA)',
+    gender: 'MEN',
+    confederation: 'WORLD',
+    reputation: 92,
+    rounds: ['Grande Final'],
+    description: 'Final única entre o campeão da Copa América e o campeão da Euro.',
+  },
+
+  // CONMEBOL
   {
     id: 'copa-america-men',
     slug: 'copa-america',
@@ -91,8 +204,10 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     confederation: 'CONMEBOL',
     reputation: 92,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'O título máximo das seleções sul-americanas femininas.',
+    description: 'Campeonato sul-americano oficial de seleções femininas.',
   },
+
+  // UEFA
   {
     id: 'uefa-euro-men',
     slug: 'uefa-euro',
@@ -123,30 +238,101 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
     description: 'Liga das Nações da UEFA entre as potências europeias.',
   },
+
+  // CAF — ÁFRICA
   {
-    id: 'confederations-cup',
-    slug: 'copa-das-confederacoes',
-    name: 'Copa das Confederações',
+    id: 'afcon-men',
+    slug: 'afcon',
+    name: 'Copa Africana de Nações (AFCON)',
     gender: 'MEN',
-    confederation: 'WORLD',
-    reputation: 91,
-    rounds: ['Semifinal', 'Grande Final'],
-    description: 'Torneio dos campeões continentais da FIFA.',
+    confederation: 'CAF',
+    reputation: 89,
+    rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
+    description: 'A grande copa do continente africano (CAF).',
   },
   {
-    id: 'finalissima',
-    slug: 'finalissima',
-    name: 'Finalíssima (CONMEBOL × UEFA)',
+    id: 'afcon-women',
+    slug: 'wafcon',
+    name: 'Copa Africana Feminina (WAFCON)',
+    gender: 'WOMEN',
+    confederation: 'CAF',
+    reputation: 87,
+    rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
+    description: 'Campeonato Africano Feminino de Seleções (CAF).',
+  },
+
+  // CONCACAF
+  {
+    id: 'gold-cup-men',
+    slug: 'concacaf-gold-cup',
+    name: 'Copa Ouro da CONCACAF',
     gender: 'MEN',
-    confederation: 'WORLD',
-    reputation: 92,
-    rounds: ['Grande Final'],
-    description: 'Duelo único entre o campeão da Copa América e o campeão da Euro.',
+    confederation: 'CONCACAF',
+    reputation: 86,
+    rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
+    description: 'Campeonato oficial das Américas do Norte, Central e Caribe.',
+  },
+  {
+    id: 'gold-cup-women',
+    slug: 'concacaf-w-gold-cup',
+    name: 'Copa Ouro Feminina da CONCACAF',
+    gender: 'WOMEN',
+    confederation: 'CONCACAF',
+    reputation: 88,
+    rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
+    description: 'Torneio oficial feminino da CONCACAF.',
+  },
+
+  // AFC — ÁSIA
+  {
+    id: 'afc-asian-cup-men',
+    slug: 'afc-asian-cup',
+    name: 'Copa da Ásia (AFC Asian Cup)',
+    gender: 'MEN',
+    confederation: 'AFC',
+    reputation: 88,
+    rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
+    description: 'Campeonato oficial das seleções asiáticas (AFC).',
+  },
+  {
+    id: 'afc-asian-cup-women',
+    slug: 'afc-womens-asian-cup',
+    name: 'Copa da Ásia Feminina (AFC)',
+    gender: 'WOMEN',
+    confederation: 'AFC',
+    reputation: 87,
+    rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
+    description: 'Campeonato oficial feminino da Confederação Asiática.',
+  },
+
+  // OFC — OCEANIA
+  {
+    id: 'ofc-nations-cup-men',
+    slug: 'ofc-nations-cup',
+    name: 'Copa das Nações da OFC',
+    gender: 'MEN',
+    confederation: 'OFC',
+    reputation: 78,
+    rounds: ['Semifinal', 'Grande Final'],
+    description: 'Campeonato oficial de seleções da Oceania.',
   },
 ]
 
+/** Retorna os jogadores reais do Transfermarkt para qualquer uma das 91 seleções masculinas */
+export function getRealMenSquadForCountry(countryCode: string): NationalStarPlayer[] {
+  const code = countryCode.toUpperCase()
+  const raw = REAL_MEN_NATIONAL_SQUADS[code] || []
+  return raw.map(([name, pos, age, ovr], idx) => ({
+    id: `tm-${code}-${idx}`,
+    name,
+    pos,
+    age,
+    ovr,
+  }))
+}
+
 /** Elencos reais de seleções femininas (principais estrelas mundiais de 2026) */
-const REAL_WOMEN_SQUADS: Record<string, Omit<WomenStarPlayer, 'id'>[]> = {
+const REAL_WOMEN_SQUADS: Record<string, Omit<NationalStarPlayer, 'id'>[]> = {
   BRA: [
     { name: 'Lorena', pos: 'GK', age: 29, ovr: 86 },
     { name: 'Tainá', pos: 'GK', age: 30, ovr: 81 },
@@ -172,7 +358,6 @@ const REAL_WOMEN_SQUADS: Record<string, Omit<WomenStarPlayer, 'id'>[]> = {
     { name: 'Ary Borges', pos: 'CM', age: 26, ovr: 83 },
     { name: 'Ana Vitória', pos: 'CM', age: 26, ovr: 82 },
     { name: 'Jheniffer', pos: 'ST', age: 24, ovr: 82 },
-    { name: 'Fê Palermo', pos: 'RB', age: 29, ovr: 81 },
   ],
   ESP: [
     { name: 'Cata Coll', pos: 'GK', age: 25, ovr: 88 },
@@ -254,14 +439,14 @@ const REAL_WOMEN_SQUADS: Record<string, Omit<WomenStarPlayer, 'id'>[]> = {
   ],
 }
 
-export function getWomenSquadForCountry(countryCode: string): WomenStarPlayer[] {
+export function getWomenSquadForCountry(countryCode: string): NationalStarPlayer[] {
   const code = countryCode.toUpperCase()
   const base = REAL_WOMEN_SQUADS[code]
   if (base) {
     return base.map((p, idx) => ({ ...p, id: `w-${code}-${idx}` }))
   }
   const team = NATIONAL_TEAMS.find((t) => t.code === code)
-  const baseOvr = Math.max(70, Math.min(86, (team?.womenRep || 78) - 4))
+  const baseOvr = Math.max(66, Math.min(86, (team?.womenRep || 76) - 4))
   const positions = [
     'GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'RB', 'RB', 'LB', 'LB',
     'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'RW', 'RW', 'LW', 'LW', 'ST', 'ST', 'ST',
@@ -281,6 +466,6 @@ export function getWomenSquadForCountry(countryCode: string): WomenStarPlayer[] 
     name: `${femaleFirst[idx % femaleFirst.length]} ${lastSuffix[(idx * 3 + code.charCodeAt(0)) % lastSuffix.length]}`,
     pos,
     age: 20 + ((idx * 5) % 13),
-    ovr: Math.max(66, Math.min(90, baseOvr + (idx % 5) - 2)),
+    ovr: Math.max(62, Math.min(88, baseOvr + (idx % 5) - 2)),
   }))
 }

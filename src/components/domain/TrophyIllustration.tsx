@@ -199,7 +199,12 @@ export function TrophyIllustration({
     s.includes('uefa-euro') ||
     s.includes('uefa-nations-league') ||
     s.includes('copa-das-confederacoes') ||
-    s.includes('finalissima')
+    s.includes('finalissima') ||
+    s.includes('afcon') ||
+    s.includes('wafcon') ||
+    s.includes('gold-cup') ||
+    s.includes('asian-cup') ||
+    s.includes('ofc-nations-cup')
 
   const primary = isGold ? '#facc15' : '#e2e8f0'
   const secondary = isGold ? '#b45309' : '#64748b'

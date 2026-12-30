@@ -118,6 +118,19 @@ interface VarState {
   refY: number
 }
 
+interface ScriptStep {
+  kind: 'PASS' | 'SHOT' | 'OFFSIDE_PASS'
+  toSide: 'home' | 'away'
+  toIdx: number
+  fixedTargetX?: number
+  fixedTargetY?: number
+  prepTargetX?: number
+  prepTargetY?: number
+  holdAfter?: number
+  onLaunch?: () => void
+  onArrive?: () => void
+}
+
 function shortSurname(p?: Player, fallback?: string): string {
   if (!p) return fallback || ''
   const last = (p.last_name || '').trim()
@@ -184,6 +197,8 @@ export function LivePitch2D({
     offside: OffsideState | null
     varState: VarState | null
     banner: CanvasBanner | null
+    script: ScriptStep[]
+    activeArriveCb: (() => void) | null
     lastEventKey: string
     lastPossReportTime: number
     lastPossReported: 'home' | 'away'
@@ -255,6 +270,8 @@ export function LivePitch2D({
       offside: null,
       varState: null,
       banner: null,
+      script: [],
+      activeArriveCb: null,
       lastEventKey: '',
       lastPossReportTime: 0,
       lastPossReported: 'home',
@@ -278,7 +295,7 @@ export function LivePitch2D({
     }
   }, [homePlayers, awayPlayers])
 
-  // Coreografia de eventos reais (IMPEDIMENTO, VAR, GOL, CHANCE, ESCANTEIO, CARTÃO) — ZERO setState!
+  // Coreografia passo-a-passo de jogadas reais (ZERO teleporte de bola ou jogador!)
   useEffect(() => {
     const sim = simRef.current
     if (!sim || !lastEvent) return
@@ -289,167 +306,221 @@ export function LivePitch2D({
     const isHomeEv = lastEvent.team_id === homeTeamId
     const atkSide: 'home' | 'away' = isHomeEv ? 'home' : 'away'
     const defSide: 'home' | 'away' = isHomeEv ? 'away' : 'home'
-    const ball = sim.ball
+    const dir = isHomeEv ? 1 : -1
+    const wingerIdx = lastEvent.minute % 2 === 0 ? 8 : 10
+    const wingerY = wingerIdx === 8 ? (isHomeEv ? 20 : 80) : isHomeEv ? 80 : 20
 
     if (lastEvent.type === 'OFFSIDE') {
-      // Passe enfiado REAL até o atacante adiantado (sem teleporte!) — o usuário vê a jogada do impedimento
-      const dir = isHomeEv ? 1 : -1
-      const defLineCandidates = sim.players
+      const defLine = sim.players
         .filter((p) => p.side === defSide && p.role === 'DEF')
         .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
-      const lastDef = defLineCandidates[0]
-      const striker = sim.players.find((p) => p.side === atkSide && p.index === 9)
-      const passer =
-        sim.players.find((p) => p.side === atkSide && p.index === 6) ||
-        sim.players.find((p) => p.side === atkSide && p.index === 5)
+      const lastDef = defLine[0]
+      const lineX = lastDef ? Math.max(24, Math.min(76, lastDef.x)) : isHomeEv ? 72 : 28
+      const atkX = Math.max(12, Math.min(88, lineX + dir * 5))
+      const atkY = 38 + ((lastEvent.minute * 13) % 24)
 
-      const lineX = lastDef ? lastDef.x : isHomeEv ? 72 : 28
-      const atkX = Math.max(10, Math.min(90, lineX + dir * 4.5))
-      const atkY = striker ? striker.y : 42 + ((lastEvent.minute * 13) % 24)
-
-      ball.startX = passer ? passer.x : ball.x
-      ball.startY = passer ? passer.y : ball.y
-      ball.targetX = atkX
-      ball.targetY = atkY
-      const dist = Math.hypot(atkX - ball.startX, atkY - ball.startY)
-      ball.flightT = 0
-      ball.flightDuration = Math.max(0.35, Math.min(0.75, dist / 52))
-      ball.inFlight = true
-      ball.isShot = false
-      ball.carrierSide = atkSide
-      ball.carrierIdx = passer ? passer.index : 6
-      ball.targetSide = defSide
-      ball.targetIdx = lastDef ? lastDef.index : 2
-      ball.holdTimer = 1.4
-      sim.offside = { timer: 2.2, lineX, atkX, atkY }
-      sim.banner = {
-        text: '🚩 Impedimento — Passe enfiado adiantado',
-        bg: 'rgba(10, 15, 28, 0.92)',
-        fg: '#facc15',
-        border: '#facc15',
-        timer: 2.2,
-      }
+      sim.attackPhase = isHomeEv ? 0.65 : -0.65
+      sim.script = [
+        // 1. Bola chega suavemente ao meia armador (sem teleporte!)
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: 6,
+          prepTargetX: isHomeEv ? 52 : 48,
+          prepTargetY: 50,
+          holdAfter: 0.22,
+        },
+        // 2. Meia enfia a bola para o atacante que parte adiantado; linha amarela surge no passe!
+        {
+          kind: 'OFFSIDE_PASS',
+          toSide: atkSide,
+          toIdx: 9,
+          fixedTargetX: atkX,
+          fixedTargetY: atkY,
+          prepTargetX: atkX,
+          prepTargetY: atkY,
+          holdAfter: 1.2,
+          onLaunch: () => {
+            sim.offside = { timer: 2.3, lineX, atkX, atkY }
+          },
+          onArrive: () => {
+            sim.ball.carrierSide = defSide
+            sim.ball.carrierIdx = lastDef ? lastDef.index : 2
+            sim.banner = {
+              text: '🚩 Impedimento — Bandeirinha levantou!',
+              bg: 'rgba(10, 15, 28, 0.92)',
+              fg: '#facc15',
+              border: '#facc15',
+              timer: 2.0,
+            }
+          },
+        },
+      ]
+      sim.ball.holdTimer = Math.min(sim.ball.holdTimer, 0.15)
       return
     }
 
-    if (lastEvent.type === 'DISALLOWED_GOAL') {
-      const defLineCandidates = sim.players
-        .filter((p) => p.side === defSide && p.role === 'DEF')
-        .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
-      const defX = defLineCandidates[0]?.x ?? (isHomeEv ? 78 : 22)
-      const atkX = isHomeEv ? Math.min(90, defX + 3) : Math.max(10, defX - 3)
-      ball.startX = ball.x
-      ball.startY = ball.y
-      ball.targetX = isHomeEv ? 96.5 : 3.5
-      ball.targetY = 50
-      const dist = Math.hypot(ball.targetX - ball.startX, ball.targetY - ball.startY)
-      ball.flightT = 0
-      ball.flightDuration = Math.max(0.38, Math.min(0.75, dist / 58))
-      ball.inFlight = true
-      ball.isShot = true
-      ball.targetSide = defSide
-      ball.targetIdx = 0
-      sim.varState = { timer: 3.0, phase: 'MONITOR', defX, atkX, refX: 50, refY: 50 }
-      sim.banner = {
-        text: '📺 ÁRBITRO NO MONITOR DO VAR — CHECANDO IMPEDIMENTO',
-        bg: 'rgba(10, 15, 28, 0.95)',
-        fg: '#38bdf8',
-        border: '#38bdf8',
-        timer: 3.0,
-      }
-      return
-    }
+    if (lastEvent.type === 'GOAL' || lastEvent.type === 'DISALLOWED_GOAL') {
+      const isDisallowed = lastEvent.type === 'DISALLOWED_GOAL'
+      const goalX = isHomeEv ? 97.4 : 2.6
+      const goalY = 46 + (lastEvent.minute % 2 === 0 ? 6 : -2)
 
-    if (lastEvent.type === 'GOAL') {
-      // Finalização a partir do atacante mais avançado (sem teleporte brusco!)
-      const attackers = sim.players
-        .filter((p) => p.side === atkSide && p.role !== 'GK')
-        .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
-      const shooter = attackers[0]
-      ball.startX = shooter ? shooter.x : ball.x
-      ball.startY = shooter ? shooter.y : ball.y
-      ball.carrierSide = atkSide
-      ball.carrierIdx = shooter ? shooter.index : 9
-      ball.targetSide = defSide
-      ball.targetIdx = 9
-      ball.targetX = isHomeEv ? 97.2 : 2.8
-      ball.targetY = 46 + (lastEvent.minute % 2 === 0 ? 6 : -2)
-      const dist = Math.hypot(ball.targetX - ball.startX, ball.targetY - ball.startY)
-      ball.flightT = 0
-      ball.flightDuration = Math.max(0.34, Math.min(0.72, dist / 64))
-      ball.inFlight = true
-      ball.isShot = true
-      ball.holdTimer = 1.6
-      sim.goalFlashTimer = 2.6
-      sim.goalFlashSide = atkSide
-      sim.attackPhase = isHomeEv ? 1 : -1
-      sim.banner = {
-        text: `⚽ GOOOL! ${lastEvent.player_name || (isHomeEv ? homeName : awayName)} (${lastEvent.minute}')`,
-        bg: '#facc15',
-        fg: '#090d16',
-        border: '#ffffff',
-        timer: 2.8,
-      }
+      sim.attackPhase = isHomeEv ? 0.95 : -0.95
+      sim.script = [
+        // 1. Construção no meio-campo (a partir de onde a bola ESTÁ agora)
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: 6,
+          prepTargetX: isHomeEv ? 54 : 46,
+          prepTargetY: 50,
+          holdAfter: 0.18,
+        },
+        // 2. Abertura na ponta para o assistente avançar
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: wingerIdx,
+          prepTargetX: isHomeEv ? 75 : 25,
+          prepTargetY: wingerY,
+          holdAfter: 0.2,
+        },
+        // 3. Cruzamento / assistência para o atacante na área
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: 9,
+          prepTargetX: isHomeEv ? 84 : 16,
+          prepTargetY: 48,
+          holdAfter: 0.18,
+        },
+        // 4. Finalização no canto da rede — banner SÓ aparece quando a bola entra!
+        {
+          kind: 'SHOT',
+          toSide: defSide,
+          toIdx: 0,
+          fixedTargetX: goalX,
+          fixedTargetY: goalY,
+          holdAfter: 1.5,
+          onArrive: () => {
+            if (isDisallowed) {
+              const defX = isHomeEv ? 79 : 21
+              const atkX = isHomeEv ? 82.5 : 17.5
+              sim.varState = { timer: 3.0, phase: 'MONITOR', defX, atkX, refX: 50, refY: 50 }
+              sim.banner = {
+                text: '📺 ÁRBITRO NO MONITOR DO VAR — CHECANDO IMPEDIMENTO',
+                bg: 'rgba(10, 15, 28, 0.95)',
+                fg: '#38bdf8',
+                border: '#38bdf8',
+                timer: 3.0,
+              }
+            } else {
+              sim.goalFlashTimer = 2.6
+              sim.goalFlashSide = atkSide
+              sim.banner = {
+                text: `⚽ GOOOL! ${lastEvent.player_name || (isHomeEv ? homeName : awayName)} (${lastEvent.minute}')`,
+                bg: '#facc15',
+                fg: '#090d16',
+                border: '#ffffff',
+                timer: 2.8,
+              }
+            }
+          },
+        },
+      ]
+      sim.ball.holdTimer = Math.min(sim.ball.holdTimer, 0.12)
       return
     }
 
     if (lastEvent.type === 'SAVE' || lastEvent.type === 'CHANCE' || lastEvent.type === 'PENALTY') {
-      const attackers = sim.players
-        .filter((p) => p.side === atkSide && p.role !== 'GK')
-        .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
-      const shooter = attackers[0]
-      ball.startX = lastEvent.type === 'PENALTY' ? (isHomeEv ? 87 : 13) : shooter ? shooter.x : ball.x
-      ball.startY = lastEvent.type === 'PENALTY' ? 50 : shooter ? shooter.y : ball.y
-      ball.carrierSide = atkSide
-      ball.carrierIdx = shooter ? shooter.index : 9
-      ball.targetSide = defSide
-      ball.targetIdx = 0
-      ball.targetX = isHomeEv ? 94.5 : 5.5
-      ball.targetY = 44 + ((lastEvent.minute * 5) % 12)
-      const dist = Math.hypot(ball.targetX - ball.startX, ball.targetY - ball.startY)
-      ball.flightT = 0
-      ball.flightDuration = Math.max(0.32, Math.min(0.7, dist / 62))
-      ball.inFlight = true
-      ball.isShot = true
-      ball.holdTimer = 0.7
+      const targetX = isHomeEv ? 94.5 : 5.5
+      const targetY = 45 + ((lastEvent.minute * 5) % 10)
       sim.attackPhase = isHomeEv ? 0.9 : -0.9
-      sim.banner = {
-        text:
-          lastEvent.type === 'PENALTY'
-            ? `🎯 PÊNALTI — ${isHomeEv ? homeName : awayName}`
-            : lastEvent.type === 'SAVE'
-            ? `🧤 GRANDE DEFESA!`
-            : `⚡ CHANCE PERIGOSA — ${isHomeEv ? homeName : awayName}`,
-        bg: 'rgba(10, 15, 28, 0.9)',
-        fg: '#34d399',
-        border: '#34d399',
-        timer: 1.7,
-      }
+      sim.script = [
+        // 1. Passe para o ponta/meia chegando no ataque
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: wingerIdx,
+          prepTargetX: isHomeEv ? 72 : 28,
+          prepTargetY: wingerY,
+          holdAfter: 0.18,
+        },
+        // 2. Passe para o atacante na entrada da área
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: 9,
+          prepTargetX: isHomeEv ? 82 : 18,
+          prepTargetY: 50,
+          holdAfter: 0.18,
+        },
+        // 3. Chute ao gol e defesa do goleiro
+        {
+          kind: 'SHOT',
+          toSide: defSide,
+          toIdx: 0,
+          fixedTargetX: targetX,
+          fixedTargetY: targetY,
+          holdAfter: 0.75,
+          onArrive: () => {
+            sim.banner = {
+              text:
+                lastEvent.type === 'PENALTY'
+                  ? `🎯 PÊNALTI — ${isHomeEv ? homeName : awayName}`
+                  : lastEvent.type === 'SAVE'
+                  ? `🧤 GRANDE DEFESA!`
+                  : `⚡ CHANCE PERIGOSA — ${isHomeEv ? homeName : awayName}`,
+              bg: 'rgba(10, 15, 28, 0.9)',
+              fg: '#34d399',
+              border: '#34d399',
+              timer: 1.7,
+            }
+          },
+        },
+      ]
+      sim.ball.holdTimer = Math.min(sim.ball.holdTimer, 0.15)
       return
     }
 
     if (lastEvent.type === 'CORNER') {
+      const cornerX = isHomeEv ? 96 : 4
       const cornerY = lastEvent.minute % 2 === 0 ? 6 : 94
-      ball.startX = isHomeEv ? 96 : 4
-      ball.startY = cornerY
-      ball.x = ball.startX
-      ball.y = ball.startY
-      ball.targetSide = atkSide
-      ball.targetIdx = 9
-      ball.targetX = isHomeEv ? 87 : 13
-      ball.targetY = 46 + ((lastEvent.minute % 3) - 1) * 7
-      ball.flightT = 0
-      ball.flightDuration = 0.52
-      ball.inFlight = true
-      ball.isShot = false
       sim.attackPhase = isHomeEv ? 0.95 : -0.95
-      sim.banner = {
-        text: `🚩 Escanteio — ${isHomeEv ? homeName : awayName}`,
-        bg: 'rgba(10, 15, 28, 0.88)',
-        fg: '#34d399',
-        border: '#34d399',
-        timer: 1.5,
-      }
+      sim.script = [
+        // 1. Bola sai pela linha de fundo até a bandeirinha de escanteio
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: wingerIdx,
+          fixedTargetX: cornerX,
+          fixedTargetY: cornerY,
+          prepTargetX: cornerX,
+          prepTargetY: cornerY,
+          holdAfter: 0.25,
+          onLaunch: () => {
+            sim.banner = {
+              text: `🚩 Escanteio — ${isHomeEv ? homeName : awayName}`,
+              bg: 'rgba(10, 15, 28, 0.88)',
+              fg: '#34d399',
+              border: '#34d399',
+              timer: 1.6,
+            }
+          },
+        },
+        // 2. Cobrança levantada na área para o centroavante
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: 9,
+          fixedTargetX: isHomeEv ? 87 : 13,
+          fixedTargetY: 48,
+          prepTargetX: isHomeEv ? 87 : 13,
+          prepTargetY: 48,
+          holdAfter: 0.45,
+        },
+      ]
+      sim.ball.holdTimer = Math.min(sim.ball.holdTimer, 0.15)
       return
     }
 
@@ -660,8 +731,13 @@ export function LivePitch2D({
           ball.z = 0
           ball.carrierSide = ball.targetSide
           ball.carrierIdx = ball.targetIdx
-          ball.holdTimer = ball.isShot ? 0.55 : 0.32 + Math.random() * 0.55
+          ball.holdTimer = ball.isShot ? 0.55 : 0.32 + Math.random() * 0.45
           ball.isShot = false
+          if (sim.activeArriveCb) {
+            const cb = sim.activeArriveCb
+            sim.activeArriveCb = null
+            cb()
+          }
         }
       } else {
         const carrier = sim.players.find(
@@ -675,57 +751,78 @@ export function LivePitch2D({
 
           ball.holdTimer -= dt
           if (ball.holdTimer <= 0 && !sim.offside) {
-            ball.passCount += 1
-            const homeBias = (hPoss || 50) / 100
-            // Após 4-6 passes ou na área adversária, aumenta chance de transição/virada fluida
-            const inBox = (carrier.side === 'home' && carrier.x > 78) || (carrier.side === 'away' && carrier.x < 22)
-            const turnoverBase = inBox ? 0.42 : ball.passCount >= 5 ? 0.35 : 0.16
-            const turnoverChance =
-              carrier.side === 'home'
-                ? turnoverBase * (1.25 - homeBias)
-                : turnoverBase * (0.25 + homeBias)
-
-            const oppSide: 'home' | 'away' = carrier.side === 'home' ? 'away' : 'home'
-            let closestOpp: SimPlayer | null = null
-            let closestOppDist = 999
-            for (const p of sim.players) {
-              if (p.side !== oppSide || p.index === 0) continue
-              const d = Math.hypot(p.x - ball.x, p.y - ball.y)
-              if (d < closestOppDist) {
-                closestOppDist = d
-                closestOpp = p
-              }
-            }
-
-            // Só há roubada de bola se um marcador realmente estiver perto (<= 16 unidades) — zero teleporte!
-            if (closestOpp && closestOppDist <= 16 && Math.random() < turnoverChance) {
-              ball.passCount = 0
-              launchPass(sim, carrier, closestOpp, false)
-            } else {
-              // Passe conectado jogador-a-jogador (prioriza companheiros próximos/médios entre 8 e 28 unidades!)
-              const dirSign = carrier.side === 'home' ? 1 : -1
-              const mates = sim.players.filter(
-                (p) =>
-                  p.side === carrier.side &&
-                  p.index !== carrier.index &&
-                  p.index !== ball.prevCarrierIdx &&
-                  (carrier.role === 'GK' ? p.index !== 0 : p.index !== 0 || Math.random() < 0.08)
+            // Prioridade 1: se houver jogada coreografada na fila, executa o próximo passe/chute passo a passo!
+            if (sim.script.length > 0) {
+              const step = sim.script.shift()!
+              const targetPlayer = sim.players.find(
+                (p) => p.side === step.toSide && p.index === step.toIdx
               )
-              const ranked = mates.map((m) => {
-                const dist = Math.hypot(m.x - carrier.x, m.y - carrier.y)
-                const forwardGain = (m.x - carrier.x) * dirSign
-                const wideSwitch = Math.abs(m.y - carrier.y) > 16 && dist <= 30 ? 0.5 : 0
-                // Penaliza fortemente lançamentos irreais de um lado ao outro do campo (> 30)
-                const distScore = dist >= 7 && dist <= 26 ? 2.6 : dist <= 32 ? 1.1 : -2.5
-                return {
-                  m,
-                  score: distScore + Math.max(-1, Math.min(2.2, forwardGain * 0.06)) + wideSwitch + Math.random() * 1.1,
+              ball.startX = ball.x
+              ball.startY = ball.y
+              ball.targetX = step.fixedTargetX ?? (targetPlayer ? targetPlayer.x : 50)
+              ball.targetY = step.fixedTargetY ?? (targetPlayer ? targetPlayer.y : 50)
+              const dist = Math.hypot(ball.targetX - ball.startX, ball.targetY - ball.startY)
+              ball.flightT = 0
+              ball.flightDuration = Math.max(0.24, Math.min(0.65, dist / (step.kind === 'SHOT' ? 66 : 52)))
+              ball.inFlight = true
+              ball.isShot = step.kind === 'SHOT'
+              ball.prevCarrierIdx = carrier.index
+              ball.targetSide = step.toSide
+              ball.targetIdx = step.toIdx
+              ball.holdTimer = step.holdAfter ?? 0.22
+              sim.activeArriveCb = step.onArrive ?? null
+              if (step.onLaunch) step.onLaunch()
+            } else {
+              ball.passCount += 1
+              const homeBias = (hPoss || 50) / 100
+              const inBox = (carrier.side === 'home' && carrier.x > 78) || (carrier.side === 'away' && carrier.x < 22)
+              const turnoverBase = inBox ? 0.42 : ball.passCount >= 5 ? 0.35 : 0.16
+              const turnoverChance =
+                carrier.side === 'home'
+                  ? turnoverBase * (1.25 - homeBias)
+                  : turnoverBase * (0.25 + homeBias)
+
+              const oppSide: 'home' | 'away' = carrier.side === 'home' ? 'away' : 'home'
+              let closestOpp: SimPlayer | null = null
+              let closestOppDist = 999
+              for (const p of sim.players) {
+                if (p.side !== oppSide || p.index === 0) continue
+                const d = Math.hypot(p.x - ball.x, p.y - ball.y)
+                if (d < closestOppDist) {
+                  closestOppDist = d
+                  closestOpp = p
                 }
-              })
-              ranked.sort((a, b) => b.score - a.score)
-              const receiver = ranked[0]?.m || mates[0]
-              if (receiver) {
-                launchPass(sim, carrier, receiver, true)
+              }
+
+              // Só há roubada de bola se um marcador realmente estiver perto (<= 16 unidades) — zero teleporte!
+              if (closestOpp && closestOppDist <= 16 && Math.random() < turnoverChance) {
+                ball.passCount = 0
+                launchPass(sim, carrier, closestOpp, false)
+              } else {
+                // Passe conectado jogador-a-jogador (prioriza companheiros próximos/médios entre 7 e 26 unidades!)
+                const dirSign = carrier.side === 'home' ? 1 : -1
+                const mates = sim.players.filter(
+                  (p) =>
+                    p.side === carrier.side &&
+                    p.index !== carrier.index &&
+                    p.index !== ball.prevCarrierIdx &&
+                    (carrier.role === 'GK' ? p.index !== 0 : p.index !== 0 || Math.random() < 0.08)
+                )
+                const ranked = mates.map((m) => {
+                  const dist = Math.hypot(m.x - carrier.x, m.y - carrier.y)
+                  const forwardGain = (m.x - carrier.x) * dirSign
+                  const wideSwitch = Math.abs(m.y - carrier.y) > 16 && dist <= 30 ? 0.5 : 0
+                  const distScore = dist >= 7 && dist <= 26 ? 2.6 : dist <= 32 ? 1.1 : -2.5
+                  return {
+                    m,
+                    score: distScore + Math.max(-1, Math.min(2.2, forwardGain * 0.06)) + wideSwitch + Math.random() * 1.1,
+                  }
+                })
+                ranked.sort((a, b) => b.score - a.score)
+                const receiver = ranked[0]?.m || mates[0]
+                if (receiver) {
+                  launchPass(sim, carrier, receiver, true)
+                }
               }
             }
           }
@@ -760,6 +857,11 @@ export function LivePitch2D({
         const isReceiver = ball.inFlight && p.side === ball.targetSide && p.index === ball.targetIdx
         const dir = p.side === 'home' ? 1 : -1
 
+        // Verifica se este jogador é o próximo receptor da jogada coreografada para já correr ao espaço!
+        const nextPrep = sim.script.find(
+          (st) => st.toSide === p.side && st.toIdx === p.index && st.prepTargetX !== undefined
+        )
+
         let tx = p.anchorX
         let ty = p.anchorY
 
@@ -770,6 +872,10 @@ export function LivePitch2D({
           // Receptor ataca o espaço na direção exata onde a bola vai chegar!
           tx = ball.targetX
           ty = ball.targetY
+        } else if (nextPrep && nextPrep.prepTargetX !== undefined && nextPrep.prepTargetY !== undefined) {
+          // Próximo participante da tabela já se desloca com fluidez para receber o passe!
+          tx = nextPrep.prepTargetX
+          ty = nextPrep.prepTargetY
         } else if (isCarrier) {
           // Portador conduz a bola para frente em diagonal com fluidez
           tx = Math.max(10, Math.min(90, p.x + dir * 14))

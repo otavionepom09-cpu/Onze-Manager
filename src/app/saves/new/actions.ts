@@ -283,8 +283,8 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
                 .eq('club_id', oldClubId),
             ])
 
-            // Cadastra os 18 jogadores personalizados (60 OVR fixo · Potencial oculto pelas faixas de idade!)
-            const draftPlayers: any[] = Array.isArray(cc.players) ? cc.players.slice(0, 22) : []
+            // Cadastra até 27 jogadores personalizados (60 OVR fixo · Potencial oculto pelas faixas de idade!)
+            const draftPlayers: any[] = Array.isArray(cc.players) ? cc.players.slice(0, 27) : []
             const playerInserts: any[] = []
             const savePlayerInserts: any[] = []
 

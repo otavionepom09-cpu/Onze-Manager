@@ -740,6 +740,27 @@ export function HomeStorytelling() {
               </p>
             </div>
 
+            {/* Bloco Destaque: Funde o Seu Próprio Clube do Zero (até 27 atletas) */}
+            <div className="rounded-3xl border border-violet-400/30 bg-gradient-to-br from-violet-500/[0.08] via-[#0B1220] to-emerald-500/[0.08] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-2xl">
+                <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-violet-300">
+                  <Shield className="h-4 w-4" />
+                  Funde o Seu Próprio Clube · Da Última Divisão ao Mundo
+                </div>
+                <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight">
+                  Dê um nome ao seu sonho. Construa um gigante a partir do zero.
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  Batize o seu clube, inaugure o seu estádio, escolha a federação estadual entre as 27 do Brasil e escale até 27 jogadores criados por você — todos começando com 60 OVR e potencial secreto na divisão de acesso. Sem atalhos, sem comprar vaga na elite: cada acesso, cada estádio cheio e cada taça será conquistada no suor.
+                </p>
+              </div>
+              <Link href="/saves/new" className="shrink-0">
+                <Button size="lg" className="font-black bg-violet-500 hover:bg-violet-400 text-white gap-1.5">
+                  Fundar Meu Clube <ChevronRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+
             {/* Bloco Destaque: Crie Seu Próprio Jogador (65 OVR -> POT 99) */}
             <div className="rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-emerald-500/[0.08] via-[#0B1220] to-sky-500/[0.08] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-2 max-w-2xl">

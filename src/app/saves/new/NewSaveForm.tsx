@@ -885,7 +885,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                       <span className="font-black text-base text-white">✨ Fundar Meu Próprio Clube do Zero</span>
                     </div>
                     <p className="text-xs text-slate-300">
-                      Crie o nome, estádio, federação estadual e os 18 jogadores do seu clube começando na última divisão de {selectedCountry?.name}!
+                      Crie o nome, estádio, federação estadual e até 27 jogadores do seu clube começando na última divisão de {selectedCountry?.name}!
                     </p>
                   </div>
                   <span className="text-xs font-black text-emerald-400 shrink-0">Criar Clube →</span>
@@ -1030,18 +1030,39 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                 )}
               </div>
 
-              {/* Elenco Inicial de 18 Jogadores (60 OVR fixo · Potencial Oculto!) */}
+              {/* Elenco Inicial (18 a 27 Jogadores · 60 OVR fixo · Potencial Oculto!) */}
               <div className="space-y-2.5 pt-2 border-t border-border">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <Label className="text-sm font-bold">Elenco Inicial de 18 Jogadores (Todos iniciam com 60 OVR)</Label>
+                    <Label className="text-sm font-bold">
+                      Elenco Inicial ({customClubPlayers.length}/27 Jogadores · Todos iniciam com 60 OVR)
+                    </Label>
                     <p className="text-[11px] text-muted-foreground">
-                      Personalize nome, posição e idade (16 a 38 anos). O potencial de cada atleta é secreto e será revelado conforme o desempenho em campo!
+                      Personalize nome, posição e idade (16 a 38 anos) de 18 até 27 atletas. O potencial de cada jogador é secreto e será descoberto em campo!
                     </p>
                   </div>
-                  <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-400 w-fit">
-                    Potencial Oculto • Evolução Real
-                  </Badge>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-400">
+                      Potencial Oculto
+                    </Badge>
+                    {customClubPlayers.length < 27 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          setCustomClubPlayers((prev) =>
+                            prev.length >= 27
+                              ? prev
+                              : [...prev, { name: `Atleta ${prev.length + 1}`, pos: 'CM', age: 19 }]
+                          )
+                        }
+                        className="h-7 text-[11px] font-bold"
+                      >
+                        + Jogador ({customClubPlayers.length}/27)
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid gap-2 md:grid-cols-2 max-h-[38vh] overflow-y-auto pr-1">
@@ -1097,6 +1118,20 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         className="h-8 w-14 text-xs text-center"
                         title="Idade (16 a 38)"
                       />
+                      {idx >= 18 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setCustomClubPlayers((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="h-7 w-7 p-0 text-xs text-muted-foreground hover:text-destructive"
+                          title="Remover jogador"
+                        >
+                          ×
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>

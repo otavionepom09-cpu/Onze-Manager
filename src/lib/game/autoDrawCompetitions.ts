@@ -3,6 +3,7 @@ import { addDaysISO } from '@/lib/formatters'
 import {
   ensureStateChampionshipDrawn,
   generateFourTeamGroupsSchedule,
+  generatePartialRoundRobin,
   getStateFormatConfig,
   STATE_COMP_ID,
 } from '@/lib/game/autoDrawState'
@@ -13,6 +14,49 @@ import {
   SUPERCOPA_BRASIL_2026,
   UCL_2025_26_R16_PAIRS,
 } from '@/lib/constants/realDraws2026'
+
+export const LIBERTADORES_COMP_ID = '99999999-9999-4999-a999-000000000001'
+export const CHAMPIONS_COMP_ID = '99999999-9999-4999-a999-000000000002'
+export const SUPERCUP_COMP_ID = '99999999-9999-4999-a999-000000000004'
+export const INTERCONTINENTAL_COMP_ID = '99999999-9999-4999-a999-000000000005'
+export const SUPER_WORLD_CUP_COMP_ID = '99999999-9999-4999-a999-000000000006'
+
+export interface OfficialDrawSchedule {
+  stateDrawDate: string
+  superCupDrawDate: string
+  nationalCupDrawDate: string
+  prelimContinentalDrawDate: string
+  mainContinentalDrawDate: string
+  secondaryContinentalDrawDate: string
+  superWorldCupDrawDate: string
+  intercontinentalDrawDate: string
+}
+
+/**
+ * Calendário oficial de sorteios das federações (FPF/FERJ/FMF/FGF, CBF, CONMEBOL, UEFA, FIFA).
+ * Organizado por janela real para nenhuma competição atropelar outra:
+ *  - 01/01: Estaduais (1ª Fase 6–8 rodadas em Jan–Fev → Mata-Mata em Março)
+ *  - 20/01: Supercopa Nacional (jogo único no início de Fevereiro)
+ *  - 05/02: Pré-Libertadores / Play-offs da Champions League (fase preliminar)
+ *  - 15/02: Copa Nacional (100% Mata-Mata: Copa do Brasil, Copa del Rey, FA Cup, DFB-Pokal...)
+ *  - Março: Fase de Grupos da Libertadores & Sul-Americana (6 rodadas) / Fase de Liga da Champions & Europa League (8 rodadas)
+ *  - 01/06: Super Mundial de Clubes da FIFA
+ *  - Jul–Nov: Mata-Mata Continental (Quartas → Semifinal → Final)
+ *  - 01/12: Copa Intercontinental da FIFA
+ */
+export function getOfficialDrawSchedule(seasonYear: number, countryCode: string): OfficialDrawSchedule {
+  const isBra = countryCode === 'BRA'
+  return {
+    stateDrawDate: `${seasonYear}-01-01`,
+    superCupDrawDate: isBra ? `${seasonYear}-01-20` : `${seasonYear}-01-18`,
+    prelimContinentalDrawDate: `${seasonYear}-02-05`,
+    nationalCupDrawDate: isBra ? `${seasonYear}-02-18` : `${seasonYear}-01-28`,
+    mainContinentalDrawDate: `${seasonYear}-03-10`,
+    secondaryContinentalDrawDate: `${seasonYear}-03-12`,
+    superWorldCupDrawDate: `${seasonYear}-06-01`,
+    intercontinentalDrawDate: `${seasonYear}-12-01`,
+  }
+}
 
 function computeGroupStageRanking(
   matches: Array<{
@@ -65,53 +109,6 @@ function computeGroupStageRanking(
     .map(([id]) => id)
 }
 
-export const LIBERTADORES_COMP_ID = '99999999-9999-4999-a999-000000000001'
-export const CHAMPIONS_COMP_ID = '99999999-9999-4999-a999-000000000002'
-export const SUPERCUP_COMP_ID = '99999999-9999-4999-a999-000000000004'
-export const INTERCONTINENTAL_COMP_ID = '99999999-9999-4999-a999-000000000005'
-export const SUPER_WORLD_CUP_COMP_ID = '99999999-9999-4999-a999-000000000006'
-
-export interface OfficialDrawSchedule {
-  stateDrawDate: string
-  superCupDrawDate: string
-  nationalCupDrawDate: string
-  prelimContinentalDrawDate: string
-  mainContinentalDrawDate: string
-  secondaryContinentalDrawDate: string
-  superWorldCupDrawDate: string
-  intercontinentalDrawDate: string
-}
-
-/**
- * Datas oficiais de sorteio das federações (CBF, CONMEBOL, RFEF, FA, UEFA, FIFA)
- * para uma determinada temporada.
- */
-export function getOfficialDrawSchedule(seasonYear: number, countryCode: string): OfficialDrawSchedule {
-  const isBra = countryCode === 'BRA'
-  return {
-    stateDrawDate: `${seasonYear}-01-01`,
-    superCupDrawDate: isBra ? `${seasonYear}-01-20` : `${seasonYear}-01-18`,
-    prelimContinentalDrawDate: `${seasonYear}-02-05`,
-    nationalCupDrawDate: isBra ? `${seasonYear}-02-15` : `${seasonYear}-01-28`,
-    mainContinentalDrawDate: `${seasonYear}-03-15`,
-    secondaryContinentalDrawDate: `${seasonYear}-03-18`,
-    superWorldCupDrawDate: `${seasonYear}-06-01`,
-    intercontinentalDrawDate: `${seasonYear}-12-01`,
-  }
-}
-
-/**
- * Verifica todas as datas oficiais de sorteio atingidas até `currentDate`
- * e executa automaticamente:
- *  - Sorteio do Estadual (01/01 — Brasil)
- *  - Sorteio da Supercopa (20/01)
- *  - Sorteio da Pré-Libertadores / Play-offs UCL (05/02)
- *  - Sorteio da Copa do Brasil / Copa del Rey / FA Cup (15/02 ou 28/01)
- *  - Sorteio da Libertadores / Champions League & Sul-Americana / Europa League (15/03)
- *  - Sorteio do Super Mundial da FIFA (01/06)
- *  - Sorteio da Copa Intercontinental da FIFA (01/12)
- *  - Avanço automático de qualquer fase mata-mata concluída (Pré -> Oitavas -> Quartas -> Semi -> Final -> Campeão!)
- */
 export async function processAutomaticDrawsAndStages(
   supabase: SupabaseClient,
   saveId: string,
@@ -130,15 +127,20 @@ export async function processAutomaticDrawsAndStages(
     const countryObj: any = Array.isArray(club.countries) ? club.countries[0] : club.countries
     const countryCode = countryObj?.code || 'BRA'
     const isBra = countryCode === 'BRA'
-    // Regra configurada: Brasil, Argentina, México, EUA, Colômbia, Uruguai e Chile disputam a Libertadores!
-    // Europa + Arábia Saudita e Japão disputam a UEFA Champions League!
     const isLibertadoresRegion = ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI'].includes(countryCode)
     const sched = getOfficialDrawSchedule(seasonYear, countryCode)
 
     const mainContId = isLibertadoresRegion ? LIBERTADORES_COMP_ID : CHAMPIONS_COMP_ID
     const secSlug = isLibertadoresRegion ? 'conmebol-sul-americana' : 'uefa-europa-league'
+    const regionCodes = isLibertadoresRegion
+      ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
+      : [
+          'ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN',
+          'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO',
+          'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN',
+        ]
 
-    const [{ data: natCup }, { data: secComp }, { data: seasonCupMatches }] = await Promise.all([
+    const [{ data: natCup }, { data: secComp }, { data: seasonStageMatches }] = await Promise.all([
       supabase
         .from('competitions')
         .select('id, name')
@@ -162,20 +164,18 @@ export async function processAutomaticDrawsAndStages(
     ])
 
     const byComp = new Map<string, any[]>()
-    for (const m of seasonCupMatches || []) {
+    for (const m of seasonStageMatches || []) {
       const list = byComp.get(m.competition_id) || []
       list.push(m)
       byComp.set(m.competition_id, list)
     }
 
-    // 1. ESTADUAL (Brasil — 01/01)
+    // 1. ESTADUAL (Brasil — 01/01: 1ª Fase completa 6 a 8 rodadas → Mata-Mata ranqueado)
     if (isBra && !byComp.has(STATE_COMP_ID)) {
       await ensureStateChampionshipDrawn(supabase, saveId, userClubId, seasonYear, currentDate)
     }
 
-    // 2. SUPERCOPA (20/01)
-    // Em 2026 (Brasil): confronto REAL da Supercopa Rei 2026 — Flamengo x Corinthians (01/02/2026)!
-    // A partir de 2027: sorteio/confronto 100% dinâmico pelos campeões da carreira!
+    // 2. SUPERCOPA NACIONAL (20/01 — jogo único!)
     if (currentDate >= sched.superCupDrawDate && !byComp.has(SUPERCUP_COMP_ID)) {
       let createdReal2026 = false
       if (seasonYear === 2026 && isBra) {
@@ -204,7 +204,7 @@ export async function processAutomaticDrawsAndStages(
               event_date: currentDate,
               category: 'MATCH',
               title: 'Supercopa Rei 2026: Flamengo × Corinthians no Mané Garrincha!',
-              body: 'A CBF confirmou a decisão oficial da Supercopa do Brasil 2026 entre Flamengo (Campeão Brasileiro 2025) e Corinthians (Campeão da Copa do Brasil 2025). A partir de 2027, os campeões da sua carreira disputarão o troféu!',
+              body: 'A CBF confirmou a decisão oficial da Supercopa do Brasil 2026 em jogo único entre Flamengo e Corinthians.',
             }),
           ])
           createdReal2026 = true
@@ -215,7 +215,7 @@ export async function processAutomaticDrawsAndStages(
       }
     }
 
-    // 3. COPA NACIONAL (Copa do Brasil 15/02 • Copa del Rey / FA Cup 28/01)
+    // 3. COPA NACIONAL (100% Mata-Mata: Copa do Brasil, Copa del Rey, FA Cup, DFB-Pokal...)
     if (natCup?.id && currentDate >= sched.nationalCupDrawDate && !byComp.has(natCup.id)) {
       let createdRealCup2026 = false
       if (seasonYear === 2026 && isBra) {
@@ -225,11 +225,8 @@ export async function processAutomaticDrawsAndStages(
           .eq('country_id', club.country_id)
           .order('reputation', { ascending: false })
           .limit(60)
-        const used = new Set<string>()
-        const cupIds: string[] = []
-        // Garante o clube do usuário na Copa do Brasil 2026
-        used.add(userClubId)
-        cupIds.push(userClubId)
+        const used = new Set<string>([userClubId])
+        const cupIds: string[] = [userClubId]
         for (const name of COPA_DO_BRASIL_2026_CLUBS) {
           if (cupIds.length >= 16) break
           const id = findClubIdByName(braClubs || [], name, used)
@@ -266,8 +263,8 @@ export async function processAutomaticDrawsAndStages(
               save_id: saveId,
               event_date: currentDate,
               category: 'MATCH',
-              title: 'Copa do Brasil 2026: Chaveamento oficial definido pela CBF!',
-              body: 'Os 16 clubes da edição 2026 da Copa do Brasil já conhecem seus adversários. A partir de 2027, o torneio seguirá o sorteio dinâmico conforme a classificação da temporada anterior.',
+              title: 'Copa do Brasil 2026: Mata-Mata sorteado pela CBF!',
+              body: 'A Copa do Brasil 2026 começa em formato 100% eliminatório com 16 clubes na disputa pelo troféu.',
             }),
           ])
           createdRealCup2026 = true
@@ -278,175 +275,76 @@ export async function processAutomaticDrawsAndStages(
       }
     }
 
-    // 4. CONTINENTAL 2026 REAL (LIBERTADORES 2026 & CHAMPIONS LEAGUE 2025/26) vs 2027+ DINÂMICO!
+    // 4. FASE PRELIMINAR CONTINENTAL (SEMPRE COMEÇA PELOS PLAY-OFFS / PRÉ-LIBERTADORES!)
+    // 8 clubes disputam 4 vagas na Fase de Grupos/Liga; os 4 eliminados caem para Sul-Americana / Europa League!
     if (currentDate >= sched.prelimContinentalDrawDate && !byComp.has(mainContId)) {
-      if (seasonYear === 2026) {
-        const regionCodes = isLibertadoresRegion
-          ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
-          : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
-        const { data: allRegionClubs } = await supabase
-          .from('clubs')
-          .select('id, name, reputation, countries!inner(code)')
-          .in('countries.code', regionCodes)
-          .order('reputation', { ascending: false })
-          .limit(200)
+      const { data: regionClubs } = await supabase
+        .from('clubs')
+        .select('id, name, reputation, countries!inner(code)')
+        .in('countries.code', regionCodes)
+        .order('reputation', { ascending: false })
+        .limit(60)
 
-        const used = new Set<string>()
-        const rows: any[] = []
+      // Cabeças de chave (top 12) ficam garantidos na Fase de Grupos/Liga; os próximos disputam os Play-offs!
+      const prelimCandidates = (regionClubs || []).slice(12, 44).map((c: any) => c.id as string)
+      const prelimSet = new Set<string>()
+      const prelimTeams: string[] = []
 
-        if (isLibertadoresRegion) {
-          // LIBERTADORES 2026: FASE DE GRUPOS REAL (4 grupos de 4 = 6 rodadas por equipe) → Top 8 avançam ao Mata-Mata!
-          const groupClubs: string[] = []
-          for (const [homeName, awayName] of LIBERTADORES_2026_PAIRS) {
-            let hId = findClubIdByName(allRegionClubs || [], homeName, used)
-            if (!hId) hId = (allRegionClubs || []).find((c: any) => !used.has(c.id))?.id || null
-            if (hId) {
-              used.add(hId)
-              groupClubs.push(hId)
-            }
-            let aId = findClubIdByName(allRegionClubs || [], awayName, used)
-            if (!aId) aId = (allRegionClubs || []).find((c: any) => !used.has(c.id))?.id || null
-            if (aId) {
-              used.add(aId)
-              groupClubs.push(aId)
-            }
-          }
-          // Garante o clube do usuário na fase de grupos se não estiver
-          if (!used.has(userClubId) && groupClubs.length >= 16) {
-            groupClubs[groupClubs.length - 1] = userClubId
-          }
-          const libSchedule = generateFourTeamGroupsSchedule(groupClubs.slice(0, 16), '2026-03-18', 14)
-          for (const m of libSchedule) {
-            rows.push({
-              save_id: saveId,
-              competition_id: mainContId,
-              home_team_id: m.home_team_id,
-              away_team_id: m.away_team_id,
-              match_date: m.match_date,
-              season_year: 2026,
-              round_number: m.round_number,
-              stage: 'GROUP_STAGE',
-              is_knockout: false,
-            })
-          }
+      // Se o clube do usuário não estiver entre os 12 maiores, ele joga a Pré-Libertadores / Play-off UCL!
+      const top12Ids = new Set((regionClubs || []).slice(0, 12).map((c: any) => c.id as string))
+      if (!top12Ids.has(userClubId)) {
+        prelimSet.add(userClubId)
+        prelimTeams.push(userClubId)
+      }
 
-          // SUL-AMERICANA 2026: também com FASE DE GRUPOS REAL (6 rodadas) + Mata-Mata!
-          if (secComp?.id && !byComp.has(secComp.id)) {
-            const sulaPool = (allRegionClubs || [])
-              .map((c: any) => c.id as string)
-              .filter((id) => !used.has(id))
-              .slice(0, 16)
-            if (sulaPool.length >= 12) {
-              const sulaSchedule = generateFourTeamGroupsSchedule(sulaPool, '2026-03-19', 14)
-              const sulaRows = sulaSchedule.map((m) => ({
-                save_id: saveId,
-                competition_id: secComp.id,
-                home_team_id: m.home_team_id,
-                away_team_id: m.away_team_id,
-                match_date: m.match_date,
-                season_year: 2026,
-                round_number: m.round_number,
-                stage: 'GROUP_STAGE',
-                is_knockout: false,
-              }))
-              if (sulaRows.length > 0) {
-                await supabase.from('save_matches').insert(sulaRows)
-              }
-            }
-          }
-        } else {
-          // UEFA CHAMPIONS LEAGUE 2025/26: Oitavas oficiais sorteadas em Nyon (10/03/2026)
-          for (const [homeName, awayName] of UCL_2025_26_R16_PAIRS) {
-            let hId = findClubIdByName(allRegionClubs || [], homeName, used)
-            if (!hId) hId = (allRegionClubs || []).find((c: any) => !used.has(c.id))?.id || null
-            if (hId) used.add(hId)
-
-            let aId = findClubIdByName(allRegionClubs || [], awayName, used)
-            if (!aId) aId = (allRegionClubs || []).find((c: any) => !used.has(c.id))?.id || null
-            if (aId) used.add(aId)
-
-            if (hId && aId) {
-              rows.push({
-                save_id: saveId,
-                competition_id: mainContId,
-                home_team_id: hId,
-                away_team_id: aId,
-                match_date: '2026-03-10',
-                season_year: 2026,
-                stage: 'ROUND_OF_16',
-                is_knockout: true,
-              })
-            }
-          }
+      for (const id of [...prelimCandidates].sort(() => Math.random() - 0.5)) {
+        if (prelimTeams.length >= 8) break
+        if (!prelimSet.has(id)) {
+          prelimSet.add(id)
+          prelimTeams.push(id)
         }
+      }
 
-        if (rows.length > 0) {
-          await Promise.all([
-            supabase.from('save_matches').insert(rows),
-            supabase.from('save_news_events').insert({
-              save_id: saveId,
-              event_date: currentDate,
-              category: 'MATCH',
-              title: isLibertadoresRegion
-                ? 'Copa Libertadores 2026: Confrontos oficiais da temporada definidos!'
-                : 'UEFA Champions League 2025/26: Oitavas de Final oficiais sorteadas em Nyon!',
-              body: isLibertadoresRegion
-                ? 'A CONMEBOL definiu a chave oficial da Libertadores 2026 com os clubes reais (Flamengo, Palmeiras, Corinthians, Cruzeiro, Fluminense, Mirassol, Boca Juniors, Peñarol e mais). A partir de 2027, a classificação será 100% dinâmica pela tabela!'
-                : 'A UEFA oficializou os 8 grandes confrontos das Oitavas da Champions 2025/26: PSG × Chelsea, Real Madrid × Man City, Newcastle × Barcelona, Atalanta × Bayern, Galatasaray × Liverpool, Atlético × Tottenham, Bodø/Glimt × Sporting e Leverkusen × Arsenal!',
-            }),
-          ])
+      if (prelimTeams.length === 8) {
+        const shuffled = [...prelimTeams].sort(() => Math.random() - 0.5)
+        const matchDate = addDaysISO(currentDate, 7)
+        const rows = []
+        for (let i = 0; i < 8; i += 2) {
+          rows.push({
+            save_id: saveId,
+            competition_id: mainContId,
+            home_team_id: shuffled[i],
+            away_team_id: shuffled[i + 1],
+            match_date: matchDate,
+            season_year: seasonYear,
+            stage: 'PRELIMINARY',
+            is_knockout: true,
+          })
         }
-      } else {
-        // Temporada 2027+: Sorteio dinâmico com Pré-Libertadores / Play-offs UCL
-        const regionCodes = isLibertadoresRegion
-          ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
-          : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
-        const { data: regionClubs } = await supabase
-          .from('clubs')
-          .select('id, reputation, countries!inner(code)')
-          .in('countries.code', regionCodes)
-          .neq('id', userClubId)
-          .order('reputation', { ascending: false })
-          .limit(36)
-
-        const pool = (regionClubs || []).slice(6, 30).sort(() => Math.random() - 0.5).slice(0, 7)
-        if (pool.length === 7) {
-          const participants = [userClubId, ...pool.map((c: any) => c.id)].sort(() => Math.random() - 0.5)
-          const matchDate = addDaysISO(currentDate, 7)
-          const rows = []
-          for (let i = 0; i < 8; i += 2) {
-            rows.push({
-              save_id: saveId,
-              competition_id: mainContId,
-              home_team_id: participants[i],
-              away_team_id: participants[i + 1],
-              match_date: matchDate,
-              season_year: seasonYear,
-              stage: 'PRELIMINARY',
-              is_knockout: true,
-            })
-          }
-          await Promise.all([
-            supabase.from('save_matches').insert(rows),
-            supabase.from('save_news_events').insert({
-              save_id: saveId,
-              event_date: currentDate,
-              category: 'MATCH',
-              title: isBra
-                ? `Sorteio CONMEBOL: Pré-Libertadores ${seasonYear}`
-                : `Sorteio UEFA: Play-offs da Champions League ${seasonYear}`,
-              body: `A confederação realizou o sorteio oficial da fase preliminar! Os 4 vencedores avançam às Oitavas e os 4 eliminados caem para a ${isBra ? 'Copa Sul-Americana' : 'UEFA Europa League'}.`,
-            }),
-          ])
-        }
+        await Promise.all([
+          supabase.from('save_matches').insert(rows),
+          supabase.from('save_news_events').insert({
+            save_id: saveId,
+            event_date: currentDate,
+            category: 'MATCH',
+            title: isLibertadoresRegion
+              ? `Pré-Libertadores ${seasonYear}: Play-offs preliminares sorteados!`
+              : `UEFA Champions League ${seasonYear}: Play-offs de classificação sorteados!`,
+            body: isLibertadoresRegion
+              ? `8 clubes disputam 4 vagas na Fase de Grupos da Copa Libertadores ${seasonYear}. Os 4 eliminados seguem diretamente para a Fase de Grupos da Copa Sul-Americana!`
+              : `8 clubes disputam as últimas 4 vagas na Fase de Liga (8 rodadas) da Champions League ${seasonYear}. Os 4 eliminados entram na Fase de Liga da UEFA Europa League!`,
+          }),
+        ])
       }
     }
 
-    // 5. TRANSIÇÃO AUTOMÁTICA: PRÉ-LIBERTADORES / PLAY-OFF UCL -> OITAVAS + SUL-AMERICANA / EUROPA LEAGUE
+    // 5. TRANSIÇÃO AUTOMÁTICA: PRÉ-LIBERTADORES / PLAY-OFFS UCL -> FASE DE GRUPOS (6 rodadas) / FASE DE LIGA (8 rodadas)!
+    // E OS ELIMINADOS ENTRAM NA FASE DE GRUPOS/LIGA DA SUL-AMERICANA / EUROPA LEAGUE!
     const contMatches = byComp.get(mainContId) || []
     const prelims = contMatches.filter((m) => m.stage === 'PRELIMINARY')
-    const hasMainCont = contMatches.some((m) => m.stage !== 'PRELIMINARY')
-    if (prelims.length > 0 && !hasMainCont && prelims.every((m) => m.played)) {
+    const hasGroupOrKo = contMatches.some((m) => m.stage !== 'PRELIMINARY')
+
+    if (prelims.length > 0 && !hasGroupOrKo && prelims.every((m) => m.played)) {
       const winners: string[] = []
       const losers: string[] = []
       for (const m of prelims) {
@@ -458,66 +356,107 @@ export async function processAutomaticDrawsAndStages(
           losers.push(m.home_team_id)
         }
       }
-      const used = new Set([...winners, ...losers])
-      const regionCodes = isLibertadoresRegion
-        ? ['BRA', 'ARG', 'MEX', 'USA', 'COL', 'URU', 'CHI', 'ECU', 'PAR', 'PER', 'BOL', 'VEN']
-        : ['ESP', 'ENG', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'KSA', 'JPN', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'GRE', 'CZE', 'UKR', 'CRO', 'SRB', 'DEN', 'NOR', 'SWE', 'POL', 'ROU', 'HUN']
-      const { data: topClubs } = await supabase
+
+      const used = new Set<string>([...winners, ...losers])
+      const { data: allRegionClubs } = await supabase
         .from('clubs')
-        .select('id, reputation, countries!inner(code)')
+        .select('id, name, reputation, countries!inner(code)')
         .in('countries.code', regionCodes)
         .order('reputation', { ascending: false })
-        .limit(48)
+        .limit(180)
 
-      const direct = (topClubs || []).map((c: any) => c.id as string).filter((id) => !used.has(id)).slice(0, 12)
-      const r16Teams = [...winners, ...direct].sort(() => Math.random() - 0.5)
-      const r16Rows = []
-      for (let i = 0; i + 1 < r16Teams.length; i += 2) {
-        r16Rows.push({
-          save_id: saveId,
-          competition_id: mainContId,
-          home_team_id: r16Teams[i],
-          away_team_id: r16Teams[i + 1],
-          match_date: addDaysISO(currentDate, 10),
-          season_year: seasonYear,
-          stage: 'ROUND_OF_16',
-          is_knockout: true,
-        })
+      // 12 cabeças de chave diretos + 4 classificados dos play-offs = 16 clubes na Fase de Grupos / Liga!
+      const directQualifiers: string[] = []
+      if (!used.has(userClubId)) {
+        used.add(userClubId)
+        directQualifiers.push(userClubId)
       }
 
+      // Em 2026, prioriza os clubes reais da Libertadores 2026 / Champions 2025-26 como cabeças de chave!
+      if (seasonYear === 2026) {
+        const realPairs = isLibertadoresRegion ? LIBERTADORES_2026_PAIRS : UCL_2025_26_R16_PAIRS
+        for (const [hName, aName] of realPairs) {
+          for (const nm of [hName, aName]) {
+            if (directQualifiers.length >= 12) break
+            const id = findClubIdByName(allRegionClubs || [], nm, used)
+            if (id) {
+              used.add(id)
+              directQualifiers.push(id)
+            }
+          }
+        }
+      }
+
+      for (const c of allRegionClubs || []) {
+        if (directQualifiers.length >= 12) break
+        if (!used.has(c.id)) {
+          used.add(c.id)
+          directQualifiers.push(c.id)
+        }
+      }
+
+      const mainParticipants = [...directQualifiers.slice(0, 12), ...winners].slice(0, 16)
+      const groupStart = addDaysISO(currentDate, 10)
+
+      // Libertadores = 4 grupos de 4 (6 rodadas turno e returno)
+      // Champions League = Fase de Liga UEFA (8 rodadas por equipe!)
+      const mainSchedule = isLibertadoresRegion
+        ? generateFourTeamGroupsSchedule(mainParticipants, groupStart, 14)
+        : generatePartialRoundRobin(mainParticipants, 8, groupStart, 14)
+
+      const mainGroupRows = mainSchedule.map((m) => ({
+        save_id: saveId,
+        competition_id: mainContId,
+        home_team_id: m.home_team_id,
+        away_team_id: m.away_team_id,
+        match_date: m.match_date,
+        season_year: seasonYear,
+        round_number: m.round_number,
+        stage: 'GROUP_STAGE',
+        is_knockout: false,
+      }))
+
+      // Competição secundária (Sul-Americana 6 rodadas / Europa League 8 rodadas) com os 4 eliminados + 12 clubes!
       const secRows: any[] = []
       if (secComp?.id && !byComp.has(secComp.id)) {
-        const r16Set = new Set(r16Teams)
-        const secExtra = (topClubs || [])
+        const secExtra = (allRegionClubs || [])
           .map((c: any) => c.id as string)
-          .filter((id) => !r16Set.has(id) && !losers.includes(id))
+          .filter((id) => !used.has(id))
           .slice(0, 12)
-        const secTeams = [...losers, ...secExtra].sort(() => Math.random() - 0.5)
-        for (let i = 0; i + 1 < secTeams.length; i += 2) {
-          secRows.push({
-            save_id: saveId,
-            competition_id: secComp.id,
-            home_team_id: secTeams[i],
-            away_team_id: secTeams[i + 1],
-            match_date: addDaysISO(currentDate, 11),
-            season_year: seasonYear,
-            stage: 'ROUND_OF_16',
-            is_knockout: true,
-          })
+        const secParticipants = [...losers, ...secExtra].slice(0, 16)
+        if (secParticipants.length >= 12) {
+          const secSchedule = isLibertadoresRegion
+            ? generateFourTeamGroupsSchedule(secParticipants, addDaysISO(groupStart, 1), 14)
+            : generatePartialRoundRobin(secParticipants, 8, addDaysISO(groupStart, 1), 14)
+          for (const m of secSchedule) {
+            secRows.push({
+              save_id: saveId,
+              competition_id: secComp.id,
+              home_team_id: m.home_team_id,
+              away_team_id: m.away_team_id,
+              match_date: m.match_date,
+              season_year: seasonYear,
+              round_number: m.round_number,
+              stage: 'GROUP_STAGE',
+              is_knockout: false,
+            })
+          }
         }
       }
 
       await Promise.all([
-        r16Rows.length > 0 ? supabase.from('save_matches').insert(r16Rows) : Promise.resolve(),
+        mainGroupRows.length > 0 ? supabase.from('save_matches').insert(mainGroupRows) : Promise.resolve(),
         secRows.length > 0 ? supabase.from('save_matches').insert(secRows) : Promise.resolve(),
         supabase.from('save_news_events').insert({
           save_id: saveId,
           event_date: currentDate,
           category: 'MATCH',
-          title: isBra
-            ? `Sorteio CONMEBOL: Oitavas da Libertadores & Sul-Americana ${seasonYear}`
-            : `Sorteio UEFA: Oitavas da Champions & Europa League ${seasonYear}`,
-          body: `Concluída a fase preliminar, os 4 classificados se juntaram aos cabeças de chave nas Oitavas de Final, e os eliminados foram redirecionados para a ${secComp?.name || (isBra ? 'Copa Sul-Americana' : 'UEFA Europa League')}.`,
+          title: isLibertadoresRegion
+            ? `Sorteio CONMEBOL: Fase de Grupos da Libertadores & Sul-Americana ${seasonYear}!`
+            : `Sorteio UEFA: Fase de Liga da Champions & Europa League ${seasonYear}!`,
+          body: isLibertadoresRegion
+            ? `Concluída a Pré-Libertadores, os 16 clubes iniciam a Fase de Grupos (6 rodadas, turno e returno). Os 8 melhores avançam ao Mata-Mata!`
+            : `Concluídos os Play-offs, os 16 clubes iniciam a Fase de Liga da UEFA (8 rodadas completas). Os 8 melhores da tabela geral avançam ao Mata-Mata!`,
         }),
       ])
     }
@@ -532,7 +471,7 @@ export async function processAutomaticDrawsAndStages(
       await supabase.rpc('start_intercontinental_cup', { p_save_id: saveId })
     }
 
-    // 7B. TRANSIÇÃO AUTOMÁTICA: 1ª FASE (GROUP_STAGE) -> MATA-MATA RANQUEADO (1ºx8º, 2ºx7º, 3ºx6º, 4ºx5º ou 1ºx4º, 2ºx3º)
+    // 7B. TRANSIÇÃO AUTOMÁTICA: 1ª FASE / FASE DE GRUPOS / FASE DE LIGA -> MATA-MATA RANQUEADO (1º×8º, 2º×7º, 3º×6º, 4º×5º ou 1º×4º, 2º×3º)
     const groupStageCompIds = [STATE_COMP_ID, mainContId, secComp?.id].filter(Boolean) as string[]
     for (const cid of groupStageCompIds) {
       const allMs = byComp.get(cid) || []
@@ -544,7 +483,7 @@ export async function processAutomaticDrawsAndStages(
         const qualifiersCount = stateFmt ? stateFmt.knockoutQualifiers : ranked.length >= 8 ? 8 : 4
         const qualified = ranked.slice(0, qualifiersCount)
         const nextStage = qualifiersCount === 8 ? 'QUARTER_FINAL' : 'SEMI_FINAL'
-        const koDate = addDaysISO(currentDate, 5)
+        const koDate = addDaysISO(currentDate, 6)
         const koRows = []
         for (let i = 0; i < qualified.length / 2; i++) {
           koRows.push({
@@ -566,7 +505,7 @@ export async function processAutomaticDrawsAndStages(
               ? 'Copa Libertadores'
               : cid === CHAMPIONS_COMP_ID
               ? 'UEFA Champions League'
-              : 'Copa Sul-Americana'
+              : secComp?.name || 'Torneio Continental'
           await Promise.all([
             supabase.from('save_matches').insert(koRows),
             supabase.from('save_news_events').insert({
@@ -574,7 +513,11 @@ export async function processAutomaticDrawsAndStages(
               event_date: currentDate,
               category: 'MATCH',
               title: `${compLabel} ${seasonYear}: Mata-Mata definido (${qualifiersCount} classificados)!`,
-              body: `Encerrada a fase classificatória, os ${qualifiersCount} melhores colocados avançaram para ${nextStage === 'QUARTER_FINAL' ? 'as Quartas de Final (1º×8º, 2º×7º, 3º×6º, 4º×5º)' : 'as Semifinais (1º×4º, 2º×3º)'}!`,
+              body: `Encerrada a fase classificatória, os ${qualifiersCount} melhores avançam para ${
+                nextStage === 'QUARTER_FINAL'
+                  ? 'as Quartas de Final (1º×8º, 2º×7º, 3º×6º, 4º×5º)'
+                  : 'as Semifinais (1º×4º, 2º×3º)'
+              }!`,
             }),
           ])
         }

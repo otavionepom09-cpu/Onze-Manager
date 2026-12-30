@@ -153,7 +153,7 @@ export async function negotiateTransfer(
   const sellerClubId = sp.club_id
   const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
 
-  const ops: PromiseLike<unknown>[] = [
+  const [clubRes, playerRes, ledgerRes] = await Promise.all([
     supabase
       .from('save_clubs')
       .update({ finance_balance: Number(buyerClub.finance_balance) - finalPrice })
@@ -179,7 +179,18 @@ export async function negotiateTransfer(
       title: `Reforço anunciado: ${playerName}`,
       body: `Negociação concluída com sucesso! ${playerName} agora integra o seu elenco.${clausePct > 0 ? ` O acordo inclui ${clausePct}% de cláusula de revenda futura.` : ''}`,
     }),
-  ]
+  ])
+
+  if (clubRes.error || playerRes.error) {
+    console.error('negotiateTransfer update error:', clubRes.error || playerRes.error)
+    return {
+      status: 'ERROR',
+      message: `Erro ao registrar transferência: ${(clubRes.error || playerRes.error)?.message || 'tente novamente.'}`,
+    }
+  }
+  if (ledgerRes.error) {
+    console.error('negotiateTransfer ledger warning:', ledgerRes.error)
+  }
 
   if (sellerClubId) {
     const { data: sellerClub } = await supabase
@@ -190,17 +201,14 @@ export async function negotiateTransfer(
       .maybeSingle()
 
     if (sellerClub) {
-      ops.push(
-        supabase
-          .from('save_clubs')
-          .update({ finance_balance: Number(sellerClub.finance_balance) + finalPrice })
-          .eq('save_id', save.id)
-          .eq('club_id', sellerClubId)
-      )
+      await supabase
+        .from('save_clubs')
+        .update({ finance_balance: Number(sellerClub.finance_balance) + finalPrice })
+        .eq('save_id', save.id)
+        .eq('club_id', sellerClubId)
     }
   }
 
-  await Promise.all(ops)
   revalidatePath(`/play/${save.id}`, 'layout')
 
   return {
@@ -305,30 +313,148 @@ export async function sellPlayer(saveId: string, playerId: string) {
 }
 
 export async function respondOffer(saveId: string, offerId: string, accept: boolean) {
-  const parsedSave = buyPlayerSchema.shape.saveId.safeParse(saveId)
-  const parsedOffer = buyPlayerSchema.shape.playerId.safeParse(offerId)
-  if (!parsedSave.success || !parsedOffer.success) {
-    return { error: 'Dados da proposta inválidos.' }
+  try {
+    const parsedSave = buyPlayerSchema.shape.saveId.safeParse(saveId)
+    const parsedOffer = buyPlayerSchema.shape.playerId.safeParse(offerId)
+    if (!parsedSave.success || !parsedOffer.success) {
+      return { error: 'Dados da proposta inválidos.' }
+    }
+
+    const { supabase, user } = await requireAuthenticatedUser()
+    const save = await assertSaveOwnership(supabase, parsedSave.data, user.id)
+
+    const { data: offer, error: offerErr } = await supabase
+      .from('save_transfer_offers')
+      .select('id, player_id, buyer_club_id, seller_club_id, offer_amount, status')
+      .eq('id', parsedOffer.data)
+      .eq('save_id', save.id)
+      .maybeSingle()
+
+    if (offerErr || !offer) {
+      return { error: 'Proposta não encontrada.' }
+    }
+    if (offer.status !== 'PENDING') {
+      return { error: 'Esta proposta já foi respondida.' }
+    }
+
+    if (!accept) {
+      const { error: rejErr } = await supabase
+        .from('save_transfer_offers')
+        .update({ status: 'REJECTED' })
+        .eq('id', offer.id)
+        .eq('save_id', save.id)
+      if (rejErr) return { error: 'Erro ao recusar a proposta.' }
+      revalidatePath(`/play/${save.id}`, 'layout')
+      return { success: true }
+    }
+
+    const [{ data: squadRows }, { data: sellerClub }, { data: buyerClub }, { data: playerRow }, { data: buyerMeta }] =
+      await Promise.all([
+        supabase
+          .from('save_players')
+          .select('player_id')
+          .eq('save_id', save.id)
+          .eq('club_id', offer.seller_club_id),
+        supabase
+          .from('save_clubs')
+          .select('finance_balance, transfer_ban_level')
+          .eq('save_id', save.id)
+          .eq('club_id', offer.seller_club_id)
+          .maybeSingle(),
+        supabase
+          .from('save_clubs')
+          .select('finance_balance')
+          .eq('save_id', save.id)
+          .eq('club_id', offer.buyer_club_id)
+          .maybeSingle(),
+        supabase
+          .from('players')
+          .select('first_name, last_name')
+          .eq('id', offer.player_id)
+          .maybeSingle(),
+        supabase
+          .from('clubs')
+          .select('name')
+          .eq('id', offer.buyer_club_id)
+          .maybeSingle(),
+      ])
+
+    if (Number((sellerClub as any)?.transfer_ban_level || 0) >= 2) {
+      return {
+        error: 'TRANSFER BAN TOTAL ativo: seu clube está impedido de concluir vendas até regularizar a dívida em Finanças.',
+      }
+    }
+
+    if ((squadRows?.length || 0) <= 14) {
+      return { error: 'Você precisa manter pelo menos 14 jogadores no elenco antes de vender este atleta.' }
+    }
+
+    const amount = Number(offer.offer_amount || 0)
+    const playerName = playerRow
+      ? `${playerRow.first_name || ''} ${playerRow.last_name || ''}`.trim()
+      : 'Atleta'
+    const buyerName = buyerMeta?.name || 'Clube Comprador'
+
+    const [playerMoveRes, sellerCashRes, offerStatusRes] = await Promise.all([
+      supabase
+        .from('save_players')
+        .update({ club_id: offer.buyer_club_id, squad_status: 'RESERVE' })
+        .eq('save_id', save.id)
+        .eq('player_id', offer.player_id),
+      supabase
+        .from('save_clubs')
+        .update({ finance_balance: Number(sellerClub?.finance_balance || 0) + amount })
+        .eq('save_id', save.id)
+        .eq('club_id', offer.seller_club_id),
+      supabase
+        .from('save_transfer_offers')
+        .update({ status: 'ACCEPTED' })
+        .eq('id', offer.id)
+        .eq('save_id', save.id),
+    ])
+
+    if (playerMoveRes.error || sellerCashRes.error || offerStatusRes.error) {
+      console.error('respondOffer write error:', playerMoveRes.error || sellerCashRes.error || offerStatusRes.error)
+      return {
+        error: `Não foi possível concluir a transferência: ${(playerMoveRes.error || sellerCashRes.error || offerStatusRes.error)?.message || 'tente novamente.'}`,
+      }
+    }
+
+    const followUps: PromiseLike<unknown>[] = [
+      supabase.from('save_finances_ledger').insert({
+        save_id: save.id,
+        club_id: offer.seller_club_id,
+        entry_date: save.current_date,
+        category: 'TRANSFERS',
+        amount,
+        description: `Venda aceita para ${buyerName}: ${playerName}`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: save.id,
+        event_date: save.current_date,
+        category: 'TRANSFER',
+        title: `Venda concluída: ${playerName} acerta com ${buyerName}`,
+        body: `Proposta oficial aceita! ${playerName} foi negociado com o ${buyerName} e o valor já entrou no caixa do clube.`,
+      }),
+    ]
+
+    if (buyerClub) {
+      followUps.push(
+        supabase
+          .from('save_clubs')
+          .update({ finance_balance: Number(buyerClub.finance_balance || 0) - amount })
+          .eq('save_id', save.id)
+          .eq('club_id', offer.buyer_club_id)
+      )
+    }
+
+    await Promise.all(followUps)
+    revalidatePath(`/play/${save.id}`, 'layout')
+    return { success: true }
+  } catch (err: any) {
+    console.error('respondOffer unexpected error:', err)
+    return { error: err?.message || 'Não foi possível responder à proposta.' }
   }
-
-  const { supabase } = await requireAuthenticatedUser()
-  const { data, error } = await supabase.rpc('respond_transfer_offer', {
-    p_save_id: parsedSave.data,
-    p_offer_id: parsedOffer.data,
-    p_accept: accept,
-  })
-
-  if (error) {
-    console.error('respond_transfer_offer error:', error)
-    return { error: 'Não foi possível responder à proposta.' }
-  }
-
-  if (data?.error) {
-    return { error: data.error as string }
-  }
-
-  revalidatePath(`/play/${parsedSave.data}`, 'layout')
-  return { success: true }
 }
 
 export async function acquirePlayerDealAction(
@@ -375,7 +501,7 @@ export async function acquirePlayerDealAction(
       }
     }
 
-    if (dealType === 'LOAN_WITH_OPTION') {
+    if (dealType === 'LOAN' || dealType === 'LOAN_WITH_OPTION') {
       const { data: sp } = await supabase
         .from('save_players')
         .select('player_id, club_id, players(first_name, last_name, value), clubs!club_id(name)')
@@ -398,7 +524,7 @@ export async function acquirePlayerDealAction(
       }
 
       const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
-      await Promise.all([
+      const [cashRes, moveRes] = await Promise.all([
         supabase
           .from('save_clubs')
           .update({ finance_balance: balance - loanFee })
@@ -406,9 +532,18 @@ export async function acquirePlayerDealAction(
           .eq('club_id', mgr.club_id),
         supabase
           .from('save_players')
-          .update({ club_id: mgr.club_id, squad_status: 'RESERVE' })
+          .update({ club_id: mgr.club_id, squad_status: 'RESERVE', morale: 92 })
           .eq('save_id', save.id)
           .eq('player_id', parsed.data.playerId),
+      ])
+
+      if (cashRes.error || moveRes.error) {
+        return {
+          error: `Erro ao registrar empréstimo: ${(cashRes.error || moveRes.error)?.message || 'tente novamente.'}`,
+        }
+      }
+
+      await Promise.all([
         supabase.from('save_finances_ledger').insert({
           save_id: save.id,
           club_id: mgr.club_id,
@@ -530,16 +665,7 @@ export async function acquirePlayerDealAction(
       }
     }
 
-    // Empréstimo continua usando a RPC padrão
-    const { data, error } = await supabase.rpc('acquire_player_deal', {
-      p_save_id: parsed.data.saveId,
-      p_player_id: parsed.data.playerId,
-      p_deal_type: dealType,
-    })
-    if (error) return { error: error.message }
-    if (data?.error) return { error: data.error as string }
-    revalidatePath(`/play/${parsed.data.saveId}`, 'layout')
-    return { success: true, playerName: data?.playerName as string, fee: data?.fee as number }
+    return { error: 'Modalidade de acordo inválida.' }
   } catch (err: any) {
     return { error: err?.message || 'Erro ao concluir acordo.' }
   }
@@ -557,6 +683,9 @@ export async function triggerReleaseClauseAction(saveId: string, playerId: strin
       .select('club_id, clubs(countries(code))')
       .eq('save_id', parsed.data.saveId)
       .maybeSingle()
+
+    if (!mgr?.club_id) return { error: 'Clube do treinador não encontrado.' }
+
     const clubObj: any = Array.isArray((mgr as any)?.clubs) ? (mgr as any).clubs[0] : (mgr as any)?.clubs
     const countryObj: any = Array.isArray(clubObj?.countries) ? clubObj.countries[0] : clubObj?.countries
     const winStatus = getTransferWindowStatus(countryObj?.code, save.current_date || '2026-01-01')
@@ -566,14 +695,104 @@ export async function triggerReleaseClauseAction(saveId: string, playerId: strin
       }
     }
 
-    const { data, error } = await supabase.rpc('trigger_release_clause', {
-      p_save_id: parsed.data.saveId,
-      p_player_id: parsed.data.playerId,
-    })
-    if (error) return { error: error.message }
-    if (data?.error) return { error: data.error as string }
-    revalidatePath(`/play/${parsed.data.saveId}`, 'layout')
-    return { success: true, playerName: data?.playerName as string, clause: Number(data?.clause || 0) }
+    const [{ data: buyerClub }, { data: sp }] = await Promise.all([
+      supabase
+        .from('save_clubs')
+        .select('finance_balance, transfer_ban_level')
+        .eq('save_id', save.id)
+        .eq('club_id', mgr.club_id)
+        .maybeSingle(),
+      supabase
+        .from('save_players')
+        .select('player_id, club_id, release_clause_eur, players(first_name, last_name, value)')
+        .eq('save_id', save.id)
+        .eq('player_id', parsed.data.playerId)
+        .maybeSingle(),
+    ])
+
+    if (!buyerClub || !sp) return { error: 'Atleta ou clube não encontrado.' }
+    if (Number((buyerClub as any).transfer_ban_level || 0) >= 1) {
+      return {
+        error: 'TRANSFER BAN ATIVO: proibido pagar multa rescisória até quitar dívidas bancárias em Finanças.',
+      }
+    }
+    if (sp.club_id === mgr.club_id) {
+      return { error: 'Este jogador já pertence ao seu elenco.' }
+    }
+
+    const pInfo: any = Array.isArray(sp.players) ? sp.players[0] : sp.players
+    const baseVal = Number(pInfo?.value || 1_000_000)
+    const clause = Number((sp as any).release_clause_eur || Math.round(baseVal * 1.45))
+    const balance = Number(buyerClub.finance_balance || 0)
+
+    if (balance < clause) {
+      return { error: 'Saldo insuficiente para pagar a multa rescisória integral.' }
+    }
+
+    const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
+    const [cashRes, moveRes] = await Promise.all([
+      supabase
+        .from('save_clubs')
+        .update({ finance_balance: balance - clause })
+        .eq('save_id', save.id)
+        .eq('club_id', mgr.club_id),
+      supabase
+        .from('save_players')
+        .update({
+          club_id: mgr.club_id,
+          squad_status: 'RESERVE',
+          morale: 95,
+          release_clause_eur: Math.round(clause * 1.6),
+        })
+        .eq('save_id', save.id)
+        .eq('player_id', parsed.data.playerId),
+    ])
+
+    if (cashRes.error || moveRes.error) {
+      return {
+        error: `Erro ao pagar multa rescisória: ${(cashRes.error || moveRes.error)?.message || 'tente novamente.'}`,
+      }
+    }
+
+    const followUps: PromiseLike<unknown>[] = [
+      supabase.from('save_finances_ledger').insert({
+        save_id: save.id,
+        club_id: mgr.club_id,
+        entry_date: save.current_date,
+        category: 'TRANSFERS',
+        amount: -clause,
+        description: `Multa rescisória paga: ${playerName}`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: save.id,
+        event_date: save.current_date,
+        category: 'TRANSFER',
+        title: `MULTA PAGA: ${playerName} é reforço imediato!`,
+        body: `O clube depositou integralmente a cláusula de rescisão e contratou ${playerName} sem negociação!`,
+      }),
+    ]
+
+    if (sp.club_id) {
+      const { data: sellerClub } = await supabase
+        .from('save_clubs')
+        .select('finance_balance')
+        .eq('save_id', save.id)
+        .eq('club_id', sp.club_id)
+        .maybeSingle()
+      if (sellerClub) {
+        followUps.push(
+          supabase
+            .from('save_clubs')
+            .update({ finance_balance: Number(sellerClub.finance_balance || 0) + clause })
+            .eq('save_id', save.id)
+            .eq('club_id', sp.club_id)
+        )
+      }
+    }
+
+    await Promise.all(followUps)
+    revalidatePath(`/play/${save.id}`, 'layout')
+    return { success: true, playerName, clause }
   } catch (err: any) {
     return { error: err?.message || 'Erro ao pagar multa rescisória.' }
   }

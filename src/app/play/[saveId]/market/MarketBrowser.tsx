@@ -317,7 +317,7 @@ export function MarketBrowser({
     ])
   }
 
-  const handleSubmitOffer = async (amountToSend?: number) => {
+  const handleSubmitOffer = async (amountToSend?: number, isAcceptingCounter = false) => {
     if (!negPlayer || walkedOut) return
     const finalOffer = Math.max(50000, Math.round(amountToSend ?? offerEur))
     const clubName = negPlayer.clubs?.name || 'Diretoria'
@@ -332,7 +332,7 @@ export function MarketBrowser({
     ])
 
     // Avaliação de confiança e postura real na mesa antes/junto ao servidor
-    if (ratio < 0.65) {
+    if (!isAcceptingCounter && ratio < 0.65) {
       const nextTrust = Math.max(0, trust - 35)
       setTrust(nextTrust)
       setLastOfferEur(finalOffer)
@@ -1207,7 +1207,7 @@ export function MarketBrowser({
                         disabled={negBusy || financeBalance < negResult.counterOfferEur}
                         onClick={() => {
                           setOfferEur(negResult.counterOfferEur)
-                          handleSubmitOffer(negResult.counterOfferEur)
+                          handleSubmitOffer(negResult.counterOfferEur, true)
                         }}
                         className="font-bold bg-emerald-500 hover:bg-emerald-400 text-black"
                       >

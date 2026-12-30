@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -44,6 +45,7 @@ export function IncomingOffers({
   userCurrency?: CurrencyCode
 }) {
   const { locale } = useLocale()
+  const router = useRouter()
   const toast = useToast()
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -53,8 +55,12 @@ export function IncomingOffers({
     setBusyId(offerId)
     const res = await respondOffer(saveId, offerId, accept)
     setBusyId(null)
-    if (res?.error) toast.error(res.error, 'Erro na proposta')
-    else toast.success(accept ? 'Proposta aceita! Transferência concluída.' : 'Proposta recusada.', 'Mercado')
+    if (res?.error) {
+      toast.error(res.error, 'Erro na proposta')
+    } else {
+      toast.success(accept ? 'Proposta aceita! Transferência concluída.' : 'Proposta recusada.', 'Mercado')
+      router.refresh()
+    }
   }
 
   return (

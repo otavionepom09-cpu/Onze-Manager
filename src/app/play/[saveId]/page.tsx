@@ -34,6 +34,7 @@ import { PressConferenceCard } from './PressConferenceCard'
 import { ManagerOnboardingGuide } from './ManagerOnboardingGuide'
 import { EarlyChampionBanner, type ClinchedTitleInfo } from './EarlyChampionBanner'
 import { ShareCareerButton } from '@/components/domain/ShareCareerButton'
+import { BallonDorModal } from '@/components/domain/BallonDorModal'
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -98,6 +99,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
     { data: lastMatch },
     { data: clubSeasonMatches },
     { data: nationalCupMeta },
+    { data: latestAwards },
   ] = await Promise.all([
     supabase
       .from('save_clubs')
@@ -147,6 +149,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
           .limit(1)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase
+      .from('save_season_awards')
+      .select('season_year, award_type, winner_name, club_name, metric_label')
+      .eq('save_id', saveId)
+      .order('season_year', { ascending: false })
+      .limit(10),
   ])
 
   const clubMeta = unwrap(clubData?.clubs)
@@ -437,6 +445,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
             </Link>
           </div>
         )}
+        <BallonDorModal
+          saveId={saveId}
+          managerName={manager.name}
+          awards={(latestAwards || []) as any}
+        />
         <EarlyChampionBanner
           saveId={saveId}
           clubName={clubName}

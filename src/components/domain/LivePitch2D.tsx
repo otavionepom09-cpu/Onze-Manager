@@ -308,7 +308,38 @@ export function LivePitch2D({
     const defSide: 'home' | 'away' = isHomeEv ? 'away' : 'home'
     const dir = isHomeEv ? 1 : -1
     const wingerIdx = lastEvent.minute % 2 === 0 ? 8 : 10
-    const wingerY = wingerIdx === 8 ? (isHomeEv ? 20 : 80) : isHomeEv ? 80 : 20
+    const wingerY = wingerIdx === 8 ? (isHomeEv ? 18 : 82) : isHomeEv ? 82 : 18
+
+    // Não interrompe uma jogada de GOL ou VAR que já está acontecendo na tela!
+    if (sim.script.length > 0 && lastEvent.type !== 'GOAL' && lastEvent.type !== 'DISALLOWED_GOAL') {
+      return
+    }
+
+    // Se a bola está com o adversário, começa com uma interceptação realista pelo jogador mais próximo do time atacante!
+    const buildRecoveryPrefix = (): ScriptStep[] => {
+      if (sim.ball.carrierSide === atkSide) return []
+      let nearest = sim.players.find((p) => p.side === atkSide && p.index === 6)
+      let bestDist = 999
+      for (const p of sim.players) {
+        if (p.side !== atkSide || p.role === 'GK') continue
+        const d = Math.hypot(p.x - sim.ball.x, p.y - sim.ball.y)
+        if (d < bestDist) {
+          bestDist = d
+          nearest = p
+        }
+      }
+      if (!nearest) return []
+      return [
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: nearest.index,
+          prepTargetX: Math.max(12, Math.min(88, sim.ball.x + dir * 4)),
+          prepTargetY: sim.ball.y,
+          holdAfter: 0.22,
+        },
+      ]
+    }
 
     if (lastEvent.type === 'OFFSIDE') {
       const defLine = sim.players
@@ -321,16 +352,15 @@ export function LivePitch2D({
 
       sim.attackPhase = isHomeEv ? 0.65 : -0.65
       sim.script = [
-        // 1. Bola chega suavemente ao meia armador (sem teleporte!)
+        ...buildRecoveryPrefix(),
         {
           kind: 'PASS',
           toSide: atkSide,
           toIdx: 6,
-          prepTargetX: isHomeEv ? 52 : 48,
+          prepTargetX: isHomeEv ? 54 : 46,
           prepTargetY: 50,
-          holdAfter: 0.22,
+          holdAfter: 0.26,
         },
-        // 2. Meia enfia a bola para o atacante que parte adiantado; linha amarela surge no passe!
         {
           kind: 'OFFSIDE_PASS',
           toSide: atkSide,
@@ -367,34 +397,31 @@ export function LivePitch2D({
 
       sim.attackPhase = isHomeEv ? 0.95 : -0.95
       sim.script = [
-        // 1. Construção no meio-campo (a partir de onde a bola ESTÁ agora)
+        ...buildRecoveryPrefix(),
         {
           kind: 'PASS',
           toSide: atkSide,
           toIdx: 6,
-          prepTargetX: isHomeEv ? 54 : 46,
+          prepTargetX: isHomeEv ? 55 : 45,
           prepTargetY: 50,
-          holdAfter: 0.18,
+          holdAfter: 0.22,
         },
-        // 2. Abertura na ponta para o assistente avançar
         {
           kind: 'PASS',
           toSide: atkSide,
           toIdx: wingerIdx,
-          prepTargetX: isHomeEv ? 75 : 25,
+          prepTargetX: isHomeEv ? 76 : 24,
           prepTargetY: wingerY,
-          holdAfter: 0.2,
+          holdAfter: 0.24,
         },
-        // 3. Cruzamento / assistência para o atacante na área
         {
           kind: 'PASS',
           toSide: atkSide,
           toIdx: 9,
-          prepTargetX: isHomeEv ? 84 : 16,
+          prepTargetX: isHomeEv ? 85 : 15,
           prepTargetY: 48,
-          holdAfter: 0.18,
+          holdAfter: 0.22,
         },
-        // 4. Finalização no canto da rede — banner SÓ aparece quando a bola entra!
         {
           kind: 'SHOT',
           toSide: defSide,
@@ -437,25 +464,23 @@ export function LivePitch2D({
       const targetY = 45 + ((lastEvent.minute * 5) % 10)
       sim.attackPhase = isHomeEv ? 0.9 : -0.9
       sim.script = [
-        // 1. Passe para o ponta/meia chegando no ataque
+        ...buildRecoveryPrefix(),
         {
           kind: 'PASS',
           toSide: atkSide,
           toIdx: wingerIdx,
-          prepTargetX: isHomeEv ? 72 : 28,
+          prepTargetX: isHomeEv ? 73 : 27,
           prepTargetY: wingerY,
-          holdAfter: 0.18,
+          holdAfter: 0.22,
         },
-        // 2. Passe para o atacante na entrada da área
         {
           kind: 'PASS',
           toSide: atkSide,
           toIdx: 9,
-          prepTargetX: isHomeEv ? 82 : 18,
+          prepTargetX: isHomeEv ? 83 : 17,
           prepTargetY: 50,
-          holdAfter: 0.18,
+          holdAfter: 0.22,
         },
-        // 3. Chute ao gol e defesa do goleiro
         {
           kind: 'SHOT',
           toSide: defSide,
@@ -484,11 +509,32 @@ export function LivePitch2D({
     }
 
     if (lastEvent.type === 'CORNER') {
+      // Desenrolar REAL do escanteio: recuperação -> jogada pela ponta -> corte/desvio do zagueiro pela linha de fundo -> cobrança!
       const cornerX = isHomeEv ? 96 : 4
-      const cornerY = lastEvent.minute % 2 === 0 ? 6 : 94
-      sim.attackPhase = isHomeEv ? 0.95 : -0.95
+      const cornerY = wingerY < 50 ? 6 : 94
+      const defFullbackIdx = wingerIdx === 8 ? 4 : 1
+      sim.attackPhase = isHomeEv ? 0.92 : -0.92
       sim.script = [
-        // 1. Bola sai pela linha de fundo até a bandeirinha de escanteio
+        ...buildRecoveryPrefix(),
+        // 1. Bola chega ao meia e abre para o ponta acelerar no fundo
+        {
+          kind: 'PASS',
+          toSide: atkSide,
+          toIdx: wingerIdx,
+          prepTargetX: isHomeEv ? 78 : 22,
+          prepTargetY: wingerY,
+          holdAfter: 0.22,
+        },
+        // 2. Ponta tenta o cruzamento e o zagueiro/lateral adversário trava o lance
+        {
+          kind: 'PASS',
+          toSide: defSide,
+          toIdx: defFullbackIdx,
+          prepTargetX: isHomeEv ? 88 : 12,
+          prepTargetY: wingerY < 50 ? 22 : 78,
+          holdAfter: 0.14,
+        },
+        // 3. Bola desviada sai pela linha de fundo -> Escanteio marcado!
         {
           kind: 'PASS',
           toSide: atkSide,
@@ -497,18 +543,18 @@ export function LivePitch2D({
           fixedTargetY: cornerY,
           prepTargetX: cornerX,
           prepTargetY: cornerY,
-          holdAfter: 0.25,
-          onLaunch: () => {
+          holdAfter: 0.42,
+          onArrive: () => {
             sim.banner = {
               text: `🚩 Escanteio — ${isHomeEv ? homeName : awayName}`,
               bg: 'rgba(10, 15, 28, 0.88)',
               fg: '#34d399',
               border: '#34d399',
-              timer: 1.6,
+              timer: 1.8,
             }
           },
         },
-        // 2. Cobrança levantada na área para o centroavante
+        // 4. Cobrança levantada na área para o centroavante disputar
         {
           kind: 'PASS',
           toSide: atkSide,

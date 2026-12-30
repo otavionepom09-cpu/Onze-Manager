@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, Flag, GraduationCap, History, Home, Landmark, Menu, MessageSquare, Newspaper, Shield, Smartphone, Trophy, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
+import { SpotifyMiniPlayer } from '@/components/layout/SpotifyMiniPlayer'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
@@ -297,6 +298,7 @@ export function GameShell({
           })}
         </nav>
       </div>
+      <SpotifyMiniPlayer />
     </div>
   )
 }

@@ -65,8 +65,24 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
     ? 'HIGH'
     : 'NORMAL'
 
+  const VALID_FORMATIONS = [
+    '4-3-3',
+    '4-2-3-1',
+    '4-4-2',
+    '4-3-1-2',
+    '4-1-4-1',
+    '4-3-2-1',
+    '4-5-1',
+    '4-2-4',
+    '3-5-2',
+    '3-4-3',
+    '3-4-2-1',
+    '5-3-2',
+    '5-4-1',
+  ]
+
   const initialTactics = {
-    formation: (['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2'].includes(tactics?.formation || '')
+    formation: (VALID_FORMATIONS.includes(tactics?.formation || '')
       ? tactics?.formation
       : '4-3-3') as any,
     mentality: (['VERY_DEFENSIVE', 'DEFENSIVE', 'BALANCED', 'ATTACKING', 'VERY_ATTACKING'].includes(tactics?.mentality || '')

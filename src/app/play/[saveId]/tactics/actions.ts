@@ -5,7 +5,21 @@ import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/se
 import { uuidSchema } from '@/lib/validation/schemas'
 import { z } from 'zod'
 
-const VALID_FORMATIONS = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2'] as const
+const VALID_FORMATIONS = [
+  '4-3-3',
+  '4-2-3-1',
+  '4-4-2',
+  '4-3-1-2',
+  '4-1-4-1',
+  '4-3-2-1',
+  '4-5-1',
+  '4-2-4',
+  '3-5-2',
+  '3-4-3',
+  '3-4-2-1',
+  '5-3-2',
+  '5-4-1',
+] as const
 const VALID_MENTALITIES = ['VERY_DEFENSIVE', 'DEFENSIVE', 'BALANCED', 'ATTACKING', 'VERY_ATTACKING'] as const
 const VALID_PLAY_STYLES = ['POSSESSION', 'COUNTER', 'DIRECT', 'WING_PLAY', 'BALANCED'] as const
 const VALID_PRESSING = ['LOW', 'MEDIUM', 'HIGH', 'GEGENPRESS'] as const

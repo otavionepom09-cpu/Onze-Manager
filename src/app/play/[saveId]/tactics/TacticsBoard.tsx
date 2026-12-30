@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { AlertTriangle, ArrowLeftRight, Globe2, HeartPulse, Move, RotateCcw, Save, Shield, Sparkles, Wand2 } from 'lucide-react'
 import { saveTactics } from './actions'
 import { useLocale } from '@/components/i18n/LocaleProvider'
-import { getLocalizedPosition } from '@/lib/i18n/positions'
+import { getLocalizedPosition, getPositionOrder } from '@/lib/i18n/positions'
 import { ClubKit } from '@/components/domain/ClubKit'
 import { assignSquadJerseyNumbers } from '@/lib/constants/realJerseyNumbers'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -34,8 +34,23 @@ interface Player {
   }
 }
 
+type FormationKey =
+  | '4-3-3'
+  | '4-2-3-1'
+  | '4-4-2'
+  | '4-3-1-2'
+  | '4-1-4-1'
+  | '4-3-2-1'
+  | '4-5-1'
+  | '4-2-4'
+  | '3-5-2'
+  | '3-4-3'
+  | '3-4-2-1'
+  | '5-3-2'
+  | '5-4-1'
+
 interface TacticsData {
-  formation: '4-3-3' | '4-4-2' | '4-2-3-1' | '3-5-2' | '5-3-2'
+  formation: FormationKey
   mentality: 'VERY_DEFENSIVE' | 'DEFENSIVE' | 'BALANCED' | 'ATTACKING' | 'VERY_ATTACKING'
   play_style: 'POSSESSION' | 'COUNTER' | 'DIRECT' | 'WING_PLAY' | 'BALANCED'
   pressing: 'LOW' | 'MEDIUM' | 'HIGH' | 'GEGENPRESS'
@@ -47,7 +62,23 @@ interface TacticsData {
   lineup_slots?: Record<string, string>
 }
 
-const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: number; y: number }[]> = {
+const FORMATION_OPTIONS: { value: FormationKey; label: string }[] = [
+  { value: '4-3-3', label: '4-3-3 (Clássico / Pontas)' },
+  { value: '4-2-3-1', label: '4-2-3-1 (Moderno / 2 Volantes)' },
+  { value: '4-4-2', label: '4-4-2 (Duas Linhas de 4)' },
+  { value: '4-3-1-2', label: '4-3-1-2 (Losango / Diamante)' },
+  { value: '4-1-4-1', label: '4-1-4-1 (Compacto / 1 Volante)' },
+  { value: '4-3-2-1', label: '4-3-2-1 (Árvore de Natal)' },
+  { value: '4-5-1', label: '4-5-1 (Meio-Campo Povoado)' },
+  { value: '4-2-4', label: '4-2-4 (Ultraofensivo)' },
+  { value: '3-5-2', label: '3-5-2 (Alas & 2 Atacantes)' },
+  { value: '3-4-3', label: '3-4-3 (3 Zagueiros + Tridente)' },
+  { value: '3-4-2-1', label: '3-4-2-1 (2 Meias + Centroavante)' },
+  { value: '5-3-2', label: '5-3-2 (Linha de 5 + Contra-ataque)' },
+  { value: '5-4-1', label: '5-4-1 (Bloco Baixo / Retranca)' },
+]
+
+const FORMATION_COORDS: Record<FormationKey, { label: string; x: number; y: number }[]> = {
   '4-3-3': [
     { label: 'GK', x: 50, y: 90 },
     { label: 'LB', x: 15, y: 72 },
@@ -60,19 +91,6 @@ const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: num
     { label: 'LW', x: 18, y: 22 },
     { label: 'ST', x: 50, y: 15 },
     { label: 'RW', x: 82, y: 22 },
-  ],
-  '4-4-2': [
-    { label: 'GK', x: 50, y: 90 },
-    { label: 'LB', x: 15, y: 72 },
-    { label: 'CB', x: 38, y: 75 },
-    { label: 'CB', x: 62, y: 75 },
-    { label: 'RB', x: 85, y: 72 },
-    { label: 'LM', x: 15, y: 46 },
-    { label: 'CM', x: 38, y: 50 },
-    { label: 'CM', x: 62, y: 50 },
-    { label: 'RM', x: 85, y: 46 },
-    { label: 'ST', x: 37, y: 18 },
-    { label: 'ST', x: 63, y: 18 },
   ],
   '4-2-3-1': [
     { label: 'GK', x: 50, y: 90 },
@@ -87,6 +105,84 @@ const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: num
     { label: 'RW', x: 82, y: 34 },
     { label: 'ST', x: 50, y: 15 },
   ],
+  '4-4-2': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 },
+    { label: 'CB', x: 38, y: 75 },
+    { label: 'CB', x: 62, y: 75 },
+    { label: 'RB', x: 85, y: 72 },
+    { label: 'LM', x: 15, y: 46 },
+    { label: 'CM', x: 38, y: 50 },
+    { label: 'CM', x: 62, y: 50 },
+    { label: 'RM', x: 85, y: 46 },
+    { label: 'ST', x: 37, y: 18 },
+    { label: 'ST', x: 63, y: 18 },
+  ],
+  '4-3-1-2': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 },
+    { label: 'CB', x: 38, y: 75 },
+    { label: 'CB', x: 62, y: 75 },
+    { label: 'RB', x: 85, y: 72 },
+    { label: 'CM', x: 26, y: 50 },
+    { label: 'DM', x: 50, y: 58 },
+    { label: 'CM', x: 74, y: 50 },
+    { label: 'AM', x: 50, y: 35 },
+    { label: 'ST', x: 36, y: 17 },
+    { label: 'ST', x: 64, y: 17 },
+  ],
+  '4-1-4-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 },
+    { label: 'CB', x: 38, y: 75 },
+    { label: 'CB', x: 62, y: 75 },
+    { label: 'RB', x: 85, y: 72 },
+    { label: 'DM', x: 50, y: 58 },
+    { label: 'LM', x: 14, y: 40 },
+    { label: 'CM', x: 37, y: 43 },
+    { label: 'CM', x: 63, y: 43 },
+    { label: 'RM', x: 86, y: 40 },
+    { label: 'ST', x: 50, y: 16 },
+  ],
+  '4-3-2-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 },
+    { label: 'CB', x: 38, y: 75 },
+    { label: 'CB', x: 62, y: 75 },
+    { label: 'RB', x: 85, y: 72 },
+    { label: 'CM', x: 26, y: 53 },
+    { label: 'DM', x: 50, y: 56 },
+    { label: 'CM', x: 74, y: 53 },
+    { label: 'AM', x: 34, y: 33 },
+    { label: 'AM', x: 66, y: 33 },
+    { label: 'ST', x: 50, y: 15 },
+  ],
+  '4-5-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 73 },
+    { label: 'CB', x: 38, y: 76 },
+    { label: 'CB', x: 62, y: 76 },
+    { label: 'RB', x: 85, y: 73 },
+    { label: 'LM', x: 13, y: 46 },
+    { label: 'CM', x: 33, y: 50 },
+    { label: 'DM', x: 50, y: 55 },
+    { label: 'CM', x: 67, y: 50 },
+    { label: 'RM', x: 87, y: 46 },
+    { label: 'ST', x: 50, y: 17 },
+  ],
+  '4-2-4': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 73 },
+    { label: 'CB', x: 38, y: 76 },
+    { label: 'CB', x: 62, y: 76 },
+    { label: 'RB', x: 85, y: 73 },
+    { label: 'CM', x: 37, y: 52 },
+    { label: 'CM', x: 63, y: 52 },
+    { label: 'LW', x: 14, y: 24 },
+    { label: 'ST', x: 38, y: 17 },
+    { label: 'ST', x: 62, y: 17 },
+    { label: 'RW', x: 86, y: 24 },
+  ],
   '3-5-2': [
     { label: 'GK', x: 50, y: 90 },
     { label: 'CB', x: 25, y: 74 },
@@ -99,6 +195,32 @@ const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: num
     { label: 'RM', x: 88, y: 48 },
     { label: 'ST', x: 37, y: 18 },
     { label: 'ST', x: 63, y: 18 },
+  ],
+  '3-4-3': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'CB', x: 24, y: 74 },
+    { label: 'CB', x: 50, y: 76 },
+    { label: 'CB', x: 76, y: 74 },
+    { label: 'LM', x: 13, y: 48 },
+    { label: 'CM', x: 38, y: 52 },
+    { label: 'CM', x: 62, y: 52 },
+    { label: 'RM', x: 87, y: 48 },
+    { label: 'LW', x: 18, y: 22 },
+    { label: 'ST', x: 50, y: 15 },
+    { label: 'RW', x: 82, y: 22 },
+  ],
+  '3-4-2-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'CB', x: 24, y: 74 },
+    { label: 'CB', x: 50, y: 76 },
+    { label: 'CB', x: 76, y: 74 },
+    { label: 'LWB', x: 13, y: 52 },
+    { label: 'DM', x: 38, y: 55 },
+    { label: 'DM', x: 62, y: 55 },
+    { label: 'RWB', x: 87, y: 52 },
+    { label: 'AM', x: 33, y: 33 },
+    { label: 'AM', x: 67, y: 33 },
+    { label: 'ST', x: 50, y: 15 },
   ],
   '5-3-2': [
     { label: 'GK', x: 50, y: 90 },
@@ -113,7 +235,29 @@ const FORMATION_COORDS: Record<TacticsData['formation'], { label: string; x: num
     { label: 'ST', x: 37, y: 18 },
     { label: 'ST', x: 63, y: 18 },
   ],
+  '5-4-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LWB', x: 12, y: 67 },
+    { label: 'CB', x: 30, y: 76 },
+    { label: 'CB', x: 50, y: 77 },
+    { label: 'CB', x: 70, y: 76 },
+    { label: 'RWB', x: 88, y: 67 },
+    { label: 'LM', x: 16, y: 46 },
+    { label: 'CM', x: 39, y: 50 },
+    { label: 'CM', x: 61, y: 50 },
+    { label: 'RM', x: 84, y: 46 },
+    { label: 'ST', x: 50, y: 18 },
+  ],
 }
+
+const BENCH_POSITION_GROUPS: { id: string; label: string; colorClass: string; positions: string[] }[] = [
+  { id: 'GK', label: 'Goleiros', colorClass: 'text-amber-400', positions: ['GK'] },
+  { id: 'CB', label: 'Zagueiros', colorClass: 'text-sky-400', positions: ['CB'] },
+  { id: 'FB', label: 'Laterais & Alas', colorClass: 'text-cyan-400', positions: ['LB', 'RB', 'LWB', 'RWB'] },
+  { id: 'DM', label: 'Volantes', colorClass: 'text-emerald-400', positions: ['DM'] },
+  { id: 'MID', label: 'Meio-Campistas', colorClass: 'text-green-400', positions: ['CM', 'LM', 'RM', 'AM'] },
+  { id: 'ATT', label: 'Pontas & Atacantes', colorClass: 'text-rose-400', positions: ['LW', 'RW', 'CF', 'ST'] },
+]
 
 const COMPATIBLE_POSITIONS: Record<string, string[]> = {
   GK: ['GK'],
@@ -327,13 +471,27 @@ export function TacticsBoard({
     () =>
       players
         .filter((p) => !onPitchIds.has(p.player_id))
-        .sort(
-          (a, b) =>
-            (b.current_overall ?? b.players.overall) -
-            (a.current_overall ?? a.players.overall)
-        ),
+        .sort((a, b) => {
+          const posDiff = getPositionOrder(a.players.position) - getPositionOrder(b.players.position)
+          if (posDiff !== 0) return posDiff
+          return (b.current_overall ?? b.players.overall) - (a.current_overall ?? a.players.overall)
+        }),
     [players, onPitchIds]
   )
+
+  const groupedBench = useMemo(() => {
+    const groups = BENCH_POSITION_GROUPS.map((g) => ({
+      ...g,
+      items: benchAndReserves.filter((p) => g.positions.includes(p.players.position)),
+    })).filter((g) => g.items.length > 0)
+
+    const knownPositions = new Set(BENCH_POSITION_GROUPS.flatMap((g) => g.positions))
+    const others = benchAndReserves.filter((p) => !knownPositions.has(p.players.position))
+    if (others.length > 0) {
+      groups.push({ id: 'OTHER', label: 'Outros', colorClass: 'text-muted-foreground', positions: [], items: others })
+    }
+    return groups
+  }, [benchAndReserves])
 
   // Calcula entrosamento e força média dos 11 em campo
   const { chemistry, avgOvr } = useMemo(() => {
@@ -634,46 +792,54 @@ export function TacticsBoard({
                   : 'Selecione um titular no campo para trocá-lo por alguém do banco.'}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-1.5 max-h-[220px] overflow-y-auto">
-              {benchAndReserves.map((p) => {
-                const fit =
-                  selectedSlotIdx !== null
-                    ? getPositionFit(p, coords[selectedSlotIdx].label)
-                    : null
-                return (
-                  <button
-                    key={p.player_id}
-                    type="button"
-                    disabled={selectedSlotIdx === null}
-                    onClick={() => handleAssignFromBench(p.player_id)}
-                    className={`w-full flex items-center justify-between p-2 rounded-lg border text-xs transition-all ${
+            <CardContent className="space-y-3 max-h-[290px] overflow-y-auto pr-1">
+              {groupedBench.map((group) => (
+                <div key={group.id} className="space-y-1">
+                  <div className={`text-[10px] font-black uppercase tracking-wider px-1 flex items-center justify-between ${group.colorClass}`}>
+                    <span>{group.label}</span>
+                    <span className="text-muted-foreground font-semibold">{group.items.length}</span>
+                  </div>
+                  {group.items.map((p) => {
+                    const fit =
                       selectedSlotIdx !== null
-                        ? 'border-border bg-background/60 hover:border-primary hover:bg-primary/10 cursor-pointer'
-                        : 'border-border/50 bg-background/30 opacity-75 cursor-default'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Badge variant="outline" className="w-10 justify-center text-[10px]">
-                        {getLocalizedPosition(p.players.position, locale)}
-                      </Badge>
-                      <span className="font-medium truncate">
-                        {p.players.first_name} {p.players.last_name}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {fit === 'NATURAL' && (
-                        <span className="text-[10px] text-emerald-400 font-bold">Natural</span>
-                      )}
-                      {fit === 'COMPATIBLE' && (
-                        <span className="text-[10px] text-amber-400 font-bold">Adapt.</span>
-                      )}
-                      <span className="font-bold text-primary">
-                        {p.current_overall ?? p.players.overall}
-                      </span>
-                    </div>
-                  </button>
-                )
-              })}
+                        ? getPositionFit(p, coords[selectedSlotIdx].label)
+                        : null
+                    return (
+                      <button
+                        key={p.player_id}
+                        type="button"
+                        disabled={selectedSlotIdx === null}
+                        onClick={() => handleAssignFromBench(p.player_id)}
+                        className={`w-full flex items-center justify-between p-2 rounded-lg border text-xs transition-all ${
+                          selectedSlotIdx !== null
+                            ? 'border-border bg-background/60 hover:border-primary hover:bg-primary/10 cursor-pointer'
+                            : 'border-border/50 bg-background/30 opacity-85 cursor-default'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Badge variant="outline" className="w-10 justify-center text-[10px] font-bold">
+                            {getLocalizedPosition(p.players.position, locale)}
+                          </Badge>
+                          <span className="font-medium truncate">
+                            {p.players.first_name} {p.players.last_name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {fit === 'NATURAL' && (
+                            <span className="text-[10px] text-emerald-400 font-bold">Natural</span>
+                          )}
+                          {fit === 'COMPATIBLE' && (
+                            <span className="text-[10px] text-amber-400 font-bold">Adapt.</span>
+                          )}
+                          <span className="font-bold text-primary">
+                            {p.current_overall ?? p.players.overall}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
             </CardContent>
           </Card>
 
@@ -689,7 +855,8 @@ export function TacticsBoard({
                   <select
                     value={tactics.formation}
                     onChange={(e) => {
-                      const nextForm = e.target.value as TacticsData['formation']
+                      const nextForm = e.target.value as FormationKey
+                      setCustomCoords({})
                       setTactics({
                         ...tactics,
                         formation: nextForm,
@@ -699,11 +866,11 @@ export function TacticsBoard({
                     }}
                     className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
                   >
-                    <option value="4-3-3">4-3-3</option>
-                    <option value="4-4-2">4-4-2</option>
-                    <option value="4-2-3-1">4-2-3-1</option>
-                    <option value="3-5-2">3-5-2</option>
-                    <option value="5-3-2">5-3-2</option>
+                    {FORMATION_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

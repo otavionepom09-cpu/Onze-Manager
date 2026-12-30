@@ -588,13 +588,147 @@ export async function advanceCalendar(saveId: string) {
     supabase.from('managers').select('club_id').eq('save_id', parsedSaveId.data).maybeSingle(),
   ])
 
+  const userClubId = manager?.club_id || null
+
+  // Benefício exclusivo de Gestão Diária no CT (+1 Dia):
+  // Quem acompanha dia a dia ganha recuperação física extra (+3%), moral (+1%) e eventos diários no CT!
+  // (Quem pula direto para o próximo jogo economiza tempo, mas perde esses bônus diários de vestiário/CT.)
+  if (userClubId) {
+    try {
+      const { data: squad } = await supabase
+        .from('save_players')
+        .select('player_id, fitness, morale, squad_status, players(first_name, last_name, age)')
+        .eq('save_id', save.id)
+        .eq('club_id', userClubId)
+        .in('squad_status', ['STARTING', 'BENCH'])
+
+      if (squad && squad.length > 0) {
+        const dailyUpdates: PromiseLike<unknown>[] = []
+        for (const sp of squad as any[]) {
+          const nextFit = Math.min(100, Number(sp.fitness ?? 90) + 3)
+          const nextMor = Math.min(100, Number(sp.morale ?? 80) + 1)
+          if (nextFit !== sp.fitness || nextMor !== sp.morale) {
+            dailyUpdates.push(
+              supabase
+                .from('save_players')
+                .update({ fitness: nextFit, morale: nextMor })
+                .eq('save_id', save.id)
+                .eq('player_id', sp.player_id)
+            )
+          }
+        }
+
+        // Evento diário exclusivo de CT (~45% de chance ao acompanhar dia a dia)
+        const eventRoll = Math.random()
+        if (eventRoll < 0.45) {
+          if (eventRoll < 0.14) {
+            // Destaque no treino
+            const pick = squad[Math.floor(Math.random() * squad.length)] as any
+            const pl = Array.isArray(pick.players) ? pick.players[0] : pick.players
+            const pName = `${pl?.first_name || ''} ${pl?.last_name || ''}`.trim() || 'Atleta'
+            dailyUpdates.push(
+              supabase
+                .from('save_players')
+                .update({
+                  morale: Math.min(100, Number(pick.morale ?? 80) + 4),
+                  fitness: Math.min(100, Number(pick.fitness ?? 90) + 5),
+                })
+                .eq('save_id', save.id)
+                .eq('player_id', pick.player_id),
+              supabase.from('save_news_events').insert({
+                save_id: save.id,
+                event_date: save.current_date,
+                category: 'CAREER',
+                title: `🔥 Destaque no CT: ${pName} brilha no treino diário!`,
+                body: `Sua presença ativa no dia a dia rendeu frutos: ${pName} se destacou no treino tático (+4 moral, +5% físico).`,
+              })
+            )
+          } else if (eventRoll < 0.26) {
+            // Fisioterapia extra para o jogador mais desgastado
+            const tired = [...(squad as any[])].sort(
+              (a, b) => Number(a.fitness ?? 100) - Number(b.fitness ?? 100)
+            )[0]
+            if (tired && Number(tired.fitness ?? 100) < 94) {
+              const pl = Array.isArray(tired.players) ? tired.players[0] : tired.players
+              const pName = `${pl?.first_name || ''} ${pl?.last_name || ''}`.trim() || 'Atleta'
+              dailyUpdates.push(
+                supabase
+                  .from('save_players')
+                  .update({ fitness: Math.min(100, Number(tired.fitness ?? 80) + 10) })
+                  .eq('save_id', save.id)
+                  .eq('player_id', tired.player_id),
+                supabase.from('save_news_events').insert({
+                  save_id: save.id,
+                  event_date: save.current_date,
+                  category: 'CAREER',
+                  title: `🩺 Fisioterapia Extra: ${pName} acelera recuperação (+10% físico)`,
+                  body: `Acompanhamento diário no Departamento Médico acelerou a recuperação muscular de ${pName}.`,
+                })
+              )
+            }
+          } else if (eventRoll < 0.36) {
+            // Ação comercial / loja oficial
+            const bonusEur = 60_000 + Math.floor(Math.random() * 12) * 10_000
+            const { data: sc } = await supabase
+              .from('save_clubs')
+              .select('finance_balance')
+              .eq('save_id', save.id)
+              .eq('club_id', userClubId)
+              .maybeSingle()
+            if (sc) {
+              dailyUpdates.push(
+                supabase
+                  .from('save_clubs')
+                  .update({ finance_balance: Number(sc.finance_balance || 0) + bonusEur })
+                  .eq('save_id', save.id)
+                  .eq('club_id', userClubId),
+                supabase.from('save_finances_ledger').insert({
+                  save_id: save.id,
+                  club_id: userClubId,
+                  entry_date: save.current_date,
+                  category: 'SPONSORSHIP',
+                  amount: bonusEur,
+                  description: 'Ação diária de marketing e loja oficial do clube',
+                }),
+                supabase.from('save_news_events').insert({
+                  save_id: save.id,
+                  event_date: save.current_date,
+                  category: 'BOARD',
+                  title: `💰 Loja Oficial em alta (+€ ${Math.round(bonusEur / 1000)} mil no caixa)`,
+                  body: `A ação diária de engajamento com a torcida impulsionou a venda de camisas oficiais hoje!`,
+                })
+              )
+            }
+          } else {
+            // Treino de bola parada elevando confiança coletiva
+            dailyUpdates.push(
+              supabase.from('save_news_events').insert({
+                save_id: save.id,
+                event_date: save.current_date,
+                category: 'CAREER',
+                title: '🎯 Treino de Bolas Paradas afiado no CT',
+                body: 'A comissão comandou uma sessão extra de escanteios e faltas hoje — elenco ganha confiança e fôlego para a próxima partida!',
+              })
+            )
+          }
+        }
+
+        if (dailyUpdates.length > 0) {
+          await Promise.all(dailyUpdates)
+        }
+      }
+    } catch {
+      // bônus diário nunca bloqueia o avanço do calendário
+    }
+  }
+
   await simulateDateWindow(
     supabase,
     save.id,
     save.current_date,
     save.current_date,
     save.current_season || 2026,
-    manager?.club_id || null
+    userClubId
   )
 }
 

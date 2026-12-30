@@ -511,7 +511,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                   <CalendarIcon className="h-4 w-4 text-primary" />
                   {formatDateBR(save.current_date)}
                 </div>
-                <form action={advanceCalendar.bind(null, save.id)}>
+                <form
+                  action={advanceCalendar.bind(null, save.id)}
+                  title="Gestão diária no CT: +3% físico, +1% moral e eventos exclusivos de treino/marketing (perdidos ao pular direto para o jogo)"
+                >
                   <ActionSubmitButton loadingText="Avançando..." variant="secondary" size="lg" className="gap-2 font-bold">
                     +1 Dia
                   </ActionSubmitButton>

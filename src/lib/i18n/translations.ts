@@ -29,7 +29,9 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'home.title1': 'Não é só um jogo.',
     'home.title2': 'É o seu clube, a sua era.',
     'home.subtitle':
-      'Comande 704 clubes jogáveis em 16 países com 16.800+ jogadores reais, táticas livres, olheiro, Lei Bosman e do Estadual ao Super Mundial da FIFA.',
+      'Comande um dos 704 clubes jogáveis em 16 países — e 91 seleções rumo à Copa de 2026 — com mais de 16.800 jogadores reais, táticas livres, olheiros, Lei Bosman e do Estadual ao Super Mundial da FIFA.',
+    'home.tagline':
+      'A arquibancada já canta o seu nome. Entre no vestiário e transforme cada decisão em história.',
     'home.ctaStart': 'Iniciar Carreira Gratuita',
     'home.ctaContinue': 'Continuar Carreira Salva',
     'home.ctaEnter': 'Entrar no Campo',
@@ -68,7 +70,9 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'home.title1': 'More than a game.',
     'home.title2': 'Your club, your era.',
     'home.subtitle':
-      'Manage 704 playable clubs across 16 countries with 16,800+ real players, free-form tactics, live scouting, Bosman Rule, and the FIFA Club World Cup.',
+      'Manage one of 704 playable clubs across 16 countries — plus 91 national teams chasing the 2026 World Cup — with 16,800+ real players, free-form tactics, scouts, Bosman Rule, and the FIFA Club World Cup.',
+    'home.tagline':
+      'The stands are already chanting your name. Step into the dressing room and turn every decision into history.',
     'home.ctaStart': 'Start Free Career',
     'home.ctaContinue': 'Continue Saved Career',
     'home.ctaEnter': 'Enter the Pitch',
@@ -106,7 +110,9 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'home.title1': 'No es solo un juego.',
     'home.title2': 'Es tu club, tu era.',
     'home.subtitle':
-      'Dirige 704 clubes jugables en 16 países con más de 16.800 jugadores reales, tácticas libres, ojeador, Ley Bosman y el Súper Mundial de Clubes de la FIFA.',
+      'Dirige uno de los 704 clubes jugables en 16 países — y 91 selecciones rumbo al Mundial 2026 — con más de 16.800 jugadores reales, tácticas libres, ojeadores, Ley Bosman y hasta el Súper Mundial de Clubes.',
+    'home.tagline':
+      'La grada ya corea tu nombre. Entra al vestuario y convierte cada decisión en historia.',
     'home.ctaStart': 'Iniciar Carrera Gratis',
     'home.ctaContinue': 'Continuar Carrera',
     'home.ctaEnter': 'Entrar al Campo',

@@ -358,9 +358,14 @@ export function HomeStorytelling() {
               </span>
             </h1>
 
-            <p className="max-w-2xl mx-auto text-base sm:text-xl text-slate-200/95 leading-relaxed drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]">
-              {t('home.subtitle')}
-            </p>
+            <div className="max-w-2xl mx-auto space-y-3">
+              <p className="text-base sm:text-xl text-slate-200/95 leading-relaxed drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]">
+                {t('home.subtitle')}
+              </p>
+              <p className="text-sm sm:text-base font-semibold italic text-amber-200/90 tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                {t('home.tagline')}
+              </p>
+            </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
               <Link href="/saves/new">

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
 import { uuidSchema } from '@/lib/validation/schemas'
+import { runPerformanceProgressionCycle } from '@/lib/game/playerProgressionEngine'
 import { z } from 'zod'
 
 const trainingSchema = z.object({
@@ -77,17 +78,27 @@ export async function hireStaffMemberAction(
 export async function applySeasonDevelopmentAction(saveId: string) {
   try {
     if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
-    const { supabase } = await requireAuthenticatedUser()
-    const { data, error } = await supabase.rpc('apply_season_development', {
-      p_save_id: saveId,
-    })
-    if (error) return { error: error.message }
-    if (data?.error) return { error: data.error as string }
+    const { supabase, user } = await requireAuthenticatedUser()
+    const save = await assertSaveOwnership(supabase, saveId, user.id)
+    const { data: mgr } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', saveId)
+      .single()
+    if (!mgr?.club_id) return { error: 'Clube não encontrado.' }
+
+    const res = await runPerformanceProgressionCycle(
+      supabase,
+      saveId,
+      mgr.club_id,
+      'BIMONTHLY',
+      save.current_date || '2026-01-01'
+    )
     revalidatePath(`/play/${saveId}`, 'layout')
     return {
       success: true,
-      evolved: Number(data?.evolved || 0),
-      breakthrough: (data?.breakthrough as string) || null,
+      evolved: res.evolved,
+      breakthrough: res.breakthrough,
     }
   } catch (err: any) {
     return { error: err?.message || 'Erro ao aplicar evolução do elenco.' }

@@ -8,6 +8,10 @@ import { addDaysISO } from '@/lib/formatters'
 import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
 import { processAutomaticDrawsAndStages } from '@/lib/game/autoDrawCompetitions'
 import { runBallonDorCeremony } from '@/lib/game/ballonDorCeremony'
+import {
+  processTrainingInjuryRisk,
+  runPerformanceProgressionCycle,
+} from '@/lib/game/playerProgressionEngine'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlayerAttributesFM } from '@/lib/constants/football'
 
@@ -545,6 +549,26 @@ async function simulateDateWindow(
     }
   } catch {
     // Ignora silenciosamente caso a tabela ainda não exista
+  }
+
+  // Evolução realista por desempenho em campo (a cada 2 meses + grande balanço em Dezembro) e risco de lesão no treino
+  if (userClubId) {
+    try {
+      const endMM = Number(endDateInclusive.slice(5, 7))
+      const endDD = Number(endDateInclusive.slice(8, 10))
+      const isSeasonClose = endMM === 12 && endDD >= 20
+      const isBimonthlyClose = [2, 4, 6, 8, 10].includes(endMM) && endDD >= 27
+
+      if (isSeasonClose) {
+        await runPerformanceProgressionCycle(supabase, saveId, userClubId, 'SEASON_END', endDateInclusive)
+      } else if (isBimonthlyClose) {
+        await runPerformanceProgressionCycle(supabase, saveId, userClubId, 'BIMONTHLY', endDateInclusive)
+      }
+
+      await processTrainingInjuryRisk(supabase, saveId, userClubId, endDateInclusive)
+    } catch {
+      // Fallback silencioso para não interromper o avanço de calendário
+    }
   }
 
   // Revalida o layout do save inteiro uma única vez

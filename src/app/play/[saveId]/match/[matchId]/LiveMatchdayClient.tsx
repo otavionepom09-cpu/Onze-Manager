@@ -489,6 +489,7 @@ export function LiveMatchdayClient({
                 awayPlayers={state.awayTeam.players}
                 minute={state.minute}
                 isRunning={isRunning}
+                speedMs={speedMs}
                 lastEvent={latestEvent}
                 homeTeamId={homeClub.id}
                 homePossession={state.homeStats.possession}

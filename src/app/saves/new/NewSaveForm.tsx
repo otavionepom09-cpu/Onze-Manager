@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -118,6 +118,8 @@ const CHALLENGE_PRESETS: Record<
   {
     title: string
     desc: string
+    briefing: string
+    rulesBadge: string
     exp: 'AMATEUR' | 'SEMI_PRO' | 'PROFESSIONAL' | 'INTERNATIONAL'
     diff: 'EASY' | 'NORMAL' | 'HARD' | 'LEGEND'
     market: 'REALISTIC' | 'ACCESSIBLE'
@@ -127,7 +129,9 @@ const CHALLENGE_PRESETS: Record<
 > = {
   'serie-d': {
     title: 'Desafio: Milagre da Série D',
-    desc: 'Reputação Amadora + Dificuldade Exigente. Escolha um clube da Série D e leve-o até a Libertadores!',
+    desc: 'Um clube da 4ª divisão brasileira foi sorteado para você começar com reputação amadora e chegar à Libertadores!',
+    briefing: 'Missão Oficial: subir da Série D até a Série A e classificar o clube para a Copa Libertadores com orçamento enxuto.',
+    rulesBadge: 'Clube Série D Sorteado · Rep. Amadora',
     exp: 'AMATEUR',
     diff: 'HARD',
     market: 'REALISTIC',
@@ -136,25 +140,88 @@ const CHALLENGE_PRESETS: Record<
   },
   'financial-crisis': {
     title: 'Desafio: Crise Financeira & Transfer Ban',
-    desc: 'Dificuldade Lenda + Mercado Realista. Controle a folha salarial, negocie dívidas no Onze Capital Bank e evite punições.',
+    desc: 'Um clube em grave crise financeira foi sorteado para você! Você começa com caixa NEGATIVO, Transfer Ban ativo e dívida no banco.',
+    briefing: 'Missão Oficial: equilibrar a folha salarial, renegociar e quitar a dívida no Onze Capital Bank para derrubar o Transfer Ban antes de perder pontos!',
+    rulesBadge: 'Caixa Negativo · Transfer Ban Ativo · Dívida Bancária',
     exp: 'PROFESSIONAL',
     diff: 'LEGEND',
     market: 'REALISTIC',
+    countryCode: 'BRA',
+    tier: 3,
   },
   'youth-project': {
     title: 'Desafio: Projeto Base Sub-21 (5★)',
-    desc: 'Contrate comissão técnica 5★ e faça jovens talentos ultrapassarem o potencial máximo.',
+    desc: 'Um clube formador foi sorteado! O foco da diretoria é revelar e evoluir jogadores Sub-21 e vendê-los com lucro para crescer.',
+    briefing: 'Missão Oficial: investir na Academia de Base (começa Nível 3) e na Comissão Técnica 5★ para transformar jovens em vendas milionárias e títulos!',
+    rulesBadge: 'Base Nível 3 · Foco Total em Joias Sub-21',
     exp: 'SEMI_PRO',
     diff: 'NORMAL',
     market: 'REALISTIC',
   },
   'world-dominance': {
     title: 'Desafio: Rumo ao Super Mundial da FIFA',
-    desc: 'Reputação Internacional. Conquiste Liga, Continental e o Super Mundial de Clubes da FIFA (€ 40M)!',
+    desc: 'Um clube grande (mas não o topo absoluto da cadeia alimentar) foi sorteado para desafiar os gigantes e vencer o Super Mundial (€ 40M)!',
+    briefing: 'Missão Oficial: conquistar a Liga Nacional, o torneio Continental (Libertadores ou Champions) e levantar o Super Mundial de Clubes da FIFA!',
+    rulesBadge: 'Clube Grande Sorteado · Meta: Super Mundial € 40M',
     exp: 'INTERNATIONAL',
     diff: 'HARD',
     market: 'REALISTIC',
   },
+}
+
+const WORLD_DOMINANCE_CLUBS = [
+  'Corinthians',
+  'Flamengo',
+  'Palmeiras',
+  'São Paulo',
+  'Atlético de Madrid',
+  'Arsenal',
+  'Borussia Dortmund',
+  'Inter Milan',
+  'AC Milan',
+  'Benfica',
+  'River Plate',
+  'Boca Juniors',
+  'Napoli',
+  'AS Roma',
+  'FC Porto',
+]
+
+function pickRandomClubForChallenge(
+  slug: string | null | undefined,
+  clubs: Club[],
+  divisions: Division[],
+  countries: Country[],
+  excludeClubId?: string
+): Club | null {
+  if (!slug) return null
+  const braId = countries.find((c) => c.code === 'BRA')?.id
+  let pool: Club[] = []
+
+  if (slug === 'serie-d') {
+    const serieD = divisions.find((d) => d.country_id === braId && d.tier === 4)
+    pool = clubs.filter((c) => c.default_competition_id === serieD?.id)
+  } else if (slug === 'financial-crisis') {
+    const serieC = divisions.find((d) => d.country_id === braId && d.tier === 3)
+    const serieB = divisions.find((d) => d.country_id === braId && d.tier === 2)
+    pool = clubs.filter(
+      (c) => c.default_competition_id === serieC?.id || c.default_competition_id === serieB?.id
+    )
+  } else if (slug === 'youth-project') {
+    pool = clubs.filter((c) => c.default_competition_id && c.reputation >= 66 && c.reputation <= 78)
+  } else if (slug === 'world-dominance') {
+    pool = clubs.filter((c) =>
+      WORLD_DOMINANCE_CLUBS.some((n) => c.name.toLowerCase() === n.toLowerCase())
+    )
+    if (pool.length === 0) {
+      pool = clubs.filter((c) => c.default_competition_id && c.reputation >= 78 && c.reputation <= 88)
+    }
+  }
+
+  const filtered = excludeClubId ? pool.filter((c) => c.id !== excludeClubId) : pool
+  const list = filtered.length > 0 ? filtered : pool
+  if (list.length === 0) return null
+  return list[Math.floor(Math.random() * list.length)]
 }
 
 const STEPS = [
@@ -263,19 +330,44 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
     })
   }, [countries, divisions])
   const defaultBrazil = playableCountries.find((c) => c.code === 'BRA')?.id || playableCountries[0]?.id || ''
-  const presetCountryId = activeChallenge?.countryCode
-    ? playableCountries.find((c) => c.code === activeChallenge.countryCode)?.id || ''
-    : ''
-  const presetDivisionId =
-    presetCountryId && activeChallenge?.tier
-      ? divisions.find((d) => d.country_id === presetCountryId && d.tier === activeChallenge.tier)?.id || ''
-      : ''
+  const initialChallengeClub = useMemo(
+    () => pickRandomClubForChallenge(initialChallenge, clubs, divisions, countries),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [initialChallenge]
+  )
 
-  // Steps 1-3: World selection
-  const [selectedCountryId, setSelectedCountryId] = useState(presetCountryId)
-  const [selectedDivisionId, setSelectedDivisionId] = useState(presetDivisionId)
-  const [selectedClubId, setSelectedClubId] = useState('')
+  // Steps 1-3: World selection (no modo desafio, já entra com país, divisão e clube sorteados!)
+  const [selectedCountryId, setSelectedCountryId] = useState(
+    initialChallengeClub?.country_id || ''
+  )
+  const [selectedDivisionId, setSelectedDivisionId] = useState(
+    initialChallengeClub?.default_competition_id || ''
+  )
+  const [selectedClubId, setSelectedClubId] = useState(initialChallengeClub?.id || '')
   const [clubSearch, setClubSearch] = useState('')
+
+  // Se veio de um desafio e já sorteou o clube, pula direto para Etapa 4 (Treinador)
+  useEffect(() => {
+    if (initialChallengeClub && step === 1) {
+      setStep(4)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleRerollChallengeClub = () => {
+    const nextClub = pickRandomClubForChallenge(
+      initialChallenge,
+      clubs,
+      divisions,
+      countries,
+      selectedClubId
+    )
+    if (nextClub) {
+      setSelectedCountryId(nextClub.country_id || '')
+      setSelectedDivisionId(nextClub.default_competition_id || '')
+      setSelectedClubId(nextClub.id)
+    }
+  }
 
   // Step 4: Trainer Mode (Real Club Manager vs Custom Manager)
   const [managerMode, setManagerMode] = useState<'REAL_CLUB' | 'REAL_FREE_AGENT' | 'CUSTOM'>('REAL_CLUB')
@@ -480,6 +572,9 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
     fd.set('clubId', selectedClubId)
     fd.set('difficulty', difficulty)
     fd.set('marketMode', marketMode)
+    if (initialChallenge) {
+      fd.set('challengeSlug', initialChallenge)
+    }
 
     startTransition(async () => {
       try {
@@ -520,17 +615,43 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
         </div>
 
         {activeChallenge && (
-          <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-black uppercase tracking-wider text-amber-400">
-                Modo Desafio Ativado
+          <div className="p-4 sm:p-5 rounded-2xl border border-amber-500/45 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-emerald-500/10 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-wider text-amber-400">
+                  Modo Desafio Oficial Ativado
+                </div>
+                <div className="font-black text-lg">{activeChallenge.title}</div>
+                <div className="text-xs text-foreground/85 mt-0.5">{activeChallenge.briefing}</div>
               </div>
-              <div className="font-bold text-base">{activeChallenge.title}</div>
-              <div className="text-xs text-muted-foreground">{activeChallenge.desc}</div>
+              <Badge className="bg-amber-500/20 text-amber-200 border-amber-500/40 shrink-0 w-fit text-[11px]">
+                {activeChallenge.rulesBadge}
+              </Badge>
             </div>
-            <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 shrink-0 w-fit">
-              Preset Aplicado
-            </Badge>
+            {selectedClub && (
+              <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <ClubCrest name={selectedClub.name} shortName={selectedClub.short_name} size={36} />
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">
+                      Clube Sorteado para o Desafio
+                    </div>
+                    <div className="font-black text-sm text-white">
+                      {selectedClub.name} • {selectedDivision?.name || 'Liga Oficial'} ({selectedCountry?.name || ''})
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleRerollChallengeClub}
+                  className="text-xs font-bold shrink-0"
+                >
+                  Sortear Outro Clube
+                </Button>
+              </div>
+            )}
           </div>
         )}
 

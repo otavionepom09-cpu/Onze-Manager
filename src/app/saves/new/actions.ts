@@ -65,6 +65,80 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
       }
     }
 
+    // Aplica condições REAIS de Modo Desafio se o usuário iniciou um dos 4 desafios oficiais
+    const challengeSlug = String(formData.get('challengeSlug') || '').trim()
+    if (challengeSlug) {
+      const saveIdStr = String(saveId)
+      const clubIdStr = parsed.data.clubId
+      if (challengeSlug === 'financial-crisis') {
+        await Promise.all([
+          supabase
+            .from('save_clubs')
+            .update({
+              finance_balance: -1_800_000,
+              transfer_ban_level: 1,
+            })
+            .eq('save_id', saveIdStr)
+            .eq('club_id', clubIdStr),
+          supabase.from('save_bank_loans').insert({
+            save_id: saveIdStr,
+            club_id: clubIdStr,
+            principal_eur: 3_500_000,
+            total_due_eur: 4_200_000,
+            remaining_due_eur: 4_200_000,
+            taken_date: '2026-01-01',
+            due_date: '2026-09-30',
+            status: 'ACTIVE',
+          }),
+          supabase.from('save_news_events').insert({
+            save_id: saveIdStr,
+            event_date: '2026-01-01',
+            category: 'FINANCE',
+            title: '🚨 DESAFIO SOBREVIVÊNCIA: Crise Financeira & Transfer Ban Ativo!',
+            body: 'Você assumiu o clube em situação dramática: caixa negativo, Transfer Ban Nível 1 ativo e uma dívida de € 4,2 milhões no Onze Capital Bank! Equilibre a folha salarial, venda atletas ou faça campanhas lucrativas para quitar a dívida antes de sofrer perda de pontos.',
+          }),
+        ])
+      } else if (challengeSlug === 'serie-d') {
+        await Promise.all([
+          supabase
+            .from('save_clubs')
+            .update({ finance_balance: 250_000 })
+            .eq('save_id', saveIdStr)
+            .eq('club_id', clubIdStr),
+          supabase.from('save_news_events').insert({
+            save_id: saveIdStr,
+            event_date: '2026-01-01',
+            category: 'COMPETITION',
+            title: '🏆 DESAFIO LENDÁRIO: Milagre da Série D!',
+            body: 'Com reputação amadora e orçamento enxuto na 4ª divisão brasileira, sua missão é histórica: conquistar os acessos consecutivos e levar este clube até a Copa Libertadores!',
+          }),
+        ])
+      } else if (challengeSlug === 'youth-project') {
+        await Promise.all([
+          supabase
+            .from('save_clubs')
+            .update({ youth_level: 3 })
+            .eq('save_id', saveIdStr)
+            .eq('club_id', clubIdStr),
+          supabase.from('save_news_events').insert({
+            save_id: saveIdStr,
+            event_date: '2026-01-01',
+            category: 'CLUB',
+            title: '🌟 DESAFIO VISÃO DE FUTURO: Projeto Base Sub-21!',
+            body: 'A diretoria entregou uma Academia de Base Nível 3 e definiu a filosofia do clube: revelar e evoluir jogadores Sub-21 com uma Comissão Técnica 5★, vendê-los por valores milionários e transformar o clube em potência sustentável!',
+          }),
+        ])
+      } else if (challengeSlug === 'world-dominance') {
+        await supabase.from('save_news_events').insert({
+          save_id: saveIdStr,
+          event_date: '2026-01-01',
+          category: 'COMPETITION',
+          title: '👑 DESAFIO GLÓRIA SUPREMA: Rumo ao Super Mundial da FIFA!',
+          body: 'A diretoria exige protagonismo absoluto: derrube os gigantes do planeta, conquiste a Liga Nacional, o título Continental e erga o Super Mundial de Clubes da FIFA valendo € 40 milhões!',
+        })
+      }
+    }
+
     // Sorteia automaticamente o Campeonato Estadual logo no início da temporada (01/01/2026) para clubes brasileiros!
     await ensureStateChampionshipDrawn(
       supabase,

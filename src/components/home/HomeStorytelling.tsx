@@ -299,18 +299,21 @@ export function HomeStorytelling() {
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-wider text-slate-300">
+          <nav className="hidden lg:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-300">
             <a href="#ato-1" className="hover:text-emerald-400 transition-colors">
               Ato I · Os Onze
             </a>
             <a href="#ato-2" className="hover:text-emerald-400 transition-colors">
-              Ato II · O Mercado
+              Ato II · Mercado
             </a>
             <a href="#ato-3" className="hover:text-emerald-400 transition-colors">
-              Ato III · A Pressão
+              Ato III · Pressão
             </a>
             <a href="#ato-4" className="hover:text-amber-300 transition-colors">
-              Ato IV · A Glória
+              Ato IV · Glória
+            </a>
+            <a href="#ato-5" className="hover:text-emerald-400 transition-colors">
+              Ato V · Desafios
             </a>
           </nav>
 
@@ -787,8 +790,27 @@ export function HomeStorytelling() {
                 )
               })}
             </div>
+          </div>
+        </section>
 
-            {/* 4 Desafios */}
+        {/* ATO V — OS DESAFIOS REAIS (MODOS COM SORTEIO AUTOMÁTICO DE CLUBE & CENÁRIO) */}
+        <section id="ato-5" className="py-24 border-t border-white/5 bg-white/[0.015] relative overflow-hidden">
+          <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-12">
+            <div className="text-center max-w-3xl mx-auto space-y-3">
+              <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.26em] text-emerald-400">
+                <span className="h-px w-8 bg-emerald-400" />
+                Ato V — O Teste Definitivo
+                <span className="h-px w-8 bg-emerald-400" />
+              </div>
+              <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+                Qualquer um vence com caixa infinito. E você?
+              </h2>
+              <p className="text-slate-400 text-sm sm:text-base">
+                Escolha um desafio e o jogo sorteia automaticamente o seu clube e aplica o cenário real na hora — dívidas, Transfer Ban, base Sub-21 ou a pressão pelo título mundial.
+              </p>
+            </div>
+
+            {/* 4 Desafios Jogáveis Reais */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {CHALLENGES.map((ch) => (
                 <Link
@@ -861,7 +883,7 @@ export function HomeStorytelling() {
             <Link href="/saves/new" className="hover:text-white transition-colors">
               Novo Jogo
             </Link>
-            <a href="#ato-4" className="hover:text-white transition-colors">
+            <a href="#ato-5" className="hover:text-white transition-colors">
               Desafios
             </a>
           </div>

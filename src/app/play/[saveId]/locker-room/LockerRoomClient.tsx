@@ -463,18 +463,27 @@ export function LockerRoomClient({
 
       {/* Abas Principais do Vestiário */}
       <Tabs defaultValue="captain" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3 h-auto p-1">
-          <TabsTrigger value="captain" className="gap-1.5 py-2 text-xs sm:text-sm font-bold">
-            <Crown className="h-4 w-4 text-amber-400" />
-            Capitão &amp; Líderes
+        <TabsList className="grid w-full grid-cols-3 group-data-horizontal/tabs:h-auto p-1.5 gap-1.5 rounded-xl bg-card/70 border border-border">
+          <TabsTrigger
+            value="captain"
+            className="h-10 gap-2 rounded-lg px-3 text-xs sm:text-sm font-bold text-muted-foreground hover:text-foreground data-active:bg-amber-500/15 data-active:text-amber-300 data-active:border-amber-500/40 focus-visible:ring-0 focus-visible:outline-none"
+          >
+            <Crown className="h-4 w-4 text-amber-400 shrink-0" />
+            <span className="truncate">Capitão &amp; Líderes</span>
           </TabsTrigger>
-          <TabsTrigger value="talks" className="gap-1.5 py-2 text-xs sm:text-sm font-bold">
-            <MessageCircle className="h-4 w-4 text-emerald-400" />
-            Conversas &amp; Reunião
+          <TabsTrigger
+            value="talks"
+            className="h-10 gap-2 rounded-lg px-3 text-xs sm:text-sm font-bold text-muted-foreground hover:text-foreground data-active:bg-emerald-500/15 data-active:text-emerald-300 data-active:border-emerald-500/40 focus-visible:ring-0 focus-visible:outline-none"
+          >
+            <MessageCircle className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span className="truncate">Conversas &amp; Reunião</span>
           </TabsTrigger>
-          <TabsTrigger value="promises" className="gap-1.5 py-2 text-xs sm:text-sm font-bold">
-            <Handshake className="h-4 w-4 text-sky-400" />
-            Promessas ({activePromisesCount})
+          <TabsTrigger
+            value="promises"
+            className="h-10 gap-2 rounded-lg px-3 text-xs sm:text-sm font-bold text-muted-foreground hover:text-foreground data-active:bg-sky-500/15 data-active:text-sky-300 data-active:border-sky-500/40 focus-visible:ring-0 focus-visible:outline-none"
+          >
+            <Handshake className="h-4 w-4 text-sky-400 shrink-0" />
+            <span className="truncate">Promessas ({activePromisesCount})</span>
           </TabsTrigger>
         </TabsList>
 

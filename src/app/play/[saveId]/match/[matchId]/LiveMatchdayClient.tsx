@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeftRight,
@@ -203,11 +203,13 @@ export function LiveMatchdayClient({
   const [speedMs, setSpeedMs] = useState<number>(450) // 1x = 450ms, 2x = 220ms, 4x = 90ms
   const [halfTimePaused, setHalfTimePaused] = useState(false)
   const [halfTimeTalkUsed, setHalfTimeTalkUsed] = useState(false)
+  const [halfTimeReaction, setHalfTimeReaction] = useState<string | null>(null)
   const [selectedOutId, setSelectedOutId] = useState<string>('')
   const [selectedInId, setSelectedInId] = useState<string>('')
   const [lineupView, setLineupView] = useState<'pitch' | 'list'>('pitch')
   const [varAlert, setVarAlert] = useState<{ status: 'CHECKING' | 'CONFIRMED'; text: string } | null>(null)
   const [livePossessionSide, setLivePossessionSide] = useState<'home' | 'away'>('home')
+  const technicalAreaRef = useRef<HTMLDivElement | null>(null)
 
   const addedTimeFirst = useMemo(() => 2 + ((matchId.charCodeAt(0) || 1) % 3), [matchId])
   const addedTimeSecond = useMemo(() => 4 + ((matchId.charCodeAt(1) || 2) % 4), [matchId])
@@ -360,9 +362,10 @@ export function LiveMatchdayClient({
     })
   }
 
-  const handleHalfTimeTalk = (boost: number, label: string) => {
+  const handleHalfTimeTalk = (boost: number, label: string, reaction: string) => {
     setHalfTimeTalkUsed(true)
-    setHalfTimePaused(false)
+    setHalfTimeReaction(reaction)
+    // Mantém o jogo pausado no intervalo para o treinador ajustar táticas e substituições no campinho!
     setState((prev) => ({
       ...prev,
       homeMoraleBoost: userSide === 'home' ? prev.homeMoraleBoost + boost : prev.homeMoraleBoost,
@@ -374,10 +377,15 @@ export function LiveMatchdayClient({
           type: 'CHANCE',
           team_id: userTeam.id,
           player_id: 'manager',
-          description: `Intervalo — Palestra do treinador: "${label}".`,
+          description: `Intervalo — Vestiário: "${label}"`,
         },
       ],
     }))
+  }
+
+  const handleResumeSecondHalf = () => {
+    if (soundEnabled) stadiumAudio.playWhistle(false)
+    setHalfTimePaused(false)
     setIsRunning(true)
   }
 
@@ -772,29 +780,186 @@ export function LiveMatchdayClient({
         </CardContent>
       </Card>
 
-      {/* Half-Time Team Talk */}
-      {halfTimePaused && !halfTimeTalkUsed && (
-        <Card className="border-amber-400/50 bg-amber-500/10">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <MessageSquare className="h-5 w-5 text-amber-400" />
-              Intervalo — Palestra no Vestiário
-            </CardTitle>
-            <CardDescription>Escolha a abordagem para o segundo tempo:</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <Button type="button" onClick={() => handleHalfTimeTalk(2.5, 'Vamos com tudo, vocês podem vencer!')} className="gap-2">
-              <Zap className="h-4 w-4" /> Motivar o elenco (+ataque)
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => handleHalfTimeTalk(1.8, 'Foco total na marcação e concentração!')} className="gap-2">
-              <Shield className="h-4 w-4" /> Cobrar concentração (+equilíbrio)
-            </Button>
-            <Button type="button" variant="outline" onClick={() => handleHalfTimeTalk(1.0, 'Mantenham a calma e controlem a bola.')}>
-              Manter a calma
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+      {/* Vestiário do Intervalo (45') — Pausa completa para conversar com o elenco e mexer no campinho antes do 2º tempo */}
+      {halfTimePaused && !isFinished && (() => {
+        const myGoals = userSide === 'home' ? state.homeScore : state.awayScore
+        const oppGoals = userSide === 'home' ? state.awayScore : state.homeScore
+        const diff = myGoals - oppGoals
+        const myPoss = userSide === 'home' ? state.homeStats.possession : 100 - state.homeStats.possession
+        const myShots = userSide === 'home' ? state.homeStats.shots : state.awayStats.shots
+        const oppShots = userSide === 'home' ? state.awayStats.shots : state.homeStats.shots
+
+        const moodHeader =
+          diff < 0
+            ? { badge: 'PERDENDO NO INTERVALO', cls: 'bg-red-500/20 text-red-300 border-red-500/40', hint: 'O vestiário está tenso. Cobre reação ou incentive o grupo e faça ajustes táticos abaixo!' }
+            : diff > 0
+            ? { badge: 'VENCENDO NO INTERVALO', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', hint: 'Bom 1º tempo! Mantenha o elenco concentrado para não deixar o rival crescer.' }
+            : { badge: 'EMPATE NO INTERVALO', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40', hint: 'Jogo aberto! Uma boa conversa e uma substituição certeira podem decidir a partida.' }
+
+        const talkOptions =
+          diff < 0
+            ? [
+                {
+                  title: '🔥 Cobrar raça e virada',
+                  sub: 'Tom firme • +3.2 moral',
+                  boost: 3.2,
+                  quote: 'Isso não é suficiente! Quero intensidade máxima e virada no 2º tempo!',
+                  reaction: 'Os líderes bateram na mesa e o elenco fechou o punho prometendo voltar mordendo em campo!',
+                },
+                {
+                  title: '📣 Incentivar o grupo',
+                  sub: 'Confiança • +2.5 moral',
+                  boost: 2.5,
+                  quote: 'Cabeça erguida! Estamos vivos no jogo e temos futebol para virar!',
+                  reaction: 'Os jogadores levantaram a cabeça com confiança renovada para os 45 minutos finais.',
+                },
+                {
+                  title: '🧠 Acalmar e organizar',
+                  sub: 'Equilíbrio • +1.8 moral',
+                  boost: 1.8,
+                  quote: 'Sem desespero! Respirem, toquem a bola e aproveitem os espaços.',
+                  reaction: 'O meio-campo absorveu as instruções com serenidade e foco tático.',
+                },
+              ]
+            : diff > 0
+            ? [
+                {
+                  title: '👊 Não relaxem! Foco total',
+                  sub: 'Concentração • +2.6 moral',
+                  boost: 2.6,
+                  quote: 'Ainda não ganhamos nada! Quero a mesma concentração até o apito final!',
+                  reaction: 'A defesa e o goleiro responderam imediatamente: ninguém vai abaixar a guarda.',
+                },
+                {
+                  title: '👏 Elogiar o grande 1º tempo',
+                  sub: 'Moral alta • +2.2 moral',
+                  boost: 2.2,
+                  quote: 'Excelente 1º tempo, rapaziada! Continuem impondo o nosso ritmo!',
+                  reaction: 'Clima excelente no vestiário — o time volta leve e confiante para o 2º tempo.',
+                },
+                {
+                  title: '🛡️ Administrar com inteligência',
+                  sub: 'Controle • +1.6 moral',
+                  boost: 1.6,
+                  quote: 'Protejam a vantagem, fechem os espaços e matem no contra-ataque.',
+                  reaction: 'Os volantes e laterais alinharam a compactação defensiva para segurar o resultado.',
+                },
+              ]
+            : [
+                {
+                  title: '🔥 Exigir mais agressividade',
+                  sub: 'Ataque • +2.8 moral',
+                  boost: 2.8,
+                  quote: 'O jogo está na nossa mão! Quero mais intensidade e finalizações no 2º tempo!',
+                  reaction: 'Os atacantes e meias voltaram pilhados para pressionar desde o 1º minuto.',
+                },
+                {
+                  title: '📣 Acreditar na vitória',
+                  sub: 'Incentivo • +2.2 moral',
+                  boost: 2.2,
+                  quote: 'Vocês estão competindo bem — mantenham a fé que o gol vai sair!',
+                  reaction: 'O grupo aplaudiu no vestiário e mostrou confiança para buscar os 3 pontos.',
+                },
+                {
+                  title: '🧠 Calma e posse de bola',
+                  sub: 'Organização • +1.7 moral',
+                  boost: 1.7,
+                  quote: 'Paciência na construção e atenção total na bola parada.',
+                  reaction: 'O elenco respondeu com disciplina tática e foco nas jogadas trabalhadas.',
+                },
+              ]
+
+        return (
+          <Card className="border-amber-400/60 bg-gradient-to-br from-amber-950/35 via-card to-card shadow-2xl shadow-amber-500/10">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5 text-amber-400" />
+                    Vestiário — Intervalo (45&apos;)
+                  </CardTitle>
+                  <CardDescription className="mt-0.5">{moodHeader.hint}</CardDescription>
+                </div>
+                <Badge variant="outline" className={`font-black text-[11px] ${moodHeader.cls}`}>
+                  {moodHeader.badge}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Resumo rápido do 1º tempo */}
+              <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-black/30 border border-white/10 text-center text-xs">
+                <div>
+                  <div className="text-[10px] text-muted-foreground">Sua Posse</div>
+                  <div className="font-black text-sm text-primary">{myPoss}%</div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-muted-foreground">Finalizações</div>
+                  <div className="font-black text-sm">{myShots} × {oppShots}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-muted-foreground">Desgastados</div>
+                  <div className={`font-black text-sm ${tiredStartersCount > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                    {tiredStartersCount} titular(es)
+                  </div>
+                </div>
+              </div>
+
+              {/* Conversa com o elenco */}
+              {!halfTimeTalkUsed ? (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    1. Converse com o elenco no vestiário:
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {talkOptions.map((opt) => (
+                      <button
+                        key={opt.title}
+                        type="button"
+                        onClick={() => handleHalfTimeTalk(opt.boost, opt.quote, opt.reaction)}
+                        className="p-3 rounded-xl border border-amber-400/30 bg-background/60 hover:bg-amber-500/15 hover:border-amber-400 text-left transition-all space-y-1"
+                      >
+                        <div className="text-xs font-black text-foreground">{opt.title}</div>
+                        <div className="text-[10px] font-semibold text-amber-300">{opt.sub}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs space-y-1">
+                  <div className="font-black text-emerald-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Reação do Vestiário
+                  </div>
+                  <p className="text-foreground/90">{halfTimeReaction}</p>
+                </div>
+              )}
+
+              {/* Ações do Intervalo: ir para o campinho mexer ou voltar pro 2º tempo */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => technicalAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  className="gap-1.5 text-xs font-bold border-amber-400/40 hover:bg-amber-500/10"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-amber-400" />
+                  2. Ajustar Campinho &amp; Substituir ({userSubsUsed}/5)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleResumeSecondHalf}
+                  className="gap-2 font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20"
+                >
+                  <Play className="h-4 w-4" />
+                  Voltar para o 2º Tempo
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )
+      })()}
 
       {/* Post-Match MVP Banner */}
       {finalResult && (
@@ -855,13 +1020,23 @@ export function LiveMatchdayClient({
         </Card>
 
         {/* Área Técnica & Banco de Reservas Interativo por Posição */}
-        <Card className="lg:col-span-7 bg-card/60 border-primary/20 shadow-lg">
+        <Card
+          ref={technicalAreaRef}
+          className={`lg:col-span-7 bg-card/60 shadow-lg transition-all ${
+            halfTimePaused ? 'border-amber-400/60 ring-1 ring-amber-400/40' : 'border-primary/20'
+          }`}
+        >
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <ArrowLeftRight className="h-4 w-4 text-primary" />
                   Área Técnica &amp; Banco de Reservas
+                  {halfTimePaused && (
+                    <Badge className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0">
+                      INTERVALO
+                    </Badge>
+                  )}
                 </CardTitle>
                 <CardDescription>
                   Clique em um titular (sai) e em um reserva (entra) para mexer no time ao vivo

@@ -270,18 +270,38 @@ export function SpotifyMiniPlayer({ variant = 'sidebar' }: { variant?: 'sidebar'
           </div>
         )}
 
-        {/* Iframe compacto (80px) — sempre vivo na mesma posição da árvore React */}
-        <div className="h-[80px] overflow-hidden bg-black/40">
-          <iframe
-            src={embedUrl}
-            width="100%"
-            height={80}
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy"
-            className="border-0 block"
-            title="Spotify Player"
-          />
-        </div>
+        {/*
+          No modo sidebar (229px úteis), o embed oficial do Spotify precisa de 300px
+          para exibir o botão circular de Play/Pause sem cortar. Aplicamos escala
+          proporcional (0.76 → 228x61px) para caber perfeitamente com todos os botões!
+        */}
+        {isSidebar ? (
+          <div className="h-[62px] w-full overflow-hidden bg-black/40 relative">
+            <div className="w-[300px] h-[80px] origin-top-left scale-[0.76]">
+              <iframe
+                src={embedUrl}
+                width="300"
+                height="80"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                className="border-0 block"
+                title="Spotify Player"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="h-[80px] overflow-hidden bg-black/40">
+            <iframe
+              src={embedUrl}
+              width="100%"
+              height={80}
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+              className="border-0 block"
+              title="Spotify Player"
+            />
+          </div>
+        )}
       </div>
     </>
   )

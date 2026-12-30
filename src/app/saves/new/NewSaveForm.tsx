@@ -1292,16 +1292,20 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                 </div>
               </div>
 
-              {/* Opção Exclusiva: Criar Meu Jogador no Elenco */}
+              {/* Opção Contextual: Criar Você como Jogador (se Técnico Real) ou Joia Extra Opcional (se Treinador Próprio) */}
               <div className="pt-4 border-t border-border space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <Label className="text-base font-bold flex items-center gap-2">
                       <Sparkles className="h-4 w-4 text-amber-400" />
-                      Quer criar o seu próprio jogador no elenco?
+                      {managerMode === 'CUSTOM'
+                        ? 'Gostaria de criar um jogador extra para o seu elenco? (Opcional)'
+                        : 'Quer criar você mesmo como jogador no elenco?'}
                     </Label>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Você pode jogar com o técnico real do clube (ou o seu) e ainda criar você mesmo como jogador para evoluir até a Bola de Ouro — e até comprá-lo se trocar de clube!
+                      {managerMode === 'CUSTOM'
+                        ? `Você já está criando o seu próprio treinador. Se quiser, pode adicionar também uma joia personalizada (16–20 anos · 65 OVR · POT 99) no ${selectedClub?.name || 'clube'} para lapidar na carreira.`
+                        : `Como você escolheu um técnico real, pode criar a si mesmo como uma joia de 16–20 anos (65 OVR · POT 99) no ${selectedClub?.name || 'clube'} para evoluir até a Bola de Ouro — e até comprá-lo se trocar de clube!`}
                     </p>
                   </div>
                 </div>
@@ -1316,7 +1320,9 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         : 'border-border bg-background/40 hover:border-primary/40'
                     }`}
                   >
-                    <div className="font-semibold text-sm">Somente Treinador</div>
+                    <div className="font-semibold text-sm">
+                      {managerMode === 'CUSTOM' ? 'Seguir Apenas como Treinador' : 'Somente Elenco Real'}
+                    </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Comandar o elenco oficial do clube sem adicionar jogador criado.
                     </p>
@@ -1330,7 +1336,11 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                         : 'border-border bg-background/40 hover:border-amber-400/50'
                     }`}
                   >
-                    <div className="font-semibold text-sm text-amber-300">Criar Meu Jogador no Elenco ⭐</div>
+                    <div className="font-semibold text-sm text-amber-300">
+                      {managerMode === 'CUSTOM'
+                        ? 'Adicionar Joia Personalizada ⭐'
+                        : 'Criar Meu Jogador (Eu no Elenco) ⭐'}
+                    </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Joia de 16–20 anos começando em <strong>65 OVR</strong> com <strong>Potencial 99</strong> direto no {selectedClub?.name || 'clube escolhido'}!
                     </p>
@@ -1340,10 +1350,12 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                 {createMyPlayer && (
                   <div className="p-4 rounded-xl border border-amber-400/40 bg-amber-500/5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="space-y-1 sm:col-span-2 lg:col-span-2">
-                      <Label htmlFor="myPlayerName" className="text-xs">Nome completo do seu jogador</Label>
+                      <Label htmlFor="myPlayerName" className="text-xs">
+                        {managerMode === 'CUSTOM' ? 'Nome completo da joia personalizada' : 'Seu nome completo como jogador'}
+                      </Label>
                       <Input
                         id="myPlayerName"
-                        placeholder="Ex: Otávio Nepomuceno"
+                        placeholder={managerMode === 'CUSTOM' ? 'Ex: Lucas Silva' : 'Ex: Otávio Nepomuceno'}
                         value={myPlayerName}
                         onChange={(e) => setMyPlayerName(e.target.value)}
                       />

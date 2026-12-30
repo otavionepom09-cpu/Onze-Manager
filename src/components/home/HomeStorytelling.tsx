@@ -779,7 +779,7 @@ export function HomeStorytelling() {
                 {
                   icon: Crown,
                   title: 'Noite da Bola de Ouro',
-                  desc: 'Dois meses após o encerramento da temporada europeia (30 de julho), os holofotes do planeta se voltam para a grande premiação: Bola de Ouro, Luva de Ouro, Revelação Sub-21 e Técnico do Ano.',
+                  desc: 'O envelope se abre e o teatro silencia. Quando o nome do seu craque — ou o seu — ecoa no palco sob os aplausos do planeta, você sabe que marcou uma geração.',
                 },
               ].map((h) => {
                 const Icon = h.icon

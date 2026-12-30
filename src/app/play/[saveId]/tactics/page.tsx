@@ -27,7 +27,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
   const countryMeta: any = Array.isArray(clubMeta?.countries) ? clubMeta.countries[0] : clubMeta?.countries
   const clubCountryCode: string = countryMeta?.code || 'BRA'
 
-  const [{ data: tactics }, { data: squad }, { data: clubState }, { data: trainingPlan }] = await Promise.all([
+  const [{ data: tactics }, { data: squad }, { data: clubState }] = await Promise.all([
     supabase
       .from('save_tactics')
       .select(
@@ -49,15 +49,16 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .maybeSingle(),
-    supabase
-      .from('save_training_plans')
-      .select('individual_focus')
-      .eq('save_id', saveId)
-      .eq('club_id', userClubId)
-      .maybeSingle(),
   ])
 
-  const learnedPositions = parseIndividualFocus(trainingPlan?.individual_focus).learnedPositions || {}
+  const rawSlotsObj = (tactics?.lineup_slots as Record<string, unknown> | null) || {}
+  const learnedPositions = parseIndividualFocus(rawSlotsObj._pos_training).learnedPositions || {}
+  const cleanLineupSlots: Record<string, string> = {}
+  for (const [k, v] of Object.entries(rawSlotsObj)) {
+    if (!k.startsWith('_') && typeof v === 'string') {
+      cleanLineupSlots[k] = v
+    }
+  }
   const enrichedSquad = (squad || []).map((sp: any) => {
     const learned = learnedPositions[sp.player_id]
     if (!learned || learned.length === 0) return sp
@@ -122,7 +123,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
     penalty_taker_id: tactics?.penalty_taker_id || null,
     free_kick_taker_id: tactics?.free_kick_taker_id || null,
     corner_taker_id: tactics?.corner_taker_id || null,
-    lineup_slots: (tactics?.lineup_slots as Record<string, string>) || {},
+    lineup_slots: cleanLineupSlots,
   }
 
   return (

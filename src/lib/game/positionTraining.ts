@@ -112,6 +112,66 @@ export function parseIndividualFocus(raw: unknown): IndividualFocusData {
 }
 
 /**
+ * Lê o estado de treino posicional a partir de `save_tactics.lineup_slots._pos_training`
+ * (coluna JSONB já existente em produção — 100% isolado por save/clube, zero migration manual).
+ */
+export async function loadPositionTrainingData(
+  supabase: SupabaseClient,
+  saveId: string,
+  clubId: string
+): Promise<IndividualFocusData> {
+  const { data } = await supabase
+    .from('save_tactics')
+    .select('lineup_slots')
+    .eq('save_id', saveId)
+    .eq('club_id', clubId)
+    .maybeSingle()
+
+  const rawSlots = (data?.lineup_slots as Record<string, unknown> | null) || {}
+  return parseIndividualFocus(rawSlots._pos_training)
+}
+
+/**
+ * Persiste o estado de treino posicional em `save_tactics.lineup_slots._pos_training`,
+ * preservando todos os 11 slots titulares da escalação.
+ */
+export async function savePositionTrainingData(
+  supabase: SupabaseClient,
+  saveId: string,
+  clubId: string,
+  nextFocus: IndividualFocusData
+): Promise<{ error?: string }> {
+  const { data: existing } = await supabase
+    .from('save_tactics')
+    .select('lineup_slots')
+    .eq('save_id', saveId)
+    .eq('club_id', clubId)
+    .maybeSingle()
+
+  const rawSlots = (existing?.lineup_slots as Record<string, unknown> | null) || {}
+  const mergedSlots = {
+    ...rawSlots,
+    _pos_training: {
+      positionTraining: nextFocus.positionTraining || {},
+      learnedPositions: nextFocus.learnedPositions || {},
+    },
+  }
+
+  const { error } = await supabase.from('save_tactics').upsert(
+    {
+      save_id: saveId,
+      club_id: clubId,
+      lineup_slots: mergedSlots,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'save_id,club_id' }
+  )
+
+  if (error) return { error: error.message }
+  return {}
+}
+
+/**
  * Avança o treino de nova posição para todos os atletas em adaptação no clube do usuário.
  * Chamado automaticamente ao avançar dias no calendário (tanto +1 Dia quanto Próximo Jogo).
  */
@@ -124,10 +184,11 @@ export async function advancePositionTraining(
 ): Promise<{ completedCount: number }> {
   if (daysPassed <= 0) return { completedCount: 0 }
 
-  const [{ data: plan }, { data: clubState }] = await Promise.all([
+  const [focus, { data: plan }, { data: clubState }] = await Promise.all([
+    loadPositionTrainingData(supabase, saveId, clubId),
     supabase
       .from('save_training_plans')
-      .select('individual_focus, intensity')
+      .select('intensity')
       .eq('save_id', saveId)
       .eq('club_id', clubId)
       .maybeSingle(),
@@ -139,7 +200,6 @@ export async function advancePositionTraining(
       .maybeSingle(),
   ])
 
-  const focus = parseIndividualFocus(plan?.individual_focus)
   const activeEntries = Object.entries(focus.positionTraining || {})
   if (activeEntries.length === 0) return { completedCount: 0 }
 
@@ -214,21 +274,12 @@ export async function advancePositionTraining(
   }
 
   const nextFocus: IndividualFocusData = {
-    ...focus,
     positionTraining: nextTraining,
     learnedPositions: nextLearned,
   }
 
   const ops: PromiseLike<unknown>[] = [
-    supabase.from('save_training_plans').upsert(
-      {
-        save_id: saveId,
-        club_id: clubId,
-        individual_focus: nextFocus,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'save_id,club_id' }
-    ),
+    savePositionTrainingData(supabase, saveId, clubId, nextFocus),
   ]
 
   if (newsInserts.length > 0) {

@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { getClubCurrency } from '@/lib/formatters'
-import { parseIndividualFocus } from '@/lib/game/positionTraining'
+import { loadPositionTrainingData } from '@/lib/game/positionTraining'
 import { TrainingManager } from './TrainingManager'
 import { StaffPanel } from './StaffPanel'
 import { PositionTrainingPanel } from './PositionTrainingPanel'
@@ -35,7 +35,7 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
   const userClubId = manager.club_id
   const userCurrency = getClubCurrency(unwrapOne(unwrapOne(manager.clubs)?.countries)?.code)
 
-  const [{ data: plan }, { data: squad }, { data: clubState }] = await Promise.all([
+  const [{ data: plan }, { data: squad }, { data: clubState }, focusData] = await Promise.all([
     supabase
       .from('save_training_plans')
       .select('*')
@@ -53,6 +53,7 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .maybeSingle(),
+    loadPositionTrainingData(supabase, saveId, userClubId),
   ])
 
   const list = squad || []
@@ -62,7 +63,6 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
       : 100
   const youngPlayersCount = list.filter((p: any) => (p.players?.age ?? 25) <= 23).length
   const assistantLevel = Number((clubState as any)?.staff_assistant_level || 1)
-  const focusData = parseIndividualFocus(plan?.individual_focus)
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">

@@ -5,8 +5,9 @@ import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/se
 import { uuidSchema } from '@/lib/validation/schemas'
 import { runPerformanceProgressionCycle } from '@/lib/game/playerProgressionEngine'
 import {
-  parseIndividualFocus,
+  loadPositionTrainingData,
   RETRAINABLE_POSITIONS,
+  savePositionTrainingData,
 } from '@/lib/game/positionTraining'
 import { z } from 'zod'
 
@@ -185,14 +186,7 @@ export async function startPositionTrainingAction(
       .single()
     if (!mgr?.club_id) return { error: 'Clube não encontrado.' }
 
-    const { data: plan } = await supabase
-      .from('save_training_plans')
-      .select('individual_focus')
-      .eq('save_id', saveId)
-      .eq('club_id', mgr.club_id)
-      .maybeSingle()
-
-    const focus = parseIndividualFocus(plan?.individual_focus)
+    const focus = await loadPositionTrainingData(supabase, saveId, mgr.club_id)
     const nextFocus = {
       ...focus,
       positionTraining: {
@@ -205,18 +199,9 @@ export async function startPositionTrainingAction(
       },
     }
 
-    const { error } = await supabase.from('save_training_plans').upsert(
-      {
-        save_id: saveId,
-        club_id: mgr.club_id,
-        individual_focus: nextFocus,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'save_id,club_id' }
-    )
-
-    if (error) {
-      return { error: `Erro ao salvar treino de nova função: ${error.message}` }
+    const saveRes = await savePositionTrainingData(supabase, saveId, mgr.club_id, nextFocus)
+    if (saveRes.error) {
+      return { error: `Erro ao salvar treino de nova função: ${saveRes.error}` }
     }
 
     revalidatePath(`/play/${saveId}/training`)
@@ -242,32 +227,17 @@ export async function cancelPositionTrainingAction(saveId: string, playerId: str
       .single()
     if (!mgr?.club_id) return { error: 'Clube não encontrado.' }
 
-    const { data: plan } = await supabase
-      .from('save_training_plans')
-      .select('individual_focus')
-      .eq('save_id', saveId)
-      .eq('club_id', mgr.club_id)
-      .maybeSingle()
-
-    const focus = parseIndividualFocus(plan?.individual_focus)
+    const focus = await loadPositionTrainingData(supabase, saveId, mgr.club_id)
     const nextTraining = { ...(focus.positionTraining || {}) }
     delete nextTraining[playerId]
 
-    const { error } = await supabase.from('save_training_plans').upsert(
-      {
-        save_id: saveId,
-        club_id: mgr.club_id,
-        individual_focus: {
-          ...focus,
-          positionTraining: nextTraining,
-        },
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'save_id,club_id' }
-    )
+    const saveRes = await savePositionTrainingData(supabase, saveId, mgr.club_id, {
+      ...focus,
+      positionTraining: nextTraining,
+    })
 
-    if (error) {
-      return { error: `Erro ao cancelar treino posicional: ${error.message}` }
+    if (saveRes.error) {
+      return { error: `Erro ao cancelar treino posicional: ${saveRes.error}` }
     }
 
     revalidatePath(`/play/${saveId}/training`)

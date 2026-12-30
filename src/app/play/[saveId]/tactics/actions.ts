@@ -80,6 +80,20 @@ export async function saveTactics(input: z.input<typeof tacticsSchema>) {
       return { error: 'Clube do treinador não encontrado.' }
     }
 
+    // Preserva metadados internos de treino posicional (_pos_training) armazenados em lineup_slots
+    const { data: existingTactics } = await supabase
+      .from('save_tactics')
+      .select('lineup_slots')
+      .eq('save_id', parsed.data.saveId)
+      .eq('club_id', manager.club_id)
+      .maybeSingle()
+
+    const existingSlots = (existingTactics?.lineup_slots as Record<string, unknown> | null) || {}
+    const mergedLineupSlots: Record<string, unknown> = { ...(parsed.data.lineup_slots || {}) }
+    if (existingSlots._pos_training) {
+      mergedLineupSlots._pos_training = existingSlots._pos_training
+    }
+
     const basePayload = {
       save_id: parsed.data.saveId,
       club_id: manager.club_id,
@@ -91,7 +105,7 @@ export async function saveTactics(input: z.input<typeof tacticsSchema>) {
       penalty_taker_id: parsed.data.penalty_taker_id || null,
       free_kick_taker_id: parsed.data.free_kick_taker_id || null,
       corner_taker_id: parsed.data.corner_taker_id || null,
-      lineup_slots: parsed.data.lineup_slots || {},
+      lineup_slots: mergedLineupSlots,
       updated_at: new Date().toISOString(),
     }
 

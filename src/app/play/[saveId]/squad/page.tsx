@@ -63,8 +63,12 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
   ])
 
   // Sincroniza o status de cada jogador com os 11 titulares definidos em Táticas (fonte única da verdade)
-  const lineupSlots = (tactics?.lineup_slots as Record<string, string> | null) || {}
-  const tacticsStarterIds = new Set(Object.values(lineupSlots).filter(Boolean))
+  const lineupSlots = (tactics?.lineup_slots as Record<string, unknown> | null) || {}
+  const tacticsStarterIds = new Set(
+    Object.entries(lineupSlots)
+      .filter(([k, v]) => !k.startsWith('_') && typeof v === 'string' && v.length > 0)
+      .map(([, v]) => v as string)
+  )
   const hasTacticsStarters = tacticsStarterIds.size === 11
 
   const syncedSquad = (squad || []).map((p: any) => {

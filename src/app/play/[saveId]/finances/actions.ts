@@ -125,7 +125,7 @@ export async function signSponsorAction(
       .update({
         finance_balance: Number(sc.finance_balance || 0) + safeAmount,
         sponsor_name: sponsorName.trim(),
-        sponsor_amount: safeAmount,
+        sponsor_annual_eur: safeAmount,
         sponsor_season: season,
       })
       .eq('save_id', saveId)

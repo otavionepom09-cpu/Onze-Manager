@@ -15,22 +15,22 @@ interface LivePitch2DProps {
   lastEvent?: MatchEvent | null
   homeTeamId: string
   homePossession: number
+  onPossessionSideChange?: (side: 'home' | 'away') => void
 }
 
-// Formação base 4-3-3 em coordenadas normalizadas (0..100 x 0..100)
-// Casa ataca da esquerda (x=0) para a direita (x=100)
+// Formação tática 4-3-3 normalizada (0..100 x 0..100)
 const HOME_ANCHORS = [
-  { x: 5.5, y: 50, role: 'GK' },
-  { x: 21, y: 15, role: 'DEF' },
+  { x: 5.2, y: 50, role: 'GK' },
+  { x: 20, y: 15, role: 'DEF' },
   { x: 18, y: 38, role: 'DEF' },
   { x: 18, y: 62, role: 'DEF' },
-  { x: 21, y: 85, role: 'DEF' },
-  { x: 36, y: 24, role: 'MID' },
+  { x: 20, y: 85, role: 'DEF' },
+  { x: 35, y: 24, role: 'MID' },
   { x: 32, y: 50, role: 'MID' },
-  { x: 36, y: 76, role: 'MID' },
-  { x: 47, y: 18, role: 'ATT' },
+  { x: 35, y: 76, role: 'MID' },
+  { x: 47, y: 17, role: 'ATT' },
   { x: 49, y: 50, role: 'ATT' },
-  { x: 47, y: 82, role: 'ATT' },
+  { x: 47, y: 83, role: 'ATT' },
 ]
 
 const AWAY_ANCHORS = HOME_ANCHORS.map((a) => ({
@@ -57,10 +57,7 @@ interface SimPlayer {
 interface BallState {
   x: number
   y: number
-  z: number // altura para efeito de bola alta/cruzamento/chute
-  vx: number
-  vy: number
-  vz: number
+  z: number
   carrierSide: 'home' | 'away'
   carrierIdx: number
   inFlight: boolean
@@ -72,21 +69,31 @@ interface BallState {
   trail: { x: number; y: number; alpha: number }[]
 }
 
+interface OffsideOverlay {
+  timer: number
+  lineX: number
+  attackerX: number
+  attackerY: number
+  attackerName: string
+  isVarDisallowed: boolean
+}
+
+interface VarOverlay {
+  timer: number
+  phase: 'RUNNING_TO_MONITOR' | 'CHECKING' | 'CONFIRMED' | 'DISALLOWED'
+  lineDefX: number
+  lineAtkX: number
+  refX: number
+  refY: number
+  text: string
+}
+
 function shortSurname(p?: Player, fallback?: string): string {
   if (!p) return fallback || ''
   const last = (p.last_name || '').trim()
   const first = (p.first_name || '').trim()
   if (last) return last.split(' ')[0].slice(0, 12)
   return first.slice(0, 12)
-}
-
-function pickContrastingColor(home?: string | null, away?: string | null): [string, string] {
-  const h = home && home !== '#ffffff' ? home : '#10b981'
-  let a = away && away !== '#ffffff' ? away : '#ef4444'
-  if (a.toLowerCase() === h.toLowerCase()) {
-    a = h.toLowerCase() === '#ef4444' ? '#38bdf8' : '#ef4444'
-  }
-  return [h, a]
 }
 
 export function LivePitch2D({
@@ -101,44 +108,47 @@ export function LivePitch2D({
   lastEvent,
   homeTeamId,
   homePossession,
+  onPossessionSideChange,
 }: LivePitch2DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [hColor, aColor] = pickContrastingColor(homeColor, awayColor)
-  const [actionBanner, setActionBanner] = useState<{ label: string; tone: 'emerald' | 'amber' | 'red' | 'sky' } | null>(null)
+  const [pitchBanner, setPitchBanner] = useState<{
+    text: string
+    style: 'offside' | 'var-check' | 'var-disallowed' | 'goal' | 'chance' | 'card-yellow' | 'card-red'
+  } | null>(null)
 
-  // Refs mutáveis para o loop 60fps nunca reiniciar ao atualizar minuto/posse
+  // Cores de alto contraste no estilo broadcast escuro (Time Casa claro/cor do clube, Visitante escuro com borda branca)
+  const hFill = homeColor && homeColor !== '#000000' && homeColor !== '#111111' ? homeColor : '#f8fafc'
+  const aFill = '#0f172a'
+  const aBorder = awayColor && awayColor !== '#000000' ? awayColor : '#ffffff'
+
   const isRunningRef = useRef(isRunning)
-  const minuteRef = useRef(minute)
   const homePossRef = useRef(homePossession)
-  const hColorRef = useRef(hColor)
-  const aColorRef = useRef(aColor)
-  const homeNameRef = useRef(homeName)
-  const awayNameRef = useRef(awayName)
+  const hFillRef = useRef(hFill)
+  const aFillRef = useRef(aFill)
+  const aBorderRef = useRef(aBorder)
+  const onPossChangeRef = useRef(onPossessionSideChange)
+  const lastReportedSideRef = useRef<'home' | 'away'>('home')
 
   useEffect(() => {
     isRunningRef.current = isRunning
-    minuteRef.current = minute
     homePossRef.current = homePossession
-    hColorRef.current = hColor
-    aColorRef.current = aColor
-    homeNameRef.current = homeName
-    awayNameRef.current = awayName
-  }, [isRunning, minute, homePossession, hColor, aColor, homeName, awayName])
+    hFillRef.current = hFill
+    aFillRef.current = aFill
+    aBorderRef.current = aBorder
+    onPossChangeRef.current = onPossessionSideChange
+  }, [isRunning, homePossession, hFill, aFill, aBorder, onPossessionSideChange])
 
-  // Estado contínuo da simulação 2D (22 jogadores + bola + efeitos de gol/chute)
   const simRef = useRef<{
     players: SimPlayer[]
     ball: BallState
     goalFlashTimer: number
     goalFlashSide: 'home' | 'away' | null
-    goalScorerText: string
     shotHighlightTimer: number
-    cardFlashTimer: number
-    cardFlashColor: string
+    offside: OffsideOverlay | null
+    varCheck: VarOverlay | null
     lastEventKey: string
   } | null>(null)
 
-  // Inicializa os 22 jogadores uma única vez
   if (!simRef.current) {
     const players: SimPlayer[] = [
       ...HOME_ANCHORS.map((a, idx) => ({
@@ -151,9 +161,9 @@ export function LivePitch2D({
         role: a.role,
         side: 'home' as const,
         index: idx,
-        num: idx + 1,
+        num: idx === 0 ? 1 : idx + 1,
         name: shortSurname(homePlayers[idx], `${homeName.slice(0, 3)}${idx + 1}`),
-        phaseOffset: idx * 0.9,
+        phaseOffset: idx * 0.85,
       })),
       ...AWAY_ANCHORS.map((a, idx) => ({
         x: a.x,
@@ -165,9 +175,9 @@ export function LivePitch2D({
         role: a.role,
         side: 'away' as const,
         index: idx,
-        num: idx + 1,
+        num: idx === 0 ? 1 : idx + 1,
         name: shortSurname(awayPlayers[idx], `${awayName.slice(0, 3)}${idx + 1}`),
-        phaseOffset: idx * 1.1 + 3.2,
+        phaseOffset: idx * 1.15 + 2.7,
       })),
     ]
 
@@ -177,9 +187,6 @@ export function LivePitch2D({
         x: 50,
         y: 50,
         z: 0,
-        vx: 0,
-        vy: 0,
-        vz: 0,
         carrierSide: 'home',
         carrierIdx: 9,
         inFlight: false,
@@ -187,20 +194,18 @@ export function LivePitch2D({
         targetIdx: 6,
         targetX: 40,
         targetY: 50,
-        passCooldown: 0.4,
+        passCooldown: 0.35,
         trail: [],
       },
       goalFlashTimer: 0,
       goalFlashSide: null,
-      goalScorerText: '',
       shotHighlightTimer: 0,
-      cardFlashTimer: 0,
-      cardFlashColor: '#facc15',
+      offside: null,
+      varCheck: null,
       lastEventKey: '',
     }
   }
 
-  // Atualiza nomes caso haja substituições ao vivo
   useEffect(() => {
     const sim = simRef.current
     if (!sim) return
@@ -210,7 +215,7 @@ export function LivePitch2D({
     }
   }, [homePlayers, awayPlayers])
 
-  // Coreografia imediata quando surge um evento real do motor (GOL, CHANCE, DEFESA, ESCANTEIO, PÊNALTI, CARTÃO)
+  // Coreografia de eventos reais do simulador (IMPEDIMENTO, VAR, GOL, CHANCE, ESCANTEIO, CARTÃO)
   useEffect(() => {
     const sim = simRef.current
     if (!sim || !lastEvent) return
@@ -220,15 +225,72 @@ export function LivePitch2D({
 
     const isHomeEv = lastEvent.team_id === homeTeamId
     const atkSide: 'home' | 'away' = isHomeEv ? 'home' : 'away'
-    const goalX = isHomeEv ? 97.5 : 2.5
-    const boxX = isHomeEv ? 85 : 15
+    const defSide: 'home' | 'away' = isHomeEv ? 'away' : 'home'
     const ball = sim.ball
 
+    if (lastEvent.type === 'OFFSIDE') {
+      const lineX = isHomeEv ? 76 : 24
+      const atkX = isHomeEv ? 82 : 18
+      const atkY = 25 + ((lastEvent.minute * 19) % 50)
+      const striker = sim.players.find((p) => p.side === atkSide && p.index === 9)
+      const lastDef = sim.players.find((p) => p.side === defSide && p.index === 2)
+      if (striker) {
+        striker.x = atkX
+        striker.y = atkY
+      }
+      if (lastDef) {
+        lastDef.x = lineX
+        lastDef.y = Math.max(20, Math.min(80, atkY + (atkY > 50 ? -12 : 12)))
+      }
+      ball.x = atkX
+      ball.y = atkY
+      ball.inFlight = false
+      ball.carrierSide = atkSide
+      ball.carrierIdx = 9
+      ball.passCooldown = 2.4
+
+      sim.offside = {
+        timer: 2.6,
+        lineX,
+        attackerX: atkX,
+        attackerY: atkY,
+        attackerName: lastEvent.player_name?.split(' ').pop() || striker?.name || 'Atacante',
+        isVarDisallowed: false,
+      }
+      setPitchBanner({ text: 'Impedimento', style: 'offside' })
+      return
+    }
+
+    if (lastEvent.type === 'DISALLOWED_GOAL') {
+      const lineDefX = isHomeEv ? 80 : 20
+      const lineAtkX = isHomeEv ? 83.2 : 16.8
+      const striker = sim.players.find((p) => p.side === atkSide && p.index === 9)
+      if (striker) {
+        striker.x = lineAtkX
+        striker.y = 48
+      }
+      ball.x = isHomeEv ? 96 : 4
+      ball.y = 50
+      ball.inFlight = false
+      ball.passCooldown = 3.6
+      sim.varCheck = {
+        timer: 3.8,
+        phase: 'RUNNING_TO_MONITOR',
+        lineDefX,
+        lineAtkX,
+        refX: 50,
+        refY: 50,
+        text: '📺 ÁRBITRO NO MONITOR DO VAR — CHECANDO IMPEDIMENTO...',
+      }
+      setPitchBanner({ text: '📺 VAR EM REVISÃO — ÁRBITRO NO MONITOR', style: 'var-check' })
+      return
+    }
+
     if (lastEvent.type === 'GOAL') {
-      const shooterIdx = 8 + (lastEvent.minute % 3) // um dos atacantes
+      const shooterIdx = 8 + (lastEvent.minute % 3)
       const shooter = sim.players.find((p) => p.side === atkSide && p.index === shooterIdx)
       if (shooter) {
-        shooter.x = isHomeEv ? 84 : 16
+        shooter.x = isHomeEv ? 83 : 17
         shooter.y = 42 + ((lastEvent.minute * 7) % 16)
         ball.x = shooter.x
         ball.y = shooter.y
@@ -238,14 +300,27 @@ export function LivePitch2D({
       ball.inFlight = true
       ball.targetSide = atkSide
       ball.targetIdx = shooterIdx
-      ball.targetX = goalX
-      ball.targetY = 46 + (lastEvent.minute % 2 === 0 ? 7 : -1)
+      ball.targetX = isHomeEv ? 97.5 : 2.5
+      ball.targetY = 47 + (lastEvent.minute % 2 === 0 ? 5 : -2)
       ball.z = 1.4
-      ball.passCooldown = 2.6
-      sim.goalFlashTimer = 3.2
+      ball.passCooldown = 3.0
+      sim.goalFlashTimer = 3.4
       sim.goalFlashSide = atkSide
-      sim.goalScorerText = `⚽ GOOOL! ${lastEvent.player_name || (isHomeEv ? homeName : awayName)} (${lastEvent.minute}')`
-      setActionBanner({ label: sim.goalScorerText, tone: 'amber' })
+
+      // Revisão rápida do VAR em gols apertados
+      sim.varCheck = {
+        timer: 3.2,
+        phase: 'CHECKING',
+        lineDefX: isHomeEv ? 81 : 19,
+        lineAtkX: isHomeEv ? 79.5 : 20.5,
+        refX: 50,
+        refY: 92,
+        text: `⚽ GOOOL! ${lastEvent.player_name || (isHomeEv ? homeName : awayName)} (${lastEvent.minute}')`,
+      }
+      setPitchBanner({
+        text: `⚽ GOOOL! ${lastEvent.player_name || (isHomeEv ? homeName : awayName)} (${lastEvent.minute}')`,
+        style: 'goal',
+      })
       return
     }
 
@@ -253,7 +328,7 @@ export function LivePitch2D({
       const shooterIdx = lastEvent.type === 'PENALTY' ? 9 : 8 + (lastEvent.minute % 3)
       const shooter = sim.players.find((p) => p.side === atkSide && p.index === shooterIdx)
       if (shooter) {
-        shooter.x = lastEvent.type === 'PENALTY' ? (isHomeEv ? 88 : 12) : boxX
+        shooter.x = lastEvent.type === 'PENALTY' ? (isHomeEv ? 88 : 12) : isHomeEv ? 84 : 16
         shooter.y = lastEvent.type === 'PENALTY' ? 50 : 34 + ((lastEvent.minute * 11) % 32)
         ball.x = shooter.x
         ball.y = shooter.y
@@ -261,21 +336,21 @@ export function LivePitch2D({
       ball.carrierSide = atkSide
       ball.carrierIdx = shooterIdx
       ball.inFlight = true
-      ball.targetSide = isHomeEv ? 'away' : 'home'
-      ball.targetIdx = 0 // vai em direção ao goleiro!
+      ball.targetSide = defSide
+      ball.targetIdx = 0
       ball.targetX = isHomeEv ? 94.5 : 5.5
       ball.targetY = 44 + ((lastEvent.minute * 5) % 12)
-      ball.z = 1.1
+      ball.z = 1.15
       ball.passCooldown = 1.4
-      sim.shotHighlightTimer = 1.8
-      setActionBanner({
-        label:
+      sim.shotHighlightTimer = 2.0
+      setPitchBanner({
+        text:
           lastEvent.type === 'PENALTY'
-            ? `🎯 PÊNALTI — ${isHomeEv ? homeName : awayName}!`
+            ? `🎯 PÊNALTI — ${isHomeEv ? homeName : awayName}`
             : lastEvent.type === 'SAVE'
             ? `🧤 GRANDE DEFESA DO GOLEIRO!`
-            : `⚡ CHANCE PERIGOSA — ${isHomeEv ? homeName : awayName}!`,
-        tone: 'sky',
+            : `⚡ CHANCE PERIGOSA — ${isHomeEv ? homeName : awayName}`,
+        style: 'chance',
       })
       return
     }
@@ -290,27 +365,27 @@ export function LivePitch2D({
       ball.targetSide = atkSide
       ball.targetIdx = 9
       ball.targetX = isHomeEv ? 88 : 12
-      ball.targetY = 48 + ((lastEvent.minute % 3) - 1) * 8
-      ball.z = 1.8
-      ball.passCooldown = 1.2
-      setActionBanner({ label: `🚩 ESCANTEIO — ${isHomeEv ? homeName : awayName}`, tone: 'emerald' })
+      ball.targetY = 48 + ((lastEvent.minute % 3) - 1) * 7
+      ball.z = 1.7
+      ball.passCooldown = 1.3
+      sim.shotHighlightTimer = 1.6
+      setPitchBanner({ text: `🚩 Escanteio — ${isHomeEv ? homeName : awayName}`, style: 'chance' })
       return
     }
 
     if (lastEvent.type === 'YELLOW_CARD' || lastEvent.type === 'RED_CARD') {
-      sim.cardFlashTimer = 2.0
-      sim.cardFlashColor = lastEvent.type === 'RED_CARD' ? '#ef4444' : '#facc15'
-      setActionBanner({
-        label:
+      sim.shotHighlightTimer = 2.2
+      setPitchBanner({
+        text:
           lastEvent.type === 'RED_CARD'
-            ? `🟥 CARTÃO VERMELHO! ${lastEvent.player_name || ''}`
-            : `🟨 CARTÃO AMARELO — ${lastEvent.player_name || ''}`,
-        tone: lastEvent.type === 'RED_CARD' ? 'red' : 'amber',
+            ? `🟥 Cartão Vermelho: ${lastEvent.player_name || ''}`
+            : `🟨 Cartão Amarelo: ${lastEvent.player_name || ''}`,
+        style: lastEvent.type === 'RED_CARD' ? 'card-red' : 'card-yellow',
       })
     }
   }, [lastEvent, homeTeamId, homeName, awayName])
 
-  // Loop de renderização e física contínua a 60fps
+  // Loop contínuo a 60fps
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -322,33 +397,27 @@ export function LivePitch2D({
     let clock = 0
 
     const drawPitch = (w: number, h: number) => {
-      // Fundo do gramado com faixas verticais alternadas
+      // Estética broadcast tática escura (idêntica à referência: verde escuro nítido para máximo contraste!)
+      ctx.fillStyle = '#072214'
+      ctx.fillRect(0, 0, w, h)
+
       const stripeCount = 12
       const sw = w / stripeCount
       for (let i = 0; i < stripeCount; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#0c5a37' : '#0f6a41'
+        ctx.fillStyle = i % 2 === 0 ? '#072214' : '#092a19'
         ctx.fillRect(i * sw, 0, sw + 1, h)
       }
 
-      // Vinheta sutil de iluminação de estádio
-      const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.15, w * 0.5, h * 0.5, w * 0.72)
-      grad.addColorStop(0, 'rgba(255,255,255,0.06)')
-      grad.addColorStop(1, 'rgba(0,0,0,0.34)')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, w, h)
-
-      const padX = w * 0.032
-      const padY = h * 0.055
+      const padX = w * 0.036
+      const padY = h * 0.06
       const pw = w - padX * 2
       const ph = h - padY * 2
 
-      ctx.strokeStyle = 'rgba(255,255,255,0.52)'
-      ctx.lineWidth = Math.max(1.2, w * 0.0022)
+      ctx.strokeStyle = 'rgba(255,255,255,0.42)'
+      ctx.lineWidth = Math.max(1.2, w * 0.002)
 
-      // Linhas laterais e de fundo
+      // Linhas do gramado
       ctx.strokeRect(padX, padY, pw, ph)
-
-      // Linha de meio-campo
       ctx.beginPath()
       ctx.moveTo(w / 2, padY)
       ctx.lineTo(w / 2, padY + ph)
@@ -356,11 +425,11 @@ export function LivePitch2D({
 
       // Círculo central
       ctx.beginPath()
-      ctx.arc(w / 2, h / 2, ph * 0.16, 0, Math.PI * 2)
+      ctx.arc(w / 2, h / 2, ph * 0.165, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'
+      ctx.fillStyle = 'rgba(255,255,255,0.65)'
       ctx.beginPath()
-      ctx.arc(w / 2, h / 2, 2.5, 0, Math.PI * 2)
+      ctx.arc(w / 2, h / 2, 2.3, 0, Math.PI * 2)
       ctx.fill()
 
       // Grandes áreas
@@ -377,7 +446,7 @@ export function LivePitch2D({
       ctx.strokeRect(padX, sixY, sixW, sixH)
       ctx.strokeRect(padX + pw - sixW, sixY, sixW, sixH)
 
-      // Marcas do pênalti e meias-luas
+      // Pontos de pênalti e arcos
       const penDist = pw * 0.11
       ctx.beginPath()
       ctx.arc(padX + penDist, h / 2, 2, 0, Math.PI * 2)
@@ -391,16 +460,27 @@ export function LivePitch2D({
       ctx.arc(padX + pw - penDist, h / 2, ph * 0.14, Math.PI - 0.68, Math.PI + 0.68)
       ctx.stroke()
 
-      // Traves e redes nas duas extremidades
+      // Gols
       const goalH = ph * 0.18
       const goalY = padY + (ph - goalH) / 2
-      const goalD = padX * 0.65
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+      const goalD = padX * 0.55
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'
       ctx.fillRect(padX - goalD, goalY, goalD, goalH)
       ctx.strokeRect(padX - goalD, goalY, goalD, goalH)
       ctx.fillRect(padX + pw, goalY, goalD, goalH)
       ctx.strokeRect(padX + pw, goalY, goalD, goalH)
+
+      // Ícone discreto do monitor do VAR na lateral inferior central
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)'
+      ctx.fillRect(w / 2 - 14, h - padY + 3, 28, 10)
+      ctx.strokeRect(w / 2 - 14, h - padY + 3, 28, 10)
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.7)'
+      ctx.font = '800 7px system-ui, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('VAR', w / 2, h - padY + 8)
     }
 
     const stepSimulation = (dt: number) => {
@@ -409,30 +489,63 @@ export function LivePitch2D({
       const running = isRunningRef.current
       const ball = sim.ball
 
+      if (sim.offside) {
+        sim.offside.timer = Math.max(0, sim.offside.timer - dt)
+        if (sim.offside.timer === 0) {
+          sim.offside = null
+          setPitchBanner(null)
+        }
+      }
+
+      if (sim.varCheck) {
+        sim.varCheck.timer = Math.max(0, sim.varCheck.timer - dt)
+        // Árbitro corre até a lateral inferior (x=50, y=97) para ver o monitor do VAR!
+        if (sim.varCheck.phase === 'RUNNING_TO_MONITOR') {
+          sim.varCheck.refX += (50 - sim.varCheck.refX) * Math.min(1, dt * 3.5)
+          sim.varCheck.refY += (95 - sim.varCheck.refY) * Math.min(1, dt * 3.5)
+          if (sim.varCheck.timer < 2.2) {
+            sim.varCheck.phase = 'DISALLOWED'
+            setPitchBanner({ text: '📺 VAR: GOL ANULADO — IMPEDIMENTO!', style: 'var-disallowed' })
+          }
+        }
+        if (sim.varCheck.timer === 0) {
+          sim.varCheck = null
+          if (sim.goalFlashTimer <= 0) setPitchBanner(null)
+        }
+      }
+
       if (sim.goalFlashTimer > 0) {
         sim.goalFlashTimer = Math.max(0, sim.goalFlashTimer - dt)
-        if (sim.goalFlashTimer === 0) setActionBanner(null)
+        if (sim.goalFlashTimer === 0 && !sim.varCheck) setPitchBanner(null)
       }
       if (sim.shotHighlightTimer > 0) {
         sim.shotHighlightTimer = Math.max(0, sim.shotHighlightTimer - dt)
-        if (sim.shotHighlightTimer === 0 && sim.goalFlashTimer === 0) setActionBanner(null)
-      }
-      if (sim.cardFlashTimer > 0) {
-        sim.cardFlashTimer = Math.max(0, sim.cardFlashTimer - dt)
-        if (sim.cardFlashTimer === 0 && sim.goalFlashTimer === 0) setActionBanner(null)
+        if (sim.shotHighlightTimer === 0 && sim.goalFlashTimer === 0 && !sim.offside && !sim.varCheck) {
+          setPitchBanner(null)
+        }
       }
 
       if (!running) return
 
+      // Pausa tática breve durante marcação de impedimento / checagem do VAR no monitor
+      if (sim.offside || (sim.varCheck && sim.varCheck.phase === 'RUNNING_TO_MONITOR')) {
+        return
+      }
+
       clock += dt
       const atkIsHome = ball.carrierSide === 'home'
 
-      // 1. Física da bola (em voo de passe/chute OU conduzida pelo jogador)
+      if (lastReportedSideRef.current !== ball.carrierSide) {
+        lastReportedSideRef.current = ball.carrierSide
+        onPossChangeRef.current?.(ball.carrierSide)
+      }
+
+      // 1. Física da bola
       if (ball.inFlight) {
         const dx = ball.targetX - ball.x
         const dy = ball.targetY - ball.y
         const dist = Math.hypot(dx, dy)
-        const speed = sim.goalFlashTimer > 0 || sim.shotHighlightTimer > 0 ? 78 : 54
+        const speed = sim.goalFlashTimer > 0 || sim.shotHighlightTimer > 0 ? 80 : 56
         if (dist < speed * dt + 1.2) {
           ball.x = ball.targetX
           ball.y = ball.targetY
@@ -440,11 +553,11 @@ export function LivePitch2D({
           ball.inFlight = false
           ball.carrierSide = ball.targetSide
           ball.carrierIdx = ball.targetIdx
-          ball.passCooldown = 0.55 + Math.random() * 0.9
+          ball.passCooldown = 0.5 + Math.random() * 0.85
         } else {
           ball.x += (dx / dist) * speed * dt
           ball.y += (dy / dist) * speed * dt
-          ball.z = Math.max(0, Math.sin(Math.min(1, dist / 28) * Math.PI) * 1.35)
+          ball.z = Math.max(0, Math.sin(Math.min(1, dist / 28) * Math.PI) * 1.3)
         }
       } else {
         const carrier = sim.players.find(
@@ -452,19 +565,18 @@ export function LivePitch2D({
         )
         if (carrier) {
           const dirX = carrier.side === 'home' ? 1 : -1
-          ball.x += (carrier.x + dirX * 1.5 - ball.x) * Math.min(1, dt * 14)
-          ball.y += (carrier.y + Math.sin(clock * 7) * 0.6 - ball.y) * Math.min(1, dt * 14)
+          ball.x += (carrier.x + dirX * 1.4 - ball.x) * Math.min(1, dt * 15)
+          ball.y += (carrier.y + Math.sin(clock * 7.5) * 0.55 - ball.y) * Math.min(1, dt * 15)
           ball.z = 0
         }
 
-        // Decide próximo passe, virada de jogo, drible ou roubada de bola
         ball.passCooldown -= dt
         if (ball.passCooldown <= 0 && sim.goalFlashTimer <= 0) {
           const homeBias = (homePossRef.current || 50) / 100
-          const turnoverChance = ball.carrierSide === 'home' ? 0.28 * (1.2 - homeBias) : 0.28 * (0.2 + homeBias)
+          const turnoverChance =
+            ball.carrierSide === 'home' ? 0.26 * (1.2 - homeBias) : 0.26 * (0.2 + homeBias)
 
           if (Math.random() < turnoverChance) {
-            // Desarme / interceptação pelo defensor mais próximo!
             const oppSide: 'home' | 'away' = ball.carrierSide === 'home' ? 'away' : 'home'
             let closest = sim.players.find((p) => p.side === oppSide && p.index === 6)!
             let bestD = 999
@@ -481,19 +593,17 @@ export function LivePitch2D({
             ball.targetIdx = closest.index
             ball.targetX = closest.x
             ball.targetY = closest.y
-            ball.passCooldown = 0.6
+            ball.passCooldown = 0.55
           } else {
-            // Passe progressivo para companheiro desmarcado
             const mates = sim.players.filter(
               (p) => p.side === ball.carrierSide && p.index !== ball.carrierIdx && p.index !== 0
             )
-            // Prefere passes para frente quando está atrás da linha ofensiva
             const dir = ball.carrierSide === 'home' ? 1 : -1
             const scored = mates.map((m) => {
               const dist = Math.hypot(m.x - ball.x, m.y - ball.y)
               const forward = (m.x - ball.x) * dir
-              const sweetSpot = dist > 8 && dist < 38 ? 1.5 : 0.5
-              return { m, weight: Math.max(0.2, sweetSpot + forward * 0.04 + Math.random() * 1.4) }
+              const sweetSpot = dist > 8 && dist < 36 ? 1.6 : 0.5
+              return { m, weight: Math.max(0.2, sweetSpot + forward * 0.045 + Math.random() * 1.35) }
             })
             scored.sort((a, b) => b.weight - a.weight)
             const chosen = scored[0]?.m || mates[0]
@@ -501,25 +611,20 @@ export function LivePitch2D({
               ball.inFlight = true
               ball.targetSide = chosen.side
               ball.targetIdx = chosen.index
-              ball.targetX = Math.max(8, Math.min(92, chosen.x + dir * (3 + Math.random() * 4)))
-              ball.targetY = Math.max(10, Math.min(90, chosen.y + (Math.random() - 0.5) * 8))
+              ball.targetX = Math.max(8, Math.min(92, chosen.x + dir * (2.5 + Math.random() * 4)))
+              ball.targetY = Math.max(10, Math.min(90, chosen.y + (Math.random() - 0.5) * 7))
             }
           }
         }
       }
 
-      // Rastro da bola (motion trail)
-      ball.trail.push({ x: ball.x, y: ball.y, alpha: 0.75 })
+      ball.trail.push({ x: ball.x, y: ball.y, alpha: 0.7 })
       if (ball.trail.length > 14) ball.trail.shift()
-      for (const t of ball.trail) {
-        t.alpha = Math.max(0, t.alpha - dt * 2.4)
-      }
+      for (const t of ball.trail) t.alpha = Math.max(0, t.alpha - dt * 2.5)
 
-      // 2. Movimentação tática inteligente dos 22 jogadores
-      const ballXNorm = (ball.x - 50) / 50 // -1 (esq) .. +1 (dir)
+      // 2. Movimentação tática fluida dos 22 jogadores
+      const ballXNorm = (ball.x - 50) / 50
       const ballYNorm = (ball.y - 50) / 50
-
-      // Encontra o marcador mais próximo da bola do time que defende
       const defSide: 'home' | 'away' = atkIsHome ? 'away' : 'home'
       let presserIdx = -1
       let presserDist = 999
@@ -541,29 +646,24 @@ export function LivePitch2D({
         let ty = p.anchorY
 
         if (p.role === 'GK') {
-          // Goleiro acompanha o ângulo da bola na pequena área
-          tx = p.side === 'home' ? 5.2 + Math.max(0, ballXNorm) * 2.5 : 94.8 + Math.min(0, ballXNorm) * 2.5
-          ty = 50 + ballYNorm * 14
+          tx = p.side === 'home' ? 5.0 + Math.max(0, ballXNorm) * 2.2 : 95.0 + Math.min(0, ballXNorm) * 2.2
+          ty = 50 + ballYNorm * 13
         } else if (isCarrier) {
-          // Portador da bola conduz para o ataque buscando espaço
           tx = Math.max(12, Math.min(88, p.x + dir * 11))
-          ty = Math.max(12, Math.min(88, p.y + Math.sin(clock * 2.6 + p.phaseOffset) * 10))
+          ty = Math.max(12, Math.min(88, p.y + Math.sin(clock * 2.4 + p.phaseOffset) * 9))
         } else if (p.side === defSide && p.index === presserIdx) {
-          // Marcador pressiona diretamente o portador da bola
-          tx = ball.x - dir * 3.2
+          tx = ball.x - dir * 3.0
           ty = ball.y
         } else {
-          // Deslocamento coletivo por blocos (compactação defensiva / amplitude ofensiva)
           const teamPush = isMyBall ? dir * 16 : dir * -8
           const ballFollowX = ballXNorm * (p.role === 'DEF' ? 14 : p.role === 'MID' ? 20 : 18)
-          const ballFollowY = ballYNorm * (isMyBall ? 10 : 17)
-          const organicX = Math.sin(clock * 1.4 + p.phaseOffset) * 3.4
-          const organicY = Math.cos(clock * 1.7 + p.phaseOffset) * 4.2
+          const ballFollowY = ballYNorm * (isMyBall ? 10 : 16)
+          const organicX = Math.sin(clock * 1.45 + p.phaseOffset) * 3.2
+          const organicY = Math.cos(clock * 1.75 + p.phaseOffset) * 4.0
 
           tx = p.anchorX + teamPush * 0.55 + ballFollowX * 0.72 + organicX
           ty = p.anchorY + ballFollowY + organicY
 
-          // Em caso de gol, companheiros correm na direção do artilheiro!
           if (sim.goalFlashTimer > 0 && sim.goalFlashSide === p.side) {
             tx = tx * 0.55 + ball.x * 0.45
             ty = ty * 0.55 + ball.y * 0.45
@@ -573,10 +673,9 @@ export function LivePitch2D({
         tx = Math.max(4.5, Math.min(95.5, tx))
         ty = Math.max(7, Math.min(93, ty))
 
-        // Steering suave com inércia realista
         const dx = tx - p.x
         const dy = ty - p.y
-        const maxSpeed = isCarrier ? 17 : p.index === presserIdx ? 20 : 15
+        const maxSpeed = isCarrier ? 17.5 : p.index === presserIdx ? 20.5 : 15.5
         const dist = Math.hypot(dx, dy)
         const desiredVx = dist > 0.3 ? (dx / dist) * Math.min(maxSpeed, dist * 2.2) : 0
         const desiredVy = dist > 0.3 ? (dy / dist) * Math.min(maxSpeed, dist * 2.2) : 0
@@ -591,7 +690,6 @@ export function LivePitch2D({
     const renderFrame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000))
       lastTs = now
-
       stepSimulation(dt)
 
       const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -609,14 +707,76 @@ export function LivePitch2D({
 
       const sim = simRef.current
       if (sim) {
-        const padX = cssW * 0.032
-        const padY = cssH * 0.055
+        const padX = cssW * 0.036
+        const padY = cssH * 0.06
         const pw = cssW - padX * 2
         const ph = cssH - padY * 2
         const toX = (nx: number) => padX + (nx / 100) * pw
         const toY = (ny: number) => padY + (ny / 100) * ph
 
-        // Rastro da bola
+        // 1. LINHA TRACEJADA AMARELA DE IMPEDIMENTO (idêntica ao vídeo de referência!)
+        if (sim.offside) {
+          const lx = toX(sim.offside.lineX)
+          ctx.save()
+          ctx.setLineDash([6, 5])
+          ctx.strokeStyle = '#facc15'
+          ctx.lineWidth = 2.2
+          ctx.beginPath()
+          ctx.moveTo(lx, padY)
+          ctx.lineTo(lx, padY + ph)
+          ctx.stroke()
+          ctx.restore()
+
+          // Halo amarelo no atacante impedido
+          const ax = toX(sim.offside.attackerX)
+          const ay = toY(sim.offside.attackerY)
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)'
+          ctx.lineWidth = 2.4
+          ctx.beginPath()
+          ctx.arc(ax, ay, 14 + Math.sin(clock * 10) * 2, 0, Math.PI * 2)
+          ctx.stroke()
+        }
+
+        // 2. LINHAS DUPLAS DO VAR (AZUL DEFENSOR + VERMELHA ATACANTE) + ÁRBITRO NO MONITOR
+        if (sim.varCheck) {
+          const defX = toX(sim.varCheck.lineDefX)
+          const atkX = toX(sim.varCheck.lineAtkX)
+          ctx.save()
+          ctx.setLineDash([5, 4])
+          ctx.lineWidth = 2
+          ctx.strokeStyle = '#38bdf8'
+          ctx.beginPath()
+          ctx.moveTo(defX, padY)
+          ctx.lineTo(defX, padY + ph)
+          ctx.stroke()
+
+          ctx.strokeStyle = sim.varCheck.phase === 'DISALLOWED' ? '#ef4444' : '#10b981'
+          ctx.beginPath()
+          ctx.moveTo(atkX, padY)
+          ctx.lineTo(atkX, padY + ph)
+          ctx.stroke()
+          ctx.restore()
+
+          // Árbitro correndo até o monitor do VAR na lateral
+          if (sim.varCheck.phase === 'RUNNING_TO_MONITOR' || sim.varCheck.phase === 'DISALLOWED') {
+            const rx = toX(sim.varCheck.refX)
+            const ry = toY(sim.varCheck.refY)
+            ctx.fillStyle = '#facc15'
+            ctx.beginPath()
+            ctx.arc(rx, ry, 6.5, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.strokeStyle = '#0f172a'
+            ctx.lineWidth = 1.6
+            ctx.stroke()
+            ctx.fillStyle = '#0f172a'
+            ctx.font = '900 7px system-ui, sans-serif'
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText('R', rx, ry + 0.5)
+          }
+        }
+
+        // 3. Rastro da bola
         const trail = sim.ball.trail
         for (let i = 1; i < trail.length; i++) {
           const prev = trail[i - 1]
@@ -625,81 +785,87 @@ export function LivePitch2D({
           ctx.strokeStyle =
             sim.goalFlashTimer > 0
               ? `rgba(250, 204, 21, ${curr.alpha * 0.85})`
-              : `rgba(255, 255, 255, ${curr.alpha * 0.45})`
-          ctx.lineWidth = Math.max(1.5, (i / trail.length) * 4)
+              : `rgba(255, 255, 255, ${curr.alpha * 0.42})`
+          ctx.lineWidth = Math.max(1.4, (i / trail.length) * 3.6)
           ctx.beginPath()
           ctx.moveTo(toX(prev.x), toY(prev.y))
           ctx.lineTo(toX(curr.x), toY(curr.y))
           ctx.stroke()
         }
 
-        // Jogadores (22 atletas com sombra, número da camisa e destaque no portador da bola)
-        const radius = Math.max(6.2, Math.min(9.5, cssW * 0.0125))
+        // 4. 22 Jogadores no estilo nítido do vídeo (números + nome abaixo do portador da bola)
+        const radius = Math.max(6.8, Math.min(10, cssW * 0.0145))
         for (const p of sim.players) {
           const px = toX(p.x)
           const py = toY(p.y)
           const isCarrier = !sim.ball.inFlight && p.side === sim.ball.carrierSide && p.index === sim.ball.carrierIdx
-          const fill = p.side === 'home' ? hColorRef.current : aColorRef.current
 
-          // Halo tático no jogador com a bola
           if (isCarrier && isRunningRef.current) {
             ctx.beginPath()
-            ctx.arc(px, py, radius + 4 + Math.sin(clock * 8) * 1.5, 0, Math.PI * 2)
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'
-            ctx.lineWidth = 1.6
+            ctx.arc(px, py, radius + 3.8 + Math.sin(clock * 8) * 1.4, 0, Math.PI * 2)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)'
+            ctx.lineWidth = 1.5
             ctx.stroke()
           }
 
-          // Sombra no gramado
-          ctx.fillStyle = 'rgba(0,0,0,0.38)'
+          // Sombra
+          ctx.fillStyle = 'rgba(0,0,0,0.45)'
           ctx.beginPath()
-          ctx.ellipse(px, py + radius * 0.75, radius * 0.9, radius * 0.45, 0, 0, Math.PI * 2)
+          ctx.ellipse(px, py + radius * 0.72, radius * 0.88, radius * 0.42, 0, 0, Math.PI * 2)
           ctx.fill()
 
-          // Corpo / camisa
-          ctx.fillStyle = p.role === 'GK' ? '#f59e0b' : fill
+          // Círculo do jogador
+          if (p.role === 'GK') {
+            ctx.fillStyle = '#f97316'
+            ctx.strokeStyle = '#ffffff'
+          } else if (p.side === 'home') {
+            ctx.fillStyle = hFillRef.current
+            ctx.strokeStyle = '#ffffff'
+          } else {
+            ctx.fillStyle = aFillRef.current
+            ctx.strokeStyle = aBorderRef.current
+          }
+
           ctx.beginPath()
           ctx.arc(px, py, radius, 0, Math.PI * 2)
           ctx.fill()
-          ctx.strokeStyle = '#ffffff'
-          ctx.lineWidth = isCarrier ? 2.2 : 1.5
+          ctx.lineWidth = isCarrier ? 2.2 : 1.7
           ctx.stroke()
 
-          // Número da camisa
-          ctx.fillStyle = '#ffffff'
-          ctx.font = `800 ${Math.round(radius * 1.05)}px system-ui, sans-serif`
+          // Número da camisa com contraste automático
+          const isLightHome = p.side === 'home' && p.role !== 'GK' && hFillRef.current.toLowerCase() === '#f8fafc'
+          ctx.fillStyle = isLightHome ? '#0f172a' : '#ffffff'
+          ctx.font = `800 ${Math.round(radius * 1.02)}px system-ui, sans-serif`
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
           ctx.fillText(String(p.num), px, py + 0.5)
 
-          // Nome flutuante discreto do portador da bola
+          // Nome abaixo do portador da bola (igual ao vídeo: Neymar, Briasco, Duarte...)
           if (isCarrier && p.name) {
-            ctx.font = '700 10px system-ui, sans-serif'
+            ctx.font = '700 10.5px system-ui, sans-serif'
             const tw = ctx.measureText(p.name).width + 10
             const bx = px - tw / 2
-            const by = py - radius - 16
-            ctx.fillStyle = 'rgba(9, 13, 22, 0.84)'
+            const by = py + radius + 4
+            ctx.fillStyle = 'rgba(5, 10, 18, 0.86)'
             ctx.beginPath()
-            ctx.roundRect(bx, by, tw, 14, 4)
+            ctx.roundRect(bx, by, tw, 15, 4)
             ctx.fill()
-            ctx.fillStyle = '#f8fafc'
-            ctx.fillText(p.name, px, by + 7.5)
+            ctx.fillStyle = '#ffffff'
+            ctx.fillText(p.name, px, by + 8)
           }
         }
 
-        // Bola com sombra projetada e elevação 2.5D
+        // 5. Bola
         const bx = toX(sim.ball.x)
         const by = toY(sim.ball.y)
-        const lift = sim.ball.z * 7
-        const ballR = Math.max(3.8, cssW * 0.0062) + sim.ball.z * 1.1
+        const lift = sim.ball.z * 6.5
+        const ballR = Math.max(3.8, cssW * 0.0064) + sim.ball.z * 1.0
 
-        // Sombra da bola
-        ctx.fillStyle = 'rgba(0,0,0,0.42)'
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'
         ctx.beginPath()
         ctx.ellipse(bx + 1.5, by + 3, ballR * 0.95, ballR * 0.55, 0, 0, Math.PI * 2)
         ctx.fill()
 
-        // Bola
         ctx.fillStyle = '#ffffff'
         ctx.beginPath()
         ctx.arc(bx, by - lift, ballR, 0, Math.PI * 2)
@@ -708,20 +874,14 @@ export function LivePitch2D({
         ctx.lineWidth = 1.2
         ctx.stroke()
 
-        // Flash dourado de GOL na rede
+        // Flash dourado de gol
         if (sim.goalFlashTimer > 0) {
           const pulse = Math.abs(Math.sin(sim.goalFlashTimer * 6))
-          ctx.strokeStyle = `rgba(250, 204, 21, ${0.4 + pulse * 0.55})`
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + pulse * 0.55})`
           ctx.lineWidth = 4
           ctx.beginPath()
           ctx.arc(bx, by, 14 + (1 - pulse) * 26, 0, Math.PI * 2)
           ctx.stroke()
-        }
-
-        // Flash de cartão
-        if (sim.cardFlashTimer > 0) {
-          ctx.fillStyle = sim.cardFlashColor
-          ctx.fillRect(cssW - 26, 12, 12, 17)
         }
       }
 
@@ -733,65 +893,43 @@ export function LivePitch2D({
     return () => cancelAnimationFrame(rafId)
   }, [])
 
-  const currentCarrierName =
-    simRef.current?.ball.carrierSide === 'home' ? homeName : awayName
-
   return (
-    <div className="space-y-2">
-      <div className="relative w-full aspect-[16/9] max-h-[340px] rounded-xl overflow-hidden border-2 border-emerald-500/40 bg-[#0b4f30] shadow-xl select-none">
-        <canvas ref={canvasRef} className="w-full h-full block" />
+    <div className="relative w-full aspect-[16/10] max-h-[380px] rounded-xl overflow-hidden border border-white/15 bg-[#072214] shadow-2xl select-none">
+      <canvas ref={canvasRef} className="w-full h-full block" />
 
-        {/* Banner dinâmico de lances / GOL */}
-        {actionBanner && (
-          <div className="absolute inset-x-0 top-3 flex justify-center z-20 pointer-events-none px-3">
-            <div
-              className={`px-4 py-1.5 rounded-full font-black text-xs sm:text-sm shadow-2xl border-2 border-white/90 ${
-                actionBanner.tone === 'amber'
-                  ? 'bg-amber-400 text-slate-950 animate-bounce'
-                  : actionBanner.tone === 'red'
-                  ? 'bg-red-600 text-white'
-                  : actionBanner.tone === 'sky'
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'bg-emerald-500 text-slate-950'
-              }`}
-            >
-              {actionBanner.label}
-            </div>
+      {/* Banner de Impedimento / VAR / GOL / Lance (estilo idêntico ao vídeo) */}
+      {pitchBanner && (
+        <div className="absolute inset-x-0 top-3 flex justify-center z-20 pointer-events-none px-3">
+          <div
+            className={`px-4 py-1.5 rounded-lg font-black text-xs sm:text-sm shadow-2xl border ${
+              pitchBanner.style === 'offside'
+                ? 'bg-slate-950/90 text-amber-400 border-amber-400/70 tracking-wide'
+                : pitchBanner.style === 'var-check'
+                ? 'bg-slate-950/95 text-sky-300 border-sky-400/80 animate-pulse'
+                : pitchBanner.style === 'var-disallowed'
+                ? 'bg-red-600/95 text-white border-white/70'
+                : pitchBanner.style === 'goal'
+                ? 'bg-amber-400 text-slate-950 border-white animate-bounce'
+                : pitchBanner.style === 'card-red'
+                ? 'bg-red-600 text-white border-white/80'
+                : pitchBanner.style === 'card-yellow'
+                ? 'bg-amber-400 text-slate-950 border-white/80'
+                : 'bg-slate-950/85 text-emerald-300 border-emerald-400/50'
+            }`}
+          >
+            {pitchBanner.text}
           </div>
-        )}
-
-        {/* HUD discreto no rodapé do campo */}
-        <div className="absolute bottom-2 inset-x-3 flex items-center justify-between text-[10px] sm:text-[11px] font-bold text-white/90 pointer-events-none">
-          <span className="flex items-center gap-1.5 bg-black/65 backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-white/10">
-            <span className="w-2.5 h-2.5 rounded-full border border-white" style={{ backgroundColor: hColor }} />
-            {homeName}
-          </span>
-          <span className="bg-black/65 backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-emerald-400/30 text-emerald-300 flex items-center gap-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${isRunning ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'}`} />
-            {isRunning ? `AO VIVO • POSSE: ${currentCarrierName}` : minute === 0 ? 'PRONTO PARA O PONTAPÉ' : 'PAUSADO'}
-          </span>
-          <span className="flex items-center gap-1.5 bg-black/65 backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-white/10">
-            {awayName}
-            <span className="w-2.5 h-2.5 rounded-full border border-white" style={{ backgroundColor: aColor }} />
-          </span>
         </div>
-      </div>
+      )}
 
-      {/* Barra de Momentum / Posse */}
-      <div className="flex items-center gap-2 text-[11px] font-semibold">
-        <span className="w-10 text-right">{homePossession}%</span>
-        <div className="flex-1 h-2 rounded-full overflow-hidden bg-muted flex">
-          <div
-            className="h-full transition-all duration-500"
-            style={{ width: `${homePossession}%`, backgroundColor: hColor }}
-          />
-          <div
-            className="h-full transition-all duration-500"
-            style={{ width: `${100 - homePossession}%`, backgroundColor: aColor }}
-          />
+      {/* Indicador discreto AO VIVO no canto */}
+      {!isRunning && minute === 0 && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none">
+          <div className="px-4 py-2 rounded-full bg-black/75 border border-white/20 text-xs font-bold text-white/90">
+            Clique em &quot;Dar Pontapé Inicial&quot; para iniciar a transmissão 2D
+          </div>
         </div>
-        <span className="w-10">{100 - homePossession}%</span>
-      </div>
+      )}
     </div>
   )
 }

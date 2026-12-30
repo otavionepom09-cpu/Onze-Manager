@@ -40,6 +40,7 @@ export type MatchEventType =
   | 'SUBSTITUTION'
   | 'PENALTY'
   | 'DISALLOWED_GOAL'
+  | 'OFFSIDE'
 
 export interface MatchEvent {
   minute: number
@@ -664,10 +665,21 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
           if (Math.random() < 0.35) atkStats.corners += 1
         }
       }
-    } else if (actionRoll < 0.72) {
+    } else if (actionRoll < 0.70) {
       atkStats.corners += 1
       ballZone = isHomeAction ? 88 : 12
-    } else if (actionRoll < (prev.isDerby ? 0.96 : 0.94)) {
+      if (Math.random() < 0.55) {
+        const taker = pickPlayer(atkPlayers, ['LW', 'RW', 'AM', 'CM'])
+        events.push({
+          minute: nextMin,
+          type: 'CORNER',
+          team_id: atkTeam.id,
+          player_id: taker?.id || 'unknown',
+          player_name: taker ? `${taker.first_name} ${taker.last_name}` : 'Jogador',
+          description: `Escanteio para o ${atkTeam.name} cobrado por ${taker?.last_name || 'meia'}.`,
+        })
+      }
+    } else if (actionRoll < (prev.isDerby ? 0.91 : 0.89)) {
       defStats.fouls += 1
       const offender = pickPlayer(defPlayers, ['CB', 'DM', 'LB', 'RB', 'CM'])
       const cardRoll = Math.random()
@@ -712,6 +724,15 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
       }
     } else {
       atkStats.offsides += 1
+      const offPlayer = pickPlayer(atkPlayers, ['ST', 'CF', 'LW', 'RW'])
+      events.push({
+        minute: nextMin,
+        type: 'OFFSIDE',
+        team_id: atkTeam.id,
+        player_id: offPlayer?.id || 'unknown',
+        player_name: offPlayer ? `${offPlayer.first_name} ${offPlayer.last_name}` : 'Atacante',
+        description: `${atkTeam.name}: ${offPlayer ? `${offPlayer.first_name} ${offPlayer.last_name}` : 'Atacante'} está impedido.`,
+      })
     }
   }
 

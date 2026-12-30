@@ -109,6 +109,7 @@ export function LiveMatchdayClient({
   const [selectedOutId, setSelectedOutId] = useState<string>('')
   const [selectedInId, setSelectedInId] = useState<string>('')
   const [varAlert, setVarAlert] = useState<{ status: 'CHECKING' | 'CONFIRMED'; text: string } | null>(null)
+  const [livePossessionSide, setLivePossessionSide] = useState<'home' | 'away'>('home')
 
   const addedTimeFirst = useMemo(() => 2 + ((matchId.charCodeAt(0) || 1) % 3), [matchId])
   const addedTimeSecond = useMemo(() => 4 + ((matchId.charCodeAt(1) || 2) % 4), [matchId])
@@ -260,14 +261,28 @@ export function LiveMatchdayClient({
     })
   }
 
-  const statRows = [
-    { label: 'Posse de bola', home: `${state.homeStats.possession}%`, away: `${state.awayStats.possession}%` },
-    { label: 'Gols Esperados (xG)', home: (state.homeStats.xg ?? 0).toFixed(2), away: (state.awayStats.xg ?? 0).toFixed(2) },
-    { label: 'Finalizações (Alvo)', home: `${state.homeStats.shots} (${state.homeStats.shotsOnTarget})`, away: `${state.awayStats.shots} (${state.awayStats.shotsOnTarget})` },
-    { label: 'Escanteios', home: state.homeStats.corners, away: state.awayStats.corners },
-    { label: 'Faltas', home: state.homeStats.fouls, away: state.awayStats.fouls },
-    { label: 'Cartões (Am/Vm)', home: `${state.homeStats.yellowCards}/${state.homeStats.redCards}`, away: `${state.awayStats.yellowCards}/${state.awayStats.redCards}` },
+  const homePasses = Math.max(0, Math.round(state.minute * (state.homeStats.possession / 100) * 8.2))
+  const awayPasses = Math.max(0, Math.round(state.minute * ((100 - state.homeStats.possession) / 100) * 8.2))
+  const homePassAcc = Math.min(97, Math.max(72, 81 + Math.round((state.homeStats.possession - 50) * 0.25)))
+  const awayPassAcc = Math.min(97, Math.max(72, 81 + Math.round((50 - state.homeStats.possession) * 0.25)))
+
+  const statRows: { label: string; home: string | number; away: string | number; hNum: number; aNum: number }[] = [
+    { label: 'Posse de bola', home: `${state.homeStats.possession}%`, away: `${state.awayStats.possession}%`, hNum: state.homeStats.possession, aNum: state.awayStats.possession },
+    { label: 'Finalizações', home: state.homeStats.shots, away: state.awayStats.shots, hNum: state.homeStats.shots, aNum: state.awayStats.shots },
+    { label: 'No gol', home: state.homeStats.shotsOnTarget, away: state.awayStats.shotsOnTarget, hNum: state.homeStats.shotsOnTarget, aNum: state.awayStats.shotsOnTarget },
+    { label: 'Gols esperados (xG)', home: (state.homeStats.xg ?? 0).toFixed(2), away: (state.awayStats.xg ?? 0).toFixed(2), hNum: state.homeStats.xg ?? 0, aNum: state.awayStats.xg ?? 0 },
+    { label: 'Passes', home: homePasses, away: awayPasses, hNum: homePasses, aNum: awayPasses },
+    { label: 'Passes certos', home: `${homePassAcc}%`, away: `${awayPassAcc}%`, hNum: homePassAcc, aNum: awayPassAcc },
+    { label: 'Escanteios', home: state.homeStats.corners, away: state.awayStats.corners, hNum: state.homeStats.corners, aNum: state.awayStats.corners },
+    { label: 'Impedimentos', home: state.homeStats.offsides, away: state.awayStats.offsides, hNum: state.homeStats.offsides, aNum: state.awayStats.offsides },
+    { label: 'Faltas', home: state.homeStats.fouls, away: state.awayStats.fouls, hNum: state.homeStats.fouls, aNum: state.awayStats.fouls },
+    { label: 'Cartões (Am/Vm)', home: `${state.homeStats.yellowCards}/${state.homeStats.redCards}`, away: `${state.awayStats.yellowCards}/${state.awayStats.redCards}`, hNum: state.homeStats.yellowCards + state.homeStats.redCards * 2, aNum: state.awayStats.yellowCards + state.awayStats.redCards * 2 },
   ]
+
+  const keyHighlights = state.events.filter(
+    (e) => e.type === 'GOAL' || e.type === 'DISALLOWED_GOAL' || e.type === 'RED_CARD' || e.type === 'PENALTY'
+  )
+  const latestEvent = state.events.length > 0 ? state.events[state.events.length - 1] : null
 
   return (
     <div className="max-w-6xl mx-auto w-full space-y-5">
@@ -341,7 +356,15 @@ export function LiveMatchdayClient({
                 <div className={`font-extrabold text-base md:text-2xl leading-tight ${userSide === 'home' ? 'text-primary' : ''}`}>
                   {homeClub.name}
                 </div>
-                <div className="text-[11px] text-muted-foreground">Mandante</div>
+                <div className="text-[11px] font-semibold text-emerald-400">
+                  {isRunning
+                    ? livePossessionSide === 'home'
+                      ? 'Posse de bola'
+                      : state.homeTeam.tactics?.pressing === 'GEGENPRESS' || state.homeTeam.tactics?.pressing === 'HIGH'
+                      ? 'Pressão alta'
+                      : 'Marcação compacta'
+                    : 'Mandante'}
+                </div>
               </div>
               <ClubCrest
                 name={homeClub.name}
@@ -352,14 +375,25 @@ export function LiveMatchdayClient({
               />
             </div>
 
-            <div className="flex items-center justify-center gap-3">
-              <span className="text-4xl md:text-5xl font-black px-4 py-2 rounded-xl bg-background/80 border border-white/10 min-w-[64px] text-center">
-                {state.homeScore}
-              </span>
-              <span className="text-muted-foreground font-bold">×</span>
-              <span className="text-4xl md:text-5xl font-black px-4 py-2 rounded-xl bg-background/80 border border-white/10 min-w-[64px] text-center">
-                {state.awayScore}
-              </span>
+            <div className="flex flex-col items-center justify-center gap-1">
+              <div className="flex items-center justify-center gap-3">
+                <span className="text-4xl md:text-5xl font-black px-4 py-1.5 rounded-xl bg-background/80 border border-white/10 min-w-[60px] text-center">
+                  {state.homeScore}
+                </span>
+                <span className="text-muted-foreground font-bold">×</span>
+                <span className="text-4xl md:text-5xl font-black px-4 py-1.5 rounded-xl bg-background/80 border border-white/10 min-w-[60px] text-center">
+                  {state.awayScore}
+                </span>
+              </div>
+              <div className="text-[11px] text-muted-foreground font-semibold">
+                {isFinished
+                  ? 'Fim de jogo'
+                  : state.minute === 0
+                  ? 'Pré-jogo'
+                  : state.minute <= 45
+                  ? `1º tempo, ${state.minute} min`
+                  : `2º tempo, ${state.minute} min`}
+              </div>
             </div>
 
             <div className="flex items-center justify-start gap-3 text-left">
@@ -374,31 +408,138 @@ export function LiveMatchdayClient({
                 <div className={`font-extrabold text-base md:text-2xl leading-tight ${userSide === 'away' ? 'text-primary' : ''}`}>
                   {awayClub.name}
                 </div>
-                <div className="text-[11px] text-muted-foreground">Visitante</div>
+                <div className="text-[11px] font-semibold text-sky-400">
+                  {isRunning
+                    ? livePossessionSide === 'away'
+                      ? 'Posse de bola'
+                      : state.awayTeam.tactics?.pressing === 'GEGENPRESS' || state.awayTeam.tactics?.pressing === 'HIGH'
+                      ? 'Pressão alta'
+                      : 'Marcação compacta'
+                    : 'Visitante'}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Campo 2D Animado ao Vivo (22 jogadores + bola + flash de gol) */}
-          <div className="space-y-2">
-            <LivePitch2D
-              homeName={homeClub.name}
-              awayName={awayClub.name}
-              homeColor={homeClub.primaryColor}
-              awayColor={awayClub.primaryColor}
-              homePlayers={state.homeTeam.players}
-              awayPlayers={state.awayTeam.players}
-              minute={state.minute}
-              isRunning={isRunning}
-              lastEvent={state.events.length > 0 ? state.events[state.events.length - 1] : null}
-              homeTeamId={homeClub.id}
-              homePossession={state.homeStats.possession}
+          {/* Barra de tempo no topo do broadcast */}
+          <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
+            <div
+              className="h-full bg-amber-400 transition-all duration-300"
+              style={{ width: `${(state.minute / 90) * 100}%` }}
             />
-            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full bg-primary transition-all duration-300"
-                style={{ width: `${(state.minute / 90) * 100}%` }}
+          </div>
+
+          {/* Layout Broadcast Lado a Lado: Campinho 2D (Esquerda) + Estatísticas em Tempo Real (Direita) */}
+          <div className="grid gap-5 lg:grid-cols-12 items-start">
+            <div className="lg:col-span-7 space-y-2.5">
+              <LivePitch2D
+                homeName={homeClub.name}
+                awayName={awayClub.name}
+                homeColor={homeClub.primaryColor}
+                awayColor={awayClub.primaryColor}
+                homePlayers={state.homeTeam.players}
+                awayPlayers={state.awayTeam.players}
+                minute={state.minute}
+                isRunning={isRunning}
+                lastEvent={latestEvent}
+                homeTeamId={homeClub.id}
+                homePossession={state.homeStats.possession}
+                onPossessionSideChange={setLivePossessionSide}
               />
+
+              {/* Ticker ao vivo logo abaixo do campinho */}
+              <div className="px-3.5 py-2 rounded-lg bg-black/45 border border-white/10 text-xs flex items-center justify-between gap-2">
+                <span className="text-foreground/90 font-medium truncate">
+                  {latestEvent
+                    ? `${latestEvent.minute} min. ${latestEvent.description}`
+                    : 'Tudo pronto no gramado — aguarde o apito inicial.'}
+                </span>
+                {latestEvent?.type === 'OFFSIDE' && (
+                  <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/50 text-[10px] shrink-0">
+                    IMPEDIMENTO
+                  </Badge>
+                )}
+                {latestEvent?.type === 'DISALLOWED_GOAL' && (
+                  <Badge className="bg-red-500/20 text-red-300 border-red-400/50 text-[10px] shrink-0">
+                    VAR ANULOU
+                  </Badge>
+                )}
+              </div>
+
+              {/* Lances capitais (Gols, VAR, Expulsões) */}
+              {keyHighlights.length > 0 && (
+                <div className="px-3.5 py-2.5 rounded-lg bg-background/40 border border-border/70 space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Lances
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {keyHighlights.map((ev, i) => (
+                      <span
+                        key={`${ev.minute}-${i}`}
+                        className="text-xs px-2.5 py-1 rounded-md bg-black/40 border border-white/10 font-medium"
+                      >
+                        <strong className="text-amber-400 mr-1.5">{ev.minute}&apos;</strong>
+                        {ev.type === 'GOAL' ? '⚽ ' : ev.type === 'DISALLOWED_GOAL' ? '📺 ' : ev.type === 'RED_CARD' ? '🟥 ' : '🎯 '}
+                        {ev.description}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Estatísticas Ao Vivo estilo Broadcast com barras horizontais */}
+            <div className="lg:col-span-5 p-4 rounded-xl bg-black/35 border border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-foreground">
+                  Estatísticas
+                </span>
+                <div className="flex items-center gap-3 text-[11px] font-bold">
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-white"
+                      style={{ backgroundColor: homeClub.primaryColor || '#f8fafc' }}
+                    />
+                    {homeClub.shortName || homeClub.name.slice(0, 3).toUpperCase()}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    {awayClub.shortName || awayClub.name.slice(0, 3).toUpperCase()}
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border-2"
+                      style={{
+                        backgroundColor: '#0f172a',
+                        borderColor: awayClub.primaryColor || '#ffffff',
+                      }}
+                    />
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {statRows.map((row) => {
+                  const total = row.hNum + row.aNum
+                  const hPct = total > 0 ? Math.round((row.hNum / total) * 100) : 50
+                  return (
+                    <div key={row.label} className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold tabular-nums w-12">{row.home}</span>
+                        <span className="text-[11px] text-muted-foreground text-center flex-1">{row.label}</span>
+                        <span className="font-extrabold tabular-nums w-12 text-right">{row.away}</span>
+                      </div>
+                      <div className="h-1 rounded-full bg-white/10 overflow-hidden flex">
+                        <div
+                          className="h-full transition-all duration-500"
+                          style={{ width: `${hPct}%`, backgroundColor: homeClub.primaryColor || '#10b981' }}
+                        />
+                        <div
+                          className="h-full transition-all duration-500"
+                          style={{ width: `${100 - hPct}%`, backgroundColor: awayClub.primaryColor || '#94a3b8' }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           </div>
 
@@ -523,15 +664,15 @@ export function LiveMatchdayClient({
         </Card>
       )}
 
-      {/* Main Grid: Commentary + Stats + Live Tactics & Subs */}
+      {/* Main Grid: Commentary + Live Tactics & Subs */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Lance a Lance */}
-        <Card className="lg:col-span-5 bg-card/50 border-border flex flex-col">
+        <Card className="lg:col-span-7 bg-card/50 border-border flex flex-col">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Lance a Lance</CardTitle>
             <CardDescription>Principais acontecimentos da partida</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2 max-h-[420px] overflow-y-auto flex-1">
+          <CardContent className="space-y-2 max-h-[380px] overflow-y-auto flex-1">
             {state.events.length === 0 ? (
               <p className="text-xs text-muted-foreground py-8 text-center">
                 Clique em &quot;Dar Pontapé Inicial&quot; para começar a partida.
@@ -543,6 +684,10 @@ export function LiveMatchdayClient({
                   className={`p-2.5 rounded-lg border text-xs flex items-start gap-2.5 ${
                     ev.type === 'GOAL'
                       ? 'border-primary/50 bg-primary/15 font-semibold'
+                      : ev.type === 'DISALLOWED_GOAL'
+                      ? 'border-red-500/40 bg-red-500/10 font-semibold'
+                      : ev.type === 'OFFSIDE'
+                      ? 'border-amber-400/40 bg-amber-500/10'
                       : ev.type === 'RED_CARD'
                       ? 'border-red-500/40 bg-red-500/10'
                       : 'border-border bg-background/40'
@@ -558,27 +703,8 @@ export function LiveMatchdayClient({
           </CardContent>
         </Card>
 
-        {/* Stats */}
-        <Card className="lg:col-span-3 bg-card/50 border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Estatísticas</CardTitle>
-            <CardDescription>Tempo real</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {statRows.map((row) => (
-              <div key={row.label} className="space-y-1 text-xs">
-                <div className="flex justify-between font-semibold">
-                  <span>{row.home}</span>
-                  <span className="text-muted-foreground font-normal">{row.label}</span>
-                  <span>{row.away}</span>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
         {/* Live Tactics & Substitutions */}
-        <Card className="lg:col-span-4 bg-card/50 border-border">
+        <Card className="lg:col-span-5 bg-card/50 border-border">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <ArrowLeftRight className="h-4 w-4 text-primary" />

@@ -383,13 +383,21 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  // Step 5: Settings
+  // Step 5: Settings + Optional Custom Player ("Criar Meu Jogador")
   const [difficulty, setDifficulty] = useState<(typeof DIFFICULTY_OPTIONS)[number]['value']>(
     activeChallenge?.diff || 'NORMAL'
   )
   const [marketMode, setMarketMode] = useState<(typeof MARKET_OPTIONS)[number]['value']>(
     activeChallenge?.market || 'REALISTIC'
   )
+  const [createMyPlayer, setCreateMyPlayer] = useState(false)
+  const [myPlayerName, setMyPlayerName] = useState('')
+  const [myPlayerPos, setMyPlayerPos] = useState('ST')
+  const [myPlayerAge, setMyPlayerAge] = useState('18')
+  const [myPlayerFoot, setMyPlayerFoot] = useState<'RIGHT' | 'LEFT' | 'BOTH'>('RIGHT')
+  const [myPlayerHeight, setMyPlayerHeight] = useState('178')
+  const [myPlayerOvr, setMyPlayerOvr] = useState('72')
+  const [myPlayerCountryId, setMyPlayerCountryId] = useState(defaultBrazil)
 
   const selectedCountry = countries.find((c) => c.id === selectedCountryId) || null
   const countryDivisions = useMemo(
@@ -574,6 +582,20 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
     fd.set('marketMode', marketMode)
     if (initialChallenge) {
       fd.set('challengeSlug', initialChallenge)
+    }
+    if (createMyPlayer && myPlayerName.trim().length >= 2) {
+      fd.set(
+        'customPlayerJson',
+        JSON.stringify({
+          fullName: myPlayerName.trim(),
+          position: myPlayerPos,
+          age: Math.max(16, Math.min(38, Number(myPlayerAge) || 18)),
+          preferredFoot: myPlayerFoot,
+          heightCm: Math.max(158, Math.min(208, Number(myPlayerHeight) || 178)),
+          overall: Math.max(58, Math.min(84, Number(myPlayerOvr) || 72)),
+          countryId: myPlayerCountryId || defaultBrazil,
+        })
+      )
     }
 
     startTransition(async () => {
@@ -1269,6 +1291,147 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                   })}
                 </div>
               </div>
+
+              {/* Opção Exclusiva: Criar Meu Jogador no Elenco */}
+              <div className="pt-4 border-t border-border space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-base font-bold flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-amber-400" />
+                      Quer criar o seu próprio jogador no elenco?
+                    </Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Você pode jogar com o técnico real do clube (ou o seu) e ainda criar você mesmo como jogador para evoluir até a Bola de Ouro — e até comprá-lo se trocar de clube!
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setCreateMyPlayer(false)}
+                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                      !createMyPlayer
+                        ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                        : 'border-border bg-background/40 hover:border-primary/40'
+                    }`}
+                  >
+                    <div className="font-semibold text-sm">Somente Treinador</div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Comandar o elenco oficial do clube sem adicionar jogador criado.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateMyPlayer(true)}
+                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                      createMyPlayer
+                        ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400'
+                        : 'border-border bg-background/40 hover:border-amber-400/50'
+                    }`}
+                  >
+                    <div className="font-semibold text-sm text-amber-300">Criar Meu Jogador no Elenco ⭐</div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Crie seu próprio atleta (Potencial 94) direto no {selectedClub?.name || 'clube escolhido'}!
+                    </p>
+                  </button>
+                </div>
+
+                {createMyPlayer && (
+                  <div className="p-4 rounded-xl border border-amber-400/40 bg-amber-500/5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="space-y-1 sm:col-span-2 lg:col-span-2">
+                      <Label htmlFor="myPlayerName" className="text-xs">Nome completo do seu jogador</Label>
+                      <Input
+                        id="myPlayerName"
+                        placeholder="Ex: Otávio Nepomuceno"
+                        value={myPlayerName}
+                        onChange={(e) => setMyPlayerName(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="myPlayerPos" className="text-xs">Posição</Label>
+                      <select
+                        id="myPlayerPos"
+                        value={myPlayerPos}
+                        onChange={(e) => setMyPlayerPos(e.target.value)}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="GK">GOL — Goleiro</option>
+                        <option value="CB">ZAG — Zagueiro</option>
+                        <option value="RB">LD — Lateral-Direito</option>
+                        <option value="LB">LE — Lateral-Esquerdo</option>
+                        <option value="DM">VOL — Volante</option>
+                        <option value="CM">MC — Meio-Campista</option>
+                        <option value="AM">MEI — Meia Ofensivo</option>
+                        <option value="RW">PD — Ponta-Direita</option>
+                        <option value="LW">PE — Ponta-Esquerda</option>
+                        <option value="ST">ATA — Centroavante</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="myPlayerAge" className="text-xs">Idade (16 a 38)</Label>
+                      <Input
+                        id="myPlayerAge"
+                        type="number"
+                        min={16}
+                        max={38}
+                        value={myPlayerAge}
+                        onChange={(e) => setMyPlayerAge(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="myPlayerOvr" className="text-xs">Overall inicial (58 a 84)</Label>
+                      <Input
+                        id="myPlayerOvr"
+                        type="number"
+                        min={58}
+                        max={84}
+                        value={myPlayerOvr}
+                        onChange={(e) => setMyPlayerOvr(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="myPlayerFoot" className="text-xs">Pé dominante</Label>
+                      <select
+                        id="myPlayerFoot"
+                        value={myPlayerFoot}
+                        onChange={(e) => setMyPlayerFoot(e.target.value as 'RIGHT' | 'LEFT' | 'BOTH')}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="RIGHT">Destro</option>
+                        <option value="LEFT">Canhoto</option>
+                        <option value="BOTH">Ambidestro</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="myPlayerHeight" className="text-xs">Altura (cm)</Label>
+                      <Input
+                        id="myPlayerHeight"
+                        type="number"
+                        min={158}
+                        max={208}
+                        value={myPlayerHeight}
+                        onChange={(e) => setMyPlayerHeight(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label htmlFor="myPlayerCountry" className="text-xs">Nacionalidade do jogador</Label>
+                      <select
+                        id="myPlayerCountry"
+                        value={myPlayerCountryId}
+                        onChange={(e) => setMyPlayerCountryId(e.target.value)}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        {countries.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </>
         )}
@@ -1283,6 +1446,17 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {createMyPlayer && myPlayerName.trim().length >= 2 && (
+                <div className="p-3.5 rounded-xl border border-amber-400/40 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-black text-amber-300 uppercase">⭐ Seu Jogador Criado no Elenco:</span>{' '}
+                    <strong className="text-white">{myPlayerName.trim()}</strong> ({myPlayerPos} • {myPlayerAge} anos • OVR {myPlayerOvr} • POT 94)
+                  </div>
+                  <Badge variant="outline" className="border-amber-400/50 text-amber-200">
+                    Exclusivo desta Carreira
+                  </Badge>
+                </div>
+              )}
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="p-4 rounded-xl border border-border bg-background/40 space-y-2">
                   <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">

@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import crypto from 'crypto'
 import { ensureSessionUser } from '@/lib/supabase/session'
 import { createSaveSchema } from '@/lib/validation/schemas'
 import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
@@ -136,6 +137,74 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
           title: '👑 DESAFIO GLÓRIA SUPREMA: Rumo ao Super Mundial da FIFA!',
           body: 'A diretoria exige protagonismo absoluto: derrube os gigantes do planeta, conquiste a Liga Nacional, o título Continental e erga o Super Mundial de Clubes da FIFA valendo € 40 milhões!',
         })
+      }
+    }
+
+    // Cria o jogador personalizado do usuário (isolado exclusivamente nesta carreira!)
+    const rawCustomPlayer = formData.get('customPlayerJson')
+    if (typeof rawCustomPlayer === 'string' && rawCustomPlayer.trim().startsWith('{')) {
+      try {
+        const cp = JSON.parse(rawCustomPlayer)
+        const fullName = String(cp.fullName || '').trim()
+        if (fullName.length >= 2) {
+          const parts = fullName.split(/\s+/)
+          const firstName = parts[0] || fullName
+          const lastName = parts.slice(1).join(' ') || parts[0]
+          const customPlayerId = crypto.randomUUID()
+          const ovr = Math.max(58, Math.min(84, Number(cp.overall) || 72))
+          const pot = Math.max(ovr + 8, 94)
+          const age = Math.max(16, Math.min(38, Number(cp.age) || 18))
+          const pos = ['GK', 'CB', 'RB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'].includes(cp.position)
+            ? cp.position
+            : 'ST'
+          const valueEur = Math.max(800_000, Math.round((ovr - 50) * 220_000))
+          const wageEur = Math.max(8_000, Math.round(valueEur * 0.008))
+
+          // Insere em players com is_active = false e club_id = NULL para NUNCA vazar para outros saves/usuários
+          const { error: pErr } = await supabase.from('players').insert({
+            id: customPlayerId,
+            club_id: null,
+            country_id: cp.countryId || parsed.data.nationalityCountryId,
+            first_name: firstName,
+            last_name: lastName,
+            full_name: fullName,
+            age,
+            position: pos,
+            overall: ovr,
+            potential: pot,
+            value: valueEur,
+            wage: wageEur,
+            contract_until: '2030-12-31',
+            preferred_foot: ['RIGHT', 'LEFT', 'BOTH'].includes(cp.preferredFoot) ? cp.preferredFoot : 'RIGHT',
+            height_cm: Math.max(158, Math.min(208, Number(cp.heightCm) || 178)),
+            is_active: false,
+            is_fictional: false,
+            source_name: 'CustomUserPlayer',
+          })
+
+          if (!pErr) {
+            await Promise.all([
+              supabase.from('save_players').insert({
+                save_id: String(saveId),
+                player_id: customPlayerId,
+                club_id: parsed.data.clubId,
+                squad_status: 'BENCH',
+                current_overall: ovr,
+                morale: 96,
+                fitness: 100,
+              }),
+              supabase.from('save_news_events').insert({
+                save_id: String(saveId),
+                event_date: '2026-01-01',
+                category: 'CLUB',
+                title: `⭐ Joia personalizada no elenco: ${fullName} assina contrato!`,
+                body: `${fullName} (${age} anos, OVR ${ovr}, Potencial ${pot}) foi integrado ao elenco profissional e já está à disposição da comissão técnica para evoluir rumo à Bola de Ouro!`,
+              }),
+            ])
+          }
+        }
+      } catch (cpErr) {
+        console.error('Custom player creation skipped:', cpErr)
       }
     }
 

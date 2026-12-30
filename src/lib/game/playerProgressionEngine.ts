@@ -137,17 +137,23 @@ export async function runPerformanceProgressionCycle(
   const staffFactor =
     staffAvg >= 4.6 ? 1.35 : staffAvg >= 3.6 ? 1.05 : staffAvg >= 2.6 ? 0.75 : staffAvg >= 1.6 ? 0.45 : 0.15
 
+  const currentYear = Number(String(currentDateISO || '2026-01-01').slice(0, 4)) || 2026
+  const yearsElapsed = Math.max(0, currentYear - 2026)
+
   let evolvedCount = 0
+  let declinedCount = 0
   let bestDelta = 0
   let breakthroughName: string | null = null
   const highlights: string[] = []
+  const declineHighlights: string[] = []
   const updates: PromiseLike<unknown>[] = []
 
   for (const sp of squad as any[]) {
     const p: any = unwrap(sp.players)
     if (!p) continue
     const pos = String(p.position || 'CM').toUpperCase()
-    const age = Number(p.age || 24)
+    const age = Number(p.age || 24) + yearsElapsed
+    const isGK = pos === 'GK'
     const curOvr = Number(sp.current_overall || p.overall || 70)
     const pot = Number(p.potential || Math.max(curOvr, 75))
     const pm = metrics.get(sp.player_id) || {
@@ -160,7 +166,8 @@ export async function runPerformanceProgressionCycle(
     }
 
     const played = Math.round(pm.matches)
-    if (played < 2 && mode === 'BIMONTHLY') continue
+    const declineStartAge = isGK ? 34 : 31
+    if (played < 2 && mode === 'BIMONTHLY' && age < declineStartAge) continue
 
     // Nota de desempenho por posição (0.0 a 1.5)
     let perfScore = 0
@@ -171,7 +178,7 @@ export async function runPerformanceProgressionCycle(
       else if (gaPerGame >= 0.5) perfScore = 1.05
       else if (gaPerGame >= 0.3) perfScore = 0.55
       else perfScore = 0.0 // Ex: 15 jogos e 1 gol -> não evolui!
-    } else if (['GK'].includes(pos)) {
+    } else if (isGK) {
       const csRate = played > 0 ? pm.cleanSheets / played : 0
       const savesBonus = Math.min(0.45, pm.saves * 0.04)
       perfScore = csRate * 1.4 + savesBonus
@@ -197,7 +204,9 @@ export async function runPerformanceProgressionCycle(
         : Math.max(curOvr, pot - 4)
 
     let delta = 0
-    const isCustomClubYouth = String(p.source_name || '') === 'CustomClubPlayer' && age <= 25 && sp.squad_status === 'STARTING'
+    const isCustomClubYouth =
+      String(p.source_name || '') === 'CustomClubPlayer' && age <= 25 && sp.squad_status === 'STARTING'
+
     if (age <= 29 && curOvr < effectiveCeiling) {
       const ageBoost = age <= 21 ? 1.25 : age <= 25 ? 1.0 : 0.65
       const customBoost = isCustomClubYouth ? 1.38 : 1.0
@@ -207,13 +216,41 @@ export async function runPerformanceProgressionCycle(
       if (curOvr + delta > effectiveCeiling) {
         delta = Math.max(0, effectiveCeiling - curOvr)
       }
-    } else if (age >= 33 && mode === 'SEASON_END' && perfScore < 0.7) {
-      // Declínio natural para veteranos com baixo rendimento
-      delta = -1
+    } else if (age >= declineStartAge) {
+      // QUEDA DINÂMICA POR IDADE (goleiros declinam a partir dos 34; linha a partir dos 31)
+      // Atletas em temporada excepcional (perfScore >= 1.1) amortecem parte da queda, mas o tempo cobra seu preço!
+      const yearsOverPeak = age - declineStartAge // 0, 1, 2, 3, 4...
+      const elitePerfShield = perfScore >= 1.1 ? 1 : 0
+      if (mode === 'SEASON_END') {
+        const baseDrop =
+          yearsOverPeak === 0
+            ? perfScore < 0.95 ? 1 : 0
+            : yearsOverPeak <= 2
+            ? 2
+            : yearsOverPeak <= 4
+            ? 3
+            : 4
+        const finalDrop = Math.max(yearsOverPeak >= 2 ? 1 : 0, baseDrop - elitePerfShield)
+        delta = -finalDrop
+      } else {
+        // Ciclo bimestral: desgaste progressivo conforme a idade avança
+        const declineProb =
+          yearsOverPeak === 0
+            ? perfScore < 0.6 ? 0.22 : 0.08
+            : yearsOverPeak <= 2
+            ? 0.35
+            : yearsOverPeak <= 4
+            ? 0.55
+            : 0.72
+        if (Math.random() < declineProb * (elitePerfShield ? 0.55 : 1.0)) {
+          delta = -1
+        }
+      }
     }
 
     if (delta !== 0) {
       const nextOvr = Math.max(45, Math.min(99, curOvr + delta))
+      if (nextOvr === curOvr) continue
       updates.push(
         supabase
           .from('save_players')
@@ -221,15 +258,20 @@ export async function runPerformanceProgressionCycle(
           .eq('save_id', saveId)
           .eq('player_id', sp.player_id)
       )
+      const name = `${p.first_name || ''} ${p.last_name || ''}`.trim()
       if (delta > 0) {
         evolvedCount += 1
-        const name = `${p.first_name || ''} ${p.last_name || ''}`.trim()
         if (delta > bestDelta) {
           bestDelta = delta
           breakthroughName = `${name} (+${delta} OVR -> ${nextOvr})`
         }
         if (highlights.length < 5) {
           highlights.push(`${name} (+${delta} → ${nextOvr})`)
+        }
+      } else {
+        declinedCount += 1
+        if (declineHighlights.length < 4) {
+          declineHighlights.push(`${name} (${age} anos: ${delta} → ${nextOvr})`)
         }
       }
     }
@@ -239,17 +281,31 @@ export async function runPerformanceProgressionCycle(
     await Promise.all(updates)
   }
 
-  const label = mode === 'SEASON_END' ? 'Balanço Anual de Evolução' : 'Relatório Bimestral de Evolução'
+  const label = mode === 'SEASON_END' ? 'Balanço Anual de Elenco' : 'Relatório Bimestral de Elenco'
+  const parts: string[] = []
+  if (evolvedCount > 0) {
+    parts.push(`📈 Evolução (${evolvedCount}): ${highlights.join(', ')}.`)
+  }
+  if (declinedCount > 0) {
+    parts.push(`📉 Declínio físico por idade (${declinedCount}): ${declineHighlights.join(', ')}.`)
+  }
   const summaryText =
-    evolvedCount > 0
-      ? `${evolvedCount} atleta(s) evoluíram com base no desempenho em campo (Comissão ${staffAvg.toFixed(1)}★): ${highlights.join(', ')}.`
-      : `Nenhum atleta atingiu desempenho suficiente para evoluir neste ciclo (Comissão ${staffAvg.toFixed(1)}★).`
+    parts.length > 0
+      ? `${parts.join(' ')} (Comissão ${staffAvg.toFixed(1)}★)`
+      : `Elenco estável neste ciclo — nenhum atleta subiu ou caiu de overall (Comissão ${staffAvg.toFixed(1)}★).`
 
   await supabase.from('save_news_events').insert({
     save_id: saveId,
     event_date: currentDateISO,
     category: 'SEASON',
-    title: `📈 ${label}: ${evolvedCount > 0 ? `${evolvedCount} atletas em alta!` : 'Elenco estável'}`,
+    title:
+      evolvedCount > 0 && declinedCount > 0
+        ? `📊 ${label}: ${evolvedCount} em alta, ${declinedCount} em declínio`
+        : evolvedCount > 0
+        ? `📈 ${label}: ${evolvedCount} atletas em alta!`
+        : declinedCount > 0
+        ? `📉 ${label}: desgaste físico atinge ${declinedCount} veterano(s)`
+        : `📊 ${label}: elenco estável`,
     body: summaryText,
   })
 
@@ -258,6 +314,7 @@ export async function runPerformanceProgressionCycle(
 
 /**
  * Simula risco realista de lesão em treinos ou desgaste acumulado (reduzido pelo Depto. Médico 1★–5★).
+ * Jogadores mais velhos (31+) possuem risco progressivamente maior de lesões musculares e recuperação mais lenta!
  */
 export async function processTrainingInjuryRisk(
   supabase: any,
@@ -280,7 +337,7 @@ export async function processTrainingInjuryRisk(
       .maybeSingle(),
     supabase
       .from('save_players')
-      .select('player_id, fitness, players!inner(first_name, last_name, position)')
+      .select('player_id, fitness, players!inner(first_name, last_name, position, age)')
       .eq('save_id', saveId)
       .eq('club_id', clubId)
       .eq('squad_status', 'STARTING'),
@@ -288,27 +345,65 @@ export async function processTrainingInjuryRisk(
 
   if (!squad || squad.length === 0) return
 
+  const currentYear = Number(String(currentDateISO || '2026-01-01').slice(0, 4)) || 2026
+  const yearsElapsed = Math.max(0, currentYear - 2026)
+
   const medicalLevel = Number((clubState as any)?.medical_level || 1)
   const dmProtection = 1 - getMedicalRecoveryBonusPct(medicalLevel) / 100 // até -44% risco
   const intensity = String((plan as any)?.intensity || 'NORMAL')
   const baseRisk = intensity === 'INTENSE' ? 0.085 : intensity === 'LIGHT' ? 0.015 : 0.035
 
-  if (Math.random() > baseRisk * dmProtection) return
+  // Quanto mais veteranos no time titular, maior o risco médio de lesão muscular
+  const avgStarterAge =
+    (squad as any[]).reduce((acc, row) => {
+      const pl: any = unwrap(row.players)
+      return acc + Number(pl?.age || 25) + yearsElapsed
+    }, 0) / squad.length
+  const squadAgeRiskMultiplier = avgStarterAge >= 31 ? 1.45 : avgStarterAge >= 29 ? 1.2 : 1.0
 
-  // Escolhe preferencialmente um titular mais cansado
-  const sorted = [...(squad as any[])].sort((a, b) => Number(a.fitness ?? 100) - Number(b.fitness ?? 100))
-  const victim = sorted[0]
+  if (Math.random() > baseRisk * dmProtection * squadAgeRiskMultiplier) return
+
+  // Pondera a chance de lesão combinando cansaço (fitness baixo) + idade avançada (31+ muito mais propensos!)
+  const weighted = (squad as any[]).map((row) => {
+    const pl: any = unwrap(row.players)
+    const effAge = Number(pl?.age || 25) + yearsElapsed
+    const fit = Number(row.fitness ?? 90)
+    const ageWeight = effAge >= 35 ? 2.8 : effAge >= 32 ? 2.0 : effAge >= 29 ? 1.35 : 1.0
+    const fatigueWeight = fit < 65 ? 2.2 : fit < 80 ? 1.4 : 1.0
+    return { row, effAge, weight: ageWeight * fatigueWeight }
+  })
+  const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0)
+  let r = Math.random() * totalWeight
+  let chosen = weighted[0]
+  for (const w of weighted) {
+    r -= w.weight
+    if (r <= 0) {
+      chosen = w
+      break
+    }
+  }
+
+  const victim = chosen.row
+  const effAge = chosen.effAge
   const p: any = unwrap(victim?.players)
   if (!victim || !p) return
 
-  const injuries = [
-    { name: 'Estiramento muscular na coxa', drop: 38, days: 18 },
-    { name: 'Entorse leve no tornozelo durante o treino', drop: 32, days: 12 },
-    { name: 'Contratura na panturrilha por sobrecarga', drop: 28, days: 10 },
-  ]
+  const injuries =
+    effAge >= 32
+      ? [
+          { name: 'Lesão muscular grau II na posterior da coxa (desgaste físico)', drop: 44, days: 24 },
+          { name: 'Sobrecarga no tendão de Aquiles / panturrilha', drop: 36, days: 18 },
+          { name: 'Estiramento muscular na coxa durante o treino', drop: 40, days: 20 },
+        ]
+      : [
+          { name: 'Estiramento muscular na coxa', drop: 38, days: 18 },
+          { name: 'Entorse leve no tornozelo durante o treino', drop: 32, days: 12 },
+          { name: 'Contratura na panturrilha por sobrecarga', drop: 28, days: 10 },
+        ]
   const inj = injuries[Math.floor(Math.random() * injuries.length)]
-  const adjustedDays = Math.max(5, Math.round(inj.days * dmProtection))
-  const newFitness = Math.max(25, Number(victim.fitness ?? 90) - inj.drop)
+  const ageRecoveryPenalty = effAge >= 35 ? 1.3 : effAge >= 32 ? 1.15 : 1.0
+  const adjustedDays = Math.max(5, Math.round(inj.days * ageRecoveryPenalty * dmProtection))
+  const newFitness = Math.max(20, Number(victim.fitness ?? 90) - inj.drop)
   const fullName = `${p.first_name || ''} ${p.last_name || ''}`.trim()
 
   await Promise.all([

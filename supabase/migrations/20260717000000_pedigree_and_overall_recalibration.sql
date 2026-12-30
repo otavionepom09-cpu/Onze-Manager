@@ -202,11 +202,9 @@ UPDATE public.players SET overall = 72, potential = GREATEST(potential, 90) WHER
 -- 5. SINCRONIZA TODAS AS CARREIRAS ATIVAS (`save_players`) COM OS NOVOS OVERALLS
 -- ----------------------------------------------------------------------------
 UPDATE public.save_players sp
-SET
-  current_overall = p.overall,
-  current_potential = p.potential
+SET current_overall = p.overall
 FROM public.players p
 WHERE sp.player_id = p.id
-  AND (sp.current_overall <> p.overall OR sp.current_potential <> p.potential);
+  AND sp.current_overall <> p.overall;
 
 COMMIT;

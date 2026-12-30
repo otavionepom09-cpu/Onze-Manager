@@ -42,7 +42,7 @@ export async function runPerformanceProgressionCycle(
       .maybeSingle(),
     supabase
       .from('save_players')
-      .select('player_id, current_overall, squad_status, morale, players!inner(first_name, last_name, position, age, overall, potential)')
+      .select('player_id, current_overall, squad_status, morale, players!inner(first_name, last_name, position, age, overall, potential, source_name)')
       .eq('save_id', saveId)
       .eq('club_id', clubId),
     supabase
@@ -197,9 +197,11 @@ export async function runPerformanceProgressionCycle(
         : Math.max(curOvr, pot - 4)
 
     let delta = 0
+    const isCustomClubYouth = String(p.source_name || '') === 'CustomClubPlayer' && age <= 25 && sp.squad_status === 'STARTING'
     if (age <= 29 && curOvr < effectiveCeiling) {
       const ageBoost = age <= 21 ? 1.25 : age <= 25 ? 1.0 : 0.65
-      const rawGain = perfScore * staffFactor * ageBoost * (mode === 'SEASON_END' ? 2.6 : 1.15)
+      const customBoost = isCustomClubYouth ? 1.38 : 1.0
+      const rawGain = perfScore * staffFactor * ageBoost * customBoost * (mode === 'SEASON_END' ? 2.6 : 1.15)
       const maxCap = mode === 'SEASON_END' ? (staffAvg >= 4.5 ? 5 : 3) : staffAvg >= 4.0 ? 2 : 1
       delta = Math.min(maxCap, Math.floor(rawGain))
       if (curOvr + delta > effectiveCeiling) {

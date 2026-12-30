@@ -218,11 +218,153 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
       }
     }
 
+    // MODO FUNDAR MEU PRÓPRIO CLUBE (isolado nesta carreira — substitui um slot da divisão mais baixa!)
+    let activeClubIdForState = parsed.data.clubId
+    const rawCustomClub = formData.get('customClubJson')
+    if (typeof rawCustomClub === 'string' && rawCustomClub.trim().startsWith('{')) {
+      try {
+        const cc = JSON.parse(rawCustomClub)
+        const clubName = String(cc.name || '').trim()
+        if (clubName.length >= 3) {
+          const customClubId = crypto.randomUUID()
+          const oldClubId = parsed.data.clubId
+          const saveIdStr = String(saveId)
+          const budgetEur = Math.max(150_000, Math.min(800_000, Number(cc.budgetEur) || 400_000))
+          const stadiumCap = Math.max(3000, Math.min(15000, Number(cc.stadiumCapacity) || 8000))
+
+          // Insere o novo clube com default_competition_id = NULL para NUNCA aparecer nas listas de outros usuários!
+          const { error: clubErr } = await supabase.from('clubs').insert({
+            id: customClubId,
+            country_id: cc.countryId || parsed.data.nationalityCountryId,
+            default_competition_id: null,
+            name: clubName,
+            short_name: String(cc.shortName || clubName.slice(0, 3)).toUpperCase().slice(0, 3),
+            state_code: cc.stateCode || null,
+            stadium_name: String(cc.stadiumName || `Arena ${clubName}`),
+            stadium_capacity: stadiumCap,
+            reputation: 55,
+            finance_balance: budgetEur,
+          })
+
+          if (!clubErr) {
+            activeClubIdForState = customClubId
+            // Troca o clube substituído pelo clube recém-fundado exclusivamente dentro deste save_id
+            await Promise.all([
+              supabase.from('managers').update({ club_id: customClubId }).eq('save_id', saveIdStr),
+              supabase
+                .from('save_clubs')
+                .update({ club_id: customClubId, finance_balance: budgetEur, stadium_capacity: stadiumCap })
+                .eq('save_id', saveIdStr)
+                .eq('club_id', oldClubId),
+              supabase
+                .from('save_competition_teams')
+                .update({ club_id: customClubId })
+                .eq('save_id', saveIdStr)
+                .eq('club_id', oldClubId),
+              supabase
+                .from('save_matches')
+                .update({ home_team_id: customClubId })
+                .eq('save_id', saveIdStr)
+                .eq('home_team_id', oldClubId),
+              supabase
+                .from('save_matches')
+                .update({ away_team_id: customClubId })
+                .eq('save_id', saveIdStr)
+                .eq('away_team_id', oldClubId),
+              supabase
+                .from('save_tactics')
+                .update({ club_id: customClubId })
+                .eq('save_id', saveIdStr)
+                .eq('club_id', oldClubId),
+              supabase
+                .from('save_players')
+                .delete()
+                .eq('save_id', saveIdStr)
+                .eq('club_id', oldClubId),
+            ])
+
+            // Cadastra os 18 jogadores personalizados (60 OVR fixo · Potencial oculto pelas faixas de idade!)
+            const draftPlayers: any[] = Array.isArray(cc.players) ? cc.players.slice(0, 22) : []
+            const playerInserts: any[] = []
+            const savePlayerInserts: any[] = []
+
+            draftPlayers.forEach((dp, idx) => {
+              const pName = String(dp?.name || `Atleta ${idx + 1}`).trim()
+              const parts = pName.split(/\s+/)
+              const firstName = parts[0] || pName
+              const lastName = parts.slice(1).join(' ') || parts[0]
+              const age = Math.max(16, Math.min(38, Number(dp?.age) || 20))
+              const pos = ['GK', 'CB', 'RB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'].includes(dp?.pos)
+                ? dp.pos
+                : 'CM'
+              // Potencial OCULTO exato por faixa etária (invisível na criação!)
+              const hiddenPot =
+                age <= 22
+                  ? 82 + Math.floor(Math.random() * 13) // até 94
+                  : age <= 25
+                  ? 78 + Math.floor(Math.random() * 13) // até 90
+                  : age <= 28
+                  ? 74 + Math.floor(Math.random() * 15) // até 88
+                  : 66 + Math.floor(Math.random() * 20) // até 85
+
+              const pid = crypto.randomUUID()
+              playerInserts.push({
+                id: pid,
+                club_id: null,
+                country_id: cc.countryId || parsed.data.nationalityCountryId,
+                first_name: firstName,
+                last_name: lastName,
+                full_name: pName,
+                age,
+                position: pos,
+                overall: 60,
+                potential: Math.min(94, hiddenPot),
+                value: 350_000,
+                wage: 5_000,
+                contract_until: '2029-12-31',
+                preferred_foot: 'RIGHT',
+                height_cm: pos === 'GK' ? 188 : 178,
+                is_active: false,
+                is_fictional: false,
+                source_name: 'CustomClubPlayer',
+              })
+              savePlayerInserts.push({
+                save_id: saveIdStr,
+                player_id: pid,
+                club_id: customClubId,
+                squad_status: idx < 11 ? 'STARTING' : 'BENCH',
+                current_overall: 60,
+                morale: 92,
+                fitness: 100,
+              })
+            })
+
+            if (playerInserts.length > 0) {
+              const { error: plErr } = await supabase.from('players').insert(playerInserts)
+              if (!plErr) {
+                await supabase.from('save_players').insert(savePlayerInserts)
+              }
+            }
+
+            await supabase.from('save_news_events').insert({
+              save_id: saveIdStr,
+              event_date: '2026-01-01',
+              category: 'CAREER',
+              title: `🏟️ Nasce um novo clube: ${clubName} estreia no futebol profissional!`,
+              body: `Fundado oficialmente com sede em ${cc.stadiumName || clubName} (${stadiumCap.toLocaleString('pt-BR')} lugares), o ${clubName} inicia sua jornada na divisão de acesso com elenco próprio de 60 OVR e potencial oculto pronto para surpreender o país!`,
+            })
+          }
+        }
+      } catch (ccErr) {
+        console.error('Custom club creation error:', ccErr)
+      }
+    }
+
     // Sorteia automaticamente o Campeonato Estadual logo no início da temporada (01/01/2026) para clubes brasileiros!
     await ensureStateChampionshipDrawn(
       supabase,
       String(saveId),
-      parsed.data.clubId,
+      activeClubIdForState,
       2026,
       '2026-01-01'
     )

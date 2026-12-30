@@ -224,6 +224,50 @@ function pickRandomClubForChallenge(
   return list[Math.floor(Math.random() * list.length)]
 }
 
+const BRAZIL_FEDERATIONS = [
+  { code: 'AC', name: 'Acre (FFAC)' }, { code: 'AL', name: 'Alagoas (FAF)' },
+  { code: 'AP', name: 'Amapá (FAF)' }, { code: 'AM', name: 'Amazonas (FAF)' },
+  { code: 'BA', name: 'Bahia (FBF)' }, { code: 'CE', name: 'Ceará (FCF)' },
+  { code: 'DF', name: 'Distrito Federal (FFDF)' }, { code: 'ES', name: 'Espírito Santo (FES)' },
+  { code: 'GO', name: 'Goiás (FGF)' }, { code: 'MA', name: 'Maranhão (FMF)' },
+  { code: 'MT', name: 'Mato Grosso (FMF)' }, { code: 'MS', name: 'Mato Grosso do Sul (FFMS)' },
+  { code: 'MG', name: 'Minas Gerais (FMF)' }, { code: 'PA', name: 'Pará (FPF)' },
+  { code: 'PB', name: 'Paraíba (FPF)' }, { code: 'PR', name: 'Paraná (FPF)' },
+  { code: 'PE', name: 'Pernambuco (FPF)' }, { code: 'PI', name: 'Piauí (FFP)' },
+  { code: 'RJ', name: 'Rio de Janeiro (FERJ)' }, { code: 'RN', name: 'Rio Grande do Norte (FNF)' },
+  { code: 'RS', name: 'Rio Grande do Sul (FGF)' }, { code: 'RO', name: 'Rondônia (FFER)' },
+  { code: 'RR', name: 'Roraima (FRF)' }, { code: 'SC', name: 'Santa Catarina (FCF)' },
+  { code: 'SP', name: 'São Paulo (FPF)' }, { code: 'SE', name: 'Sergipe (FSF)' },
+  { code: 'TO', name: 'Tocantins (FTF)' },
+]
+
+interface CustomClubPlayerDraft {
+  name: string
+  pos: string
+  age: number
+}
+
+const DEFAULT_CUSTOM_SQUAD: CustomClubPlayerDraft[] = [
+  { name: 'Gabriel Rocha', pos: 'GK', age: 21 },
+  { name: 'Rafael Mendes', pos: 'GK', age: 19 },
+  { name: 'Lucas Ferreira', pos: 'CB', age: 23 },
+  { name: 'Matheus Costa', pos: 'CB', age: 20 },
+  { name: 'Thiago Ribeiro', pos: 'CB', age: 26 },
+  { name: 'Bruno Almeida', pos: 'RB', age: 22 },
+  { name: 'Felipe Santos', pos: 'LB', age: 21 },
+  { name: 'Caio Oliveira', pos: 'DM', age: 20 },
+  { name: 'Diego Pereira', pos: 'DM', age: 24 },
+  { name: 'Gustavo Lima', pos: 'CM', age: 19 },
+  { name: 'Henrique Souza', pos: 'CM', age: 22 },
+  { name: 'Pedro Carvalho', pos: 'AM', age: 18 },
+  { name: 'Vinícius Gomes', pos: 'AM', age: 21 },
+  { name: 'Igor Martins', pos: 'RW', age: 20 },
+  { name: 'João Barbosa', pos: 'LW', age: 19 },
+  { name: 'Danilo Araújo', pos: 'ST', age: 22 },
+  { name: 'Kaio Teixeira', pos: 'ST', age: 18 },
+  { name: 'André Cardoso', pos: 'ST', age: 27 },
+]
+
 const STEPS = [
   { id: 1, title: 'País', icon: Globe2 },
   { id: 2, title: 'Divisão', icon: Trophy },
@@ -345,6 +389,16 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   )
   const [selectedClubId, setSelectedClubId] = useState(initialChallengeClub?.id || '')
   const [clubSearch, setClubSearch] = useState('')
+
+  // Modo: Fundar Meu Próprio Clube (sempre na divisão mais baixa do país!)
+  const [isCustomClubMode, setIsCustomClubMode] = useState(false)
+  const [customClubName, setCustomClubName] = useState('')
+  const [customClubShort, setCustomClubShort] = useState('')
+  const [customClubState, setCustomClubState] = useState('SP')
+  const [customStadiumName, setCustomStadiumName] = useState('')
+  const [customStadiumCap, setCustomStadiumCap] = useState('8000')
+  const [customBudgetEur, setCustomBudgetEur] = useState('400000')
+  const [customClubPlayers, setCustomClubPlayers] = useState<CustomClubPlayerDraft[]>(DEFAULT_CUSTOM_SQUAD)
 
   // Se veio de um desafio e já sorteou o clube, pula direto para Etapa 4 (Treinador)
   useEffect(() => {
@@ -525,7 +579,17 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const canAdvance = () => {
     if (step === 1) return !!selectedCountryId
     if (step === 2) return !!selectedDivisionId
-    if (step === 3) return !!selectedClubId
+    if (step === 3) {
+      if (isCustomClubMode) {
+        return (
+          customClubName.trim().length >= 3 &&
+          customStadiumName.trim().length >= 3 &&
+          !!selectedClubId &&
+          customClubPlayers.every((p) => p.name.trim().length >= 2)
+        )
+      }
+      return !!selectedClubId
+    }
     if (step === 4) {
       if (managerMode === 'CUSTOM') {
         const parsedAge = Number(customAge)
@@ -551,13 +615,26 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
     setSelectedCountryId(countryId)
     setSelectedDivisionId('')
     setSelectedClubId('')
+    setIsCustomClubMode(false)
     setClubSearch('')
   }
 
   const handleDivisionSelect = (divisionId: string) => {
     setSelectedDivisionId(divisionId)
     setSelectedClubId('')
+    setIsCustomClubMode(false)
     setClubSearch('')
+  }
+
+  const handleStartCustomClub = () => {
+    if (countryDivisions.length === 0) return
+    // Sempre começa obrigatoriamente na divisão mais inferior possível do país!
+    const lowestDiv = [...countryDivisions].sort((a, b) => (b.tier || 1) - (a.tier || 1))[0]
+    const slotClub = clubs.find((c) => c.default_competition_id === lowestDiv.id)
+    setSelectedDivisionId(lowestDiv.id)
+    setSelectedClubId(slotClub?.id || '')
+    setIsCustomClubMode(true)
+    setStep(3)
   }
 
   const handleConfirm = () => {
@@ -582,6 +659,25 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
     fd.set('marketMode', marketMode)
     if (initialChallenge) {
       fd.set('challengeSlug', initialChallenge)
+    }
+    if (isCustomClubMode && customClubName.trim().length >= 3) {
+      fd.set(
+        'customClubJson',
+        JSON.stringify({
+          name: customClubName.trim(),
+          shortName: (customClubShort.trim() || customClubName.trim().slice(0, 3)).toUpperCase().slice(0, 3),
+          countryId: selectedCountryId,
+          stateCode: selectedCountry?.code === 'BRA' ? customClubState : null,
+          stadiumName: customStadiumName.trim() || `Arena ${customClubName.trim()}`,
+          stadiumCapacity: Math.max(3000, Math.min(15000, Number(customStadiumCap) || 8000)),
+          budgetEur: Math.max(150000, Math.min(800000, Number(customBudgetEur) || 400000)),
+          players: customClubPlayers.map((p) => ({
+            name: p.name.trim(),
+            pos: p.pos,
+            age: Math.max(16, Math.min(38, Number(p.age) || 20)),
+          })),
+        })
+      )
     }
     if (createMyPlayer && myPlayerName.trim().length >= 2) {
       fd.set(
@@ -772,10 +868,30 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
             <CardHeader>
               <CardTitle>Etapa 2 — Escolha a Divisão ({selectedCountry?.name})</CardTitle>
               <CardDescription>
-                Selecione em qual nível competitivo você quer começar.
+                Selecione em qual nível competitivo você quer começar — ou funde seu próprio clube do zero!
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
+              {/* Card Especial: Fundar Meu Próprio Clube */}
+              {countryDivisions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleStartCustomClub}
+                  className="w-full p-4 rounded-xl border-2 border-emerald-500/50 bg-gradient-to-r from-emerald-500/15 via-emerald-500/5 to-amber-500/10 text-left transition-all hover:border-emerald-400 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className="bg-emerald-500 text-slate-950 font-black">NOVO MODO</Badge>
+                      <span className="font-black text-base text-white">✨ Fundar Meu Próprio Clube do Zero</span>
+                    </div>
+                    <p className="text-xs text-slate-300">
+                      Crie o nome, estádio, federação estadual e os 18 jogadores do seu clube começando na última divisão de {selectedCountry?.name}!
+                    </p>
+                  </div>
+                  <span className="text-xs font-black text-emerald-400 shrink-0">Criar Clube →</span>
+                </button>
+              )}
+
               {countryDivisions.map((div) => {
                 const active = selectedDivisionId === div.id
                 return (
@@ -810,8 +926,187 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
           </>
         )}
 
+        {/* STEP 3: ESCOLHA DO CLUBE OU FUNDAÇÃO DO PRÓPRIO CLUBE */}
+        {step === 3 && isCustomClubMode && (
+          <>
+            <CardHeader>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-emerald-400" />
+                    Fundar Meu Próprio Clube ({selectedCountry?.name})
+                  </CardTitle>
+                  <CardDescription>
+                    Divisão inicial obrigatória: <strong className="text-primary">{selectedDivision?.name}</strong>
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setIsCustomClubMode(false)
+                    setSelectedClubId('')
+                  }}
+                  className="text-xs"
+                >
+                  ← Escolher clube existente
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {/* Explicação Oficial da Regra de Divisão Inferior */}
+              <div className="p-3.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-xs text-amber-100 leading-relaxed">
+                <strong>Regra Oficial das Federações:</strong> Todo clube recém-fundado começa obrigatoriamente na{' '}
+                <strong>divisão mais baixa do país ({selectedDivision?.name})</strong>, com caixa enxuto e elenco inicial de <strong>60 OVR</strong>. Não é permitido comprar vaga na elite — cada acesso precisa ser conquistado em campo!
+              </div>
+
+              {/* Dados do Clube & Estádio */}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs">Nome do seu clube</Label>
+                  <Input
+                    placeholder="Ex: EC Nova Esperança"
+                    value={customClubName}
+                    onChange={(e) => setCustomClubName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Sigla (3 letras)</Label>
+                  <Input
+                    maxLength={3}
+                    placeholder="ENE"
+                    value={customClubShort}
+                    onChange={(e) => setCustomClubShort(e.target.value.toUpperCase())}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Nome do Estádio</Label>
+                  <Input
+                    placeholder="Ex: Arena Esperança"
+                    value={customStadiumName}
+                    onChange={(e) => setCustomStadiumName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Capacidade (3.000 a 15.000)</Label>
+                  <Input
+                    type="number"
+                    min={3000}
+                    max={15000}
+                    value={customStadiumCap}
+                    onChange={(e) => setCustomStadiumCap(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    Caixa Inicial (€ 150k a € 800k{selectedCountry?.code === 'BRA' ? ' · ≈ R$ 900k–4,8M' : ''})
+                  </Label>
+                  <Input
+                    type="number"
+                    min={150000}
+                    max={800000}
+                    step={50000}
+                    value={customBudgetEur}
+                    onChange={(e) => setCustomBudgetEur(e.target.value)}
+                  />
+                </div>
+
+                {selectedCountry?.code === 'BRA' && (
+                  <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+                    <Label className="text-xs">Federação Estadual (define em qual dos 27 Estaduais seu clube será sorteado!)</Label>
+                    <select
+                      value={customClubState}
+                      onChange={(e) => setCustomClubState(e.target.value)}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      {BRAZIL_FEDERATIONS.map((f) => (
+                        <option key={f.code} value={f.code}>
+                          {f.code} — {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Elenco Inicial de 18 Jogadores (60 OVR fixo · Potencial Oculto!) */}
+              <div className="space-y-2.5 pt-2 border-t border-border">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-sm font-bold">Elenco Inicial de 18 Jogadores (Todos iniciam com 60 OVR)</Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Personalize nome, posição e idade (16 a 38 anos). O potencial de cada atleta é secreto e será revelado conforme o desempenho em campo!
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-400 w-fit">
+                    Potencial Oculto • Evolução Real
+                  </Badge>
+                </div>
+
+                <div className="grid gap-2 md:grid-cols-2 max-h-[38vh] overflow-y-auto pr-1">
+                  {customClubPlayers.map((pl, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-lg border border-border bg-background/50 flex items-center gap-2"
+                    >
+                      <span className="text-[10px] font-bold text-muted-foreground w-5 text-center">{idx + 1}</span>
+                      <Input
+                        value={pl.name}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setCustomClubPlayers((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, name: val } : item))
+                          )
+                        }}
+                        className="h-8 text-xs flex-1"
+                        placeholder="Nome do jogador"
+                      />
+                      <select
+                        value={pl.pos}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setCustomClubPlayers((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, pos: val } : item))
+                          )
+                        }}
+                        className="h-8 rounded-md border border-input bg-background px-1.5 text-[11px] font-bold"
+                      >
+                        <option value="GK">GOL</option>
+                        <option value="CB">ZAG</option>
+                        <option value="RB">LD</option>
+                        <option value="LB">LE</option>
+                        <option value="DM">VOL</option>
+                        <option value="CM">MC</option>
+                        <option value="AM">MEI</option>
+                        <option value="RW">PD</option>
+                        <option value="LW">PE</option>
+                        <option value="ST">ATA</option>
+                      </select>
+                      <Input
+                        type="number"
+                        min={16}
+                        max={38}
+                        value={pl.age}
+                        onChange={(e) => {
+                          const val = Math.max(16, Math.min(38, Number(e.target.value) || 18))
+                          setCustomClubPlayers((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, age: val } : item))
+                          )
+                        }}
+                        className="h-8 w-14 text-xs text-center"
+                        title="Idade (16 a 38)"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </>
+        )}
+
         {/* STEP 3: ESCOLHA DO CLUBE (mostrando já o técnico real!) */}
-        {step === 3 && (
+        {step === 3 && !isCustomClubMode && (
           <>
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

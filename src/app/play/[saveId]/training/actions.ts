@@ -78,13 +78,13 @@ export async function hireStaffMemberAction(
       ASSISTANT: { col: 'staff_assistant_level', label: 'Auxiliar Técnico' },
       FITNESS: { col: 'staff_fitness_level', label: 'Preparador Físico' },
       GK_COACH: { col: 'staff_gk_level', label: 'Treinador de Goleiros' },
-      YOUTH_DEV: { col: 'staff_youth_level', label: 'Coordenador da Base' },
+      YOUTH_DEV: { col: 'staff_youth_dev_level', label: 'Coordenador da Base' },
     }
     const meta = colMap[role]
 
     const { data: sc } = await supabase
       .from('save_clubs')
-      .select('finance_balance, staff_assistant_level, staff_fitness_level, staff_gk_level, staff_youth_level')
+      .select('finance_balance, staff_assistant_level, staff_fitness_level, staff_gk_level, staff_youth_dev_level')
       .eq('save_id', saveId)
       .eq('club_id', mgr.club_id)
       .single()

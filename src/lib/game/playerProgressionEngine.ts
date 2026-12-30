@@ -36,7 +36,7 @@ export async function runPerformanceProgressionCycle(
   const [{ data: clubState }, { data: squad }, { data: matches }] = await Promise.all([
     supabase
       .from('save_clubs')
-      .select('staff_assistant_level, staff_fitness_level, staff_gk_level, staff_youth_level, training_level')
+      .select('staff_assistant_level, staff_fitness_level, staff_gk_level, staff_youth_dev_level, training_level')
       .eq('save_id', saveId)
       .eq('club_id', clubId)
       .maybeSingle(),
@@ -63,7 +63,7 @@ export async function runPerformanceProgressionCycle(
   const s1 = Number((clubState as any)?.staff_assistant_level || 1)
   const s2 = Number((clubState as any)?.staff_fitness_level || 1)
   const s3 = Number((clubState as any)?.staff_gk_level || 1)
-  const s4 = Number((clubState as any)?.staff_youth_level || 1)
+  const s4 = Number((clubState as any)?.staff_youth_dev_level || 1)
   const staffAvg = (s1 + s2 + s3 + s4) / 4
 
   // Comissão muito fraca (1★) praticamente impede a evolução!

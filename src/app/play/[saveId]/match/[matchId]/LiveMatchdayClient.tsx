@@ -35,7 +35,8 @@ import {
 } from '@/engine/match/simulator'
 import { finalizeLiveMatch } from '../../actions'
 import { useLocale } from '@/components/i18n/LocaleProvider'
-import { getLocalizedPosition } from '@/lib/i18n/positions'
+import { getLocalizedPosition, getPositionOrder, getPositionSector } from '@/lib/i18n/positions'
+import { assignSquadJerseyNumbers } from '@/lib/constants/realJerseyNumbers'
 
 interface ClubSetup {
   id: string
@@ -176,6 +177,53 @@ export function LiveMatchdayClient({
   const userTeam = userSide === 'home' ? state.homeTeam : state.awayTeam
   const userBench = userSide === 'home' ? state.homeBench : state.awayBench
   const userSubsUsed = userSide === 'home' ? state.homeSubsUsed : state.awaySubsUsed
+
+  const userJerseyMap = useMemo(
+    () => assignSquadJerseyNumbers([...userTeam.players, ...userBench]),
+    [userTeam.players, userBench]
+  )
+
+  const sortedStarters = useMemo(
+    () =>
+      [...userTeam.players].sort(
+        (a, b) => getPositionOrder(a.position) - getPositionOrder(b.position)
+      ),
+    [userTeam.players]
+  )
+
+  const groupedBench = useMemo(() => {
+    const groups: { id: string; label: string; color: string; players: Player[] }[] = [
+      { id: 'GK', label: '🧤 Goleiros', color: 'text-amber-400', players: [] },
+      { id: 'DEF', label: '🛡️ Defesa', color: 'text-sky-400', players: [] },
+      { id: 'MID', label: '⚙️ Meio-Campo', color: 'text-emerald-400', players: [] },
+      { id: 'ATT', label: '⚡ Ataque', color: 'text-rose-400', players: [] },
+    ]
+    const sorted = [...userBench].sort((a, b) => {
+      const diff = getPositionOrder(a.position) - getPositionOrder(b.position)
+      if (diff !== 0) return diff
+      return b.overall - a.overall
+    })
+    for (const p of sorted) {
+      const sec = getPositionSector(p.position)
+      const target =
+        groups.find((g) => g.id === sec) || groups[2]
+      target.players.push(p)
+    }
+    return groups.filter((g) => g.players.length > 0)
+  }, [userBench])
+
+  const tiredStartersCount = useMemo(
+    () => userTeam.players.filter((p) => (p.fitness ?? 90) < 68).length,
+    [userTeam.players]
+  )
+
+  const posBadgeClass = (pos: string) => {
+    const sec = getPositionSector(pos)
+    if (sec === 'GK') return 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+    if (sec === 'DEF') return 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+    if (sec === 'MID') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+    return 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+  }
 
   const finalResult = useMemo(() => (isFinished ? buildFinalMatchResult(state) : null), [isFinished, state])
 
@@ -664,15 +712,15 @@ export function LiveMatchdayClient({
         </Card>
       )}
 
-      {/* Main Grid: Commentary + Live Tactics & Subs */}
-      <div className="grid gap-5 lg:grid-cols-12">
+      {/* Main Grid: Commentary + Live Tactics & Interactive Bench */}
+      <div className="grid gap-5 lg:grid-cols-12 items-start">
         {/* Lance a Lance */}
-        <Card className="lg:col-span-7 bg-card/50 border-border flex flex-col">
+        <Card className="lg:col-span-5 bg-card/50 border-border flex flex-col">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Lance a Lance</CardTitle>
             <CardDescription>Principais acontecimentos da partida</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2 max-h-[380px] overflow-y-auto flex-1">
+          <CardContent className="space-y-2 max-h-[540px] overflow-y-auto flex-1">
             {state.events.length === 0 ? (
               <p className="text-xs text-muted-foreground py-8 text-center">
                 Clique em &quot;Dar Pontapé Inicial&quot; para começar a partida.
@@ -703,24 +751,41 @@ export function LiveMatchdayClient({
           </CardContent>
         </Card>
 
-        {/* Live Tactics & Substitutions */}
-        <Card className="lg:col-span-5 bg-card/50 border-border">
+        {/* Área Técnica & Banco de Reservas Interativo por Posição */}
+        <Card className="lg:col-span-7 bg-card/60 border-primary/20 shadow-lg">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <ArrowLeftRight className="h-4 w-4 text-primary" />
-              Área Técnica ({userSubsUsed}/5 trocas)
-            </CardTitle>
-            <CardDescription>Ajuste tática e faça substituições ao vivo</CardDescription>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ArrowLeftRight className="h-4 w-4 text-primary" />
+                  Área Técnica &amp; Banco de Reservas
+                </CardTitle>
+                <CardDescription>
+                  Clique em um titular (sai) e em um reserva (entra) para mexer no time ao vivo
+                </CardDescription>
+              </div>
+              <Badge
+                variant="outline"
+                className={`font-bold text-xs ${
+                  userSubsUsed >= 5
+                    ? 'border-red-500/40 text-red-400'
+                    : 'border-emerald-500/40 text-emerald-300'
+                }`}
+              >
+                {userSubsUsed}/5 substituições
+              </Badge>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
+            {/* Controles rápidos de Tática */}
+            <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-black/25 border border-white/10">
               <div className="space-y-1">
-                <label className="text-[11px] text-muted-foreground">Mentalidade</label>
+                <label className="text-[11px] font-semibold text-muted-foreground">Mentalidade</label>
                 <select
                   disabled={isFinished}
                   value={userTeam.tactics?.mentality || 'BALANCED'}
                   onChange={(e) => handleTacticChange({ mentality: e.target.value as any })}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                  className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-xs font-medium"
                 >
                   <option value="VERY_DEFENSIVE">Muito Defensiva</option>
                   <option value="DEFENSIVE">Defensiva</option>
@@ -730,12 +795,12 @@ export function LiveMatchdayClient({
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] text-muted-foreground">Pressão</label>
+                <label className="text-[11px] font-semibold text-muted-foreground">Pressão</label>
                 <select
                   disabled={isFinished}
                   value={userTeam.tactics?.pressing || 'MEDIUM'}
                   onChange={(e) => handleTacticChange({ pressing: e.target.value as any })}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                  className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-xs font-medium"
                 >
                   <option value="LOW">Baixa</option>
                   <option value="MEDIUM">Média</option>
@@ -745,43 +810,170 @@ export function LiveMatchdayClient({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-border space-y-2">
-              <div className="text-xs font-semibold">Substituição</div>
-              <select
-                disabled={isFinished || userSubsUsed >= 5}
-                value={selectedOutId}
-                onChange={(e) => setSelectedOutId(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-              >
-                <option value="">Quem sai (em campo)...</option>
-                {userTeam.players.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{getLocalizedPosition(p.position, locale)}] {p.first_name} {p.last_name} — {Math.round(p.fitness ?? 90)}% cond.
-                  </option>
-                ))}
-              </select>
+            {/* Alerta do Auxiliar quando há jogadores cansados */}
+            {!isFinished && tiredStartersCount > 0 && userSubsUsed < 5 && (
+              <div className="px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs text-amber-200 flex items-center justify-between gap-2">
+                <span>
+                  ⚠️ <strong>Auxiliar Técnico:</strong> {tiredStartersCount}{' '}
+                  {tiredStartersCount === 1 ? 'titular está' : 'titulares estão'} desgastados — vale a pena renovar o fôlego!
+                </span>
+              </div>
+            )}
 
-              <select
-                disabled={isFinished || userSubsUsed >= 5}
-                value={selectedInId}
-                onChange={(e) => setSelectedInId(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-              >
-                <option value="">Quem entra (banco)...</option>
-                {userBench.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{getLocalizedPosition(p.position, locale)}] {p.first_name} {p.last_name} (OVR {p.overall})
-                  </option>
-                ))}
-              </select>
+            {/* Grade Interativa: Em Campo (Esquerda) x Banco por Posição (Direita) */}
+            <div className="grid gap-4 md:grid-cols-2">
+              {/* Em Campo (11 Titulares) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                  <span>Em Campo (selecione quem sai)</span>
+                  <span className="text-[10px] font-normal">Fôlego</span>
+                </div>
+                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
+                  {sortedStarters.map((p) => {
+                    const fit = Math.round(p.fitness ?? 90)
+                    const isSelected = selectedOutId === p.id
+                    const fitBarColor =
+                      fit >= 75 ? 'bg-emerald-500' : fit >= 58 ? 'bg-amber-400' : 'bg-red-500'
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={isFinished || userSubsUsed >= 5}
+                        onClick={() => setSelectedOutId(isSelected ? '' : p.id)}
+                        className={`w-full p-2 rounded-lg border text-left transition-all flex items-center justify-between gap-2 ${
+                          isSelected
+                            ? 'border-red-500 bg-red-500/15 ring-1 ring-red-500/60'
+                            : fit < 62
+                            ? 'border-amber-500/35 bg-amber-500/5 hover:border-amber-400'
+                            : 'border-white/10 bg-background/40 hover:border-primary/40'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-6 h-6 rounded bg-white/10 text-[10px] font-mono font-black flex items-center justify-center shrink-0">
+                            {userJerseyMap[p.id] ?? '—'}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`${posBadgeClass(p.position)} text-[10px] px-1.5 py-0 font-black shrink-0`}
+                          >
+                            {getLocalizedPosition(p.position, locale)}
+                          </Badge>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold truncate">
+                              {p.first_name} {p.last_name}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground flex items-center gap-1.5">
+                              <span>OVR {p.overall}</span>
+                              {isSelected && <span className="text-red-400 font-black">• SAI</span>}
+                              {fit < 60 && !isSelected && (
+                                <span className="text-red-400 font-bold animate-pulse">• Cansado</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="w-12 shrink-0 text-right space-y-1">
+                          <div className="text-[10px] font-bold tabular-nums">{fit}%</div>
+                          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div className={`h-full ${fitBarColor}`} style={{ width: `${fit}%` }} />
+                          </div>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
 
+              {/* Banco de Reservas Organizado por Posição */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                  <span>Banco por Posição (quem entra)</span>
+                  <span className="text-[10px] font-normal">{userBench.length} opções</span>
+                </div>
+                <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                  {groupedBench.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-6 text-center">
+                      Nenhum atleta disponível no banco.
+                    </p>
+                  ) : (
+                    groupedBench.map((group) => (
+                      <div key={group.id} className="space-y-1.5">
+                        <div className={`text-[11px] font-black uppercase tracking-wider ${group.color} flex items-center justify-between px-1`}>
+                          <span>{group.label}</span>
+                          <span className="text-[10px] opacity-70">{group.players.length}</span>
+                        </div>
+                        {group.players.map((p) => {
+                          const isSelected = selectedInId === p.id
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              disabled={isFinished || userSubsUsed >= 5}
+                              onClick={() => setSelectedInId(isSelected ? '' : p.id)}
+                              className={`w-full p-2 rounded-lg border text-left transition-all flex items-center justify-between gap-2 ${
+                                isSelected
+                                  ? 'border-emerald-400 bg-emerald-500/20 ring-1 ring-emerald-400/70'
+                                  : 'border-white/10 bg-background/50 hover:border-emerald-400/50 hover:bg-emerald-500/5'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="w-6 h-6 rounded bg-white/10 text-[10px] font-mono font-black flex items-center justify-center shrink-0">
+                                  {userJerseyMap[p.id] ?? '—'}
+                                </span>
+                                <Badge
+                                  variant="outline"
+                                  className={`${posBadgeClass(p.position)} text-[10px] px-1.5 py-0 font-black shrink-0`}
+                                >
+                                  {getLocalizedPosition(p.position, locale)}
+                                </Badge>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold truncate">
+                                    {p.first_name} {p.last_name}
+                                  </div>
+                                  {isSelected && (
+                                    <div className="text-[10px] text-emerald-400 font-black">• ENTRA</div>
+                                  )}
+                                </div>
+                              </div>
+                              <Badge
+                                variant="secondary"
+                                className="font-mono font-black text-[11px] shrink-0 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                              >
+                                {p.overall}
+                              </Badge>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Botão de Confirmação da Troca */}
+            <div className="pt-2 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-xs text-muted-foreground">
+                {selectedOutId && selectedInId ? (
+                  <span className="text-foreground font-semibold">
+                    🔴 Sai{' '}
+                    <strong>
+                      {userTeam.players.find((p) => p.id === selectedOutId)?.last_name || 'Titular'}
+                    </strong>{' '}
+                    → 🟢 Entra{' '}
+                    <strong>
+                      {userBench.find((p) => p.id === selectedInId)?.last_name || 'Reserva'}
+                    </strong>
+                  </span>
+                ) : (
+                  'Selecione 1 titular na esquerda e 1 reserva na direita para efetuar a troca.'
+                )}
+              </div>
               <Button
                 type="button"
                 size="sm"
-                variant="secondary"
                 disabled={isFinished || userSubsUsed >= 5 || !selectedOutId || !selectedInId}
                 onClick={handleMakeSub}
-                className="w-full gap-1.5"
+                className="gap-1.5 font-bold shrink-0"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" />
                 Confirmar Substituição

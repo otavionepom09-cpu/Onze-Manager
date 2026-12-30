@@ -194,6 +194,11 @@ export function GameShell({
               </Link>
             )
           })}
+
+          {/* Player do Spotify encaixado logo abaixo de Trocar Carreira — zero sobreposição */}
+          <div className="pt-2">
+            <SpotifyMiniPlayer variant="sidebar" />
+          </div>
         </nav>
 
         <div className="p-4 border-t border-border text-xs text-muted-foreground space-y-2.5">
@@ -298,7 +303,10 @@ export function GameShell({
           })}
         </nav>
       </div>
-      <SpotifyMiniPlayer />
+      {/* Versão flutuante apenas no mobile */}
+      <div className="md:hidden">
+        <SpotifyMiniPlayer variant="floating" />
+      </div>
     </div>
   )
 }

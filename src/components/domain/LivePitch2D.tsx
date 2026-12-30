@@ -509,52 +509,19 @@ export function LivePitch2D({
     }
 
     if (lastEvent.type === 'CORNER') {
-      // Desenrolar REAL do escanteio: recuperação -> jogada pela ponta -> corte/desvio do zagueiro pela linha de fundo -> cobrança!
+      // 3 origens reais de escanteio no futebol (alternadas pelo minuto):
+      // 0 = Chute de fora da área espalmado pelo goleiro pela linha de fundo
+      // 1 = Ponta chega à linha de fundo, tenta o cruzamento e o lateral/zagueiro trava p/ escanteio
+      // 2 = Cruzamento na área -> cabeçada do atacante -> defesaça do goleiro desviando p/ escanteio
+      const variant = lastEvent.minute % 3
       const cornerX = isHomeEv ? 96 : 4
       const cornerY = wingerY < 50 ? 6 : 94
       const defFullbackIdx = wingerIdx === 8 ? 4 : 1
+      const defCenterBackIdx = 2
       sim.attackPhase = isHomeEv ? 0.92 : -0.92
-      sim.script = [
-        ...buildRecoveryPrefix(),
-        // 1. Bola chega ao meia e abre para o ponta acelerar no fundo
-        {
-          kind: 'PASS',
-          toSide: atkSide,
-          toIdx: wingerIdx,
-          prepTargetX: isHomeEv ? 78 : 22,
-          prepTargetY: wingerY,
-          holdAfter: 0.22,
-        },
-        // 2. Ponta tenta o cruzamento e o zagueiro/lateral adversário trava o lance
-        {
-          kind: 'PASS',
-          toSide: defSide,
-          toIdx: defFullbackIdx,
-          prepTargetX: isHomeEv ? 88 : 12,
-          prepTargetY: wingerY < 50 ? 22 : 78,
-          holdAfter: 0.14,
-        },
-        // 3. Bola desviada sai pela linha de fundo -> Escanteio marcado!
-        {
-          kind: 'PASS',
-          toSide: atkSide,
-          toIdx: wingerIdx,
-          fixedTargetX: cornerX,
-          fixedTargetY: cornerY,
-          prepTargetX: cornerX,
-          prepTargetY: cornerY,
-          holdAfter: 0.42,
-          onArrive: () => {
-            sim.banner = {
-              text: `🚩 Escanteio — ${isHomeEv ? homeName : awayName}`,
-              bg: 'rgba(10, 15, 28, 0.88)',
-              fg: '#34d399',
-              border: '#34d399',
-              timer: 1.8,
-            }
-          },
-        },
-        // 4. Cobrança levantada na área para o centroavante disputar
+
+      const cornerDeliverySteps: ScriptStep[] = [
+        // Cobrança levantada na pequena área para o centroavante disputar
         {
           kind: 'PASS',
           toSide: atkSide,
@@ -563,9 +530,170 @@ export function LivePitch2D({
           fixedTargetY: 48,
           prepTargetX: isHomeEv ? 87 : 13,
           prepTargetY: 48,
-          holdAfter: 0.45,
+          holdAfter: 0.16,
+        },
+        // Disputa aérea: zagueiro afasta o perigo da área de cabeça
+        {
+          kind: 'PASS',
+          toSide: defSide,
+          toIdx: defCenterBackIdx,
+          prepTargetX: isHomeEv ? 82 : 18,
+          prepTargetY: 50,
+          holdAfter: 0.35,
         },
       ]
+
+      if (variant === 0) {
+        // Origem 1: Chute de fora da área -> Goleiro espalma pela linha de fundo -> Escanteio!
+        sim.script = [
+          ...buildRecoveryPrefix(),
+          {
+            kind: 'PASS',
+            toSide: atkSide,
+            toIdx: 7,
+            prepTargetX: isHomeEv ? 72 : 28,
+            prepTargetY: 42,
+            holdAfter: 0.2,
+          },
+          {
+            kind: 'SHOT',
+            toSide: defSide,
+            toIdx: 0,
+            fixedTargetX: isHomeEv ? 94.2 : 5.8,
+            fixedTargetY: cornerY < 50 ? 44 : 56,
+            holdAfter: 0.1,
+            onArrive: () => {
+              sim.banner = {
+                text: `🧤 Chute de fora! Goleiro espalma p/ escanteio`,
+                bg: 'rgba(10, 15, 28, 0.9)',
+                fg: '#38bdf8',
+                border: '#38bdf8',
+                timer: 1.5,
+              }
+            },
+          },
+          {
+            kind: 'PASS',
+            toSide: atkSide,
+            toIdx: wingerIdx,
+            fixedTargetX: cornerX,
+            fixedTargetY: cornerY,
+            prepTargetX: cornerX,
+            prepTargetY: cornerY,
+            holdAfter: 0.45,
+            onArrive: () => {
+              sim.banner = {
+                text: `🚩 Escanteio — ${isHomeEv ? homeName : awayName}`,
+                bg: 'rgba(10, 15, 28, 0.88)',
+                fg: '#34d399',
+                border: '#34d399',
+                timer: 1.6,
+              }
+            },
+          },
+          ...cornerDeliverySteps,
+        ]
+      } else if (variant === 1) {
+        // Origem 2: Ponta acelera até a linha de fundo -> Cruzamento travado pelo lateral -> Escanteio!
+        sim.script = [
+          ...buildRecoveryPrefix(),
+          {
+            kind: 'PASS',
+            toSide: atkSide,
+            toIdx: wingerIdx,
+            prepTargetX: isHomeEv ? 82 : 18,
+            prepTargetY: wingerY,
+            holdAfter: 0.22,
+          },
+          {
+            kind: 'PASS',
+            toSide: defSide,
+            toIdx: defFullbackIdx,
+            prepTargetX: isHomeEv ? 90 : 10,
+            prepTargetY: wingerY < 50 ? 20 : 80,
+            holdAfter: 0.12,
+          },
+          {
+            kind: 'PASS',
+            toSide: atkSide,
+            toIdx: wingerIdx,
+            fixedTargetX: cornerX,
+            fixedTargetY: cornerY,
+            prepTargetX: cornerX,
+            prepTargetY: cornerY,
+            holdAfter: 0.45,
+            onArrive: () => {
+              sim.banner = {
+                text: `🛡️ Cruzamento travado! 🚩 Escanteio — ${isHomeEv ? homeName : awayName}`,
+                bg: 'rgba(10, 15, 28, 0.88)',
+                fg: '#34d399',
+                border: '#34d399',
+                timer: 1.8,
+              }
+            },
+          },
+          ...cornerDeliverySteps,
+        ]
+      } else {
+        // Origem 3: Cruzamento na área -> Cabeçada do centroavante -> Goleiro desvia p/ escanteio!
+        sim.script = [
+          ...buildRecoveryPrefix(),
+          {
+            kind: 'PASS',
+            toSide: atkSide,
+            toIdx: wingerIdx,
+            prepTargetX: isHomeEv ? 78 : 22,
+            prepTargetY: wingerY,
+            holdAfter: 0.2,
+          },
+          {
+            kind: 'PASS',
+            toSide: atkSide,
+            toIdx: 9,
+            prepTargetX: isHomeEv ? 85 : 15,
+            prepTargetY: 50,
+            holdAfter: 0.14,
+          },
+          {
+            kind: 'SHOT',
+            toSide: defSide,
+            toIdx: 0,
+            fixedTargetX: isHomeEv ? 94.5 : 5.5,
+            fixedTargetY: cornerY < 50 ? 45 : 55,
+            holdAfter: 0.1,
+            onArrive: () => {
+              sim.banner = {
+                text: `🧤 Defesaça na cabeçada! Bola sai p/ escanteio`,
+                bg: 'rgba(10, 15, 28, 0.9)',
+                fg: '#38bdf8',
+                border: '#38bdf8',
+                timer: 1.5,
+              }
+            },
+          },
+          {
+            kind: 'PASS',
+            toSide: atkSide,
+            toIdx: wingerIdx,
+            fixedTargetX: cornerX,
+            fixedTargetY: cornerY,
+            prepTargetX: cornerX,
+            prepTargetY: cornerY,
+            holdAfter: 0.45,
+            onArrive: () => {
+              sim.banner = {
+                text: `🚩 Escanteio — ${isHomeEv ? homeName : awayName}`,
+                bg: 'rgba(10, 15, 28, 0.88)',
+                fg: '#34d399',
+                border: '#34d399',
+                timer: 1.6,
+              }
+            },
+          },
+          ...cornerDeliverySteps,
+        ]
+      }
+
       sim.ball.holdTimer = Math.min(sim.ball.holdTimer, 0.15)
       return
     }

@@ -151,9 +151,9 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
           const firstName = parts[0] || fullName
           const lastName = parts.slice(1).join(' ') || parts[0]
           const customPlayerId = crypto.randomUUID()
-          const ovr = Math.max(58, Math.min(84, Number(cp.overall) || 72))
-          const pot = Math.max(ovr + 8, 94)
-          const age = Math.max(16, Math.min(38, Number(cp.age) || 18))
+          const ovr = 65
+          const pot = 99
+          const age = Math.max(16, Math.min(20, Number(cp.age) || 17))
           const pos = ['GK', 'CB', 'RB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'].includes(cp.position)
             ? cp.position
             : 'ST'

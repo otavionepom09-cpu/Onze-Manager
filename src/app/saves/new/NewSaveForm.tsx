@@ -393,10 +393,9 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [createMyPlayer, setCreateMyPlayer] = useState(false)
   const [myPlayerName, setMyPlayerName] = useState('')
   const [myPlayerPos, setMyPlayerPos] = useState('ST')
-  const [myPlayerAge, setMyPlayerAge] = useState('18')
+  const [myPlayerAge, setMyPlayerAge] = useState('17')
   const [myPlayerFoot, setMyPlayerFoot] = useState<'RIGHT' | 'LEFT' | 'BOTH'>('RIGHT')
   const [myPlayerHeight, setMyPlayerHeight] = useState('178')
-  const [myPlayerOvr, setMyPlayerOvr] = useState('72')
   const [myPlayerCountryId, setMyPlayerCountryId] = useState(defaultBrazil)
 
   const selectedCountry = countries.find((c) => c.id === selectedCountryId) || null
@@ -589,10 +588,11 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
         JSON.stringify({
           fullName: myPlayerName.trim(),
           position: myPlayerPos,
-          age: Math.max(16, Math.min(38, Number(myPlayerAge) || 18)),
+          age: Math.max(16, Math.min(20, Number(myPlayerAge) || 17)),
           preferredFoot: myPlayerFoot,
           heightCm: Math.max(158, Math.min(208, Number(myPlayerHeight) || 178)),
-          overall: Math.max(58, Math.min(84, Number(myPlayerOvr) || 72)),
+          overall: 65,
+          potential: 99,
           countryId: myPlayerCountryId || defaultBrazil,
         })
       )
@@ -1332,7 +1332,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                   >
                     <div className="font-semibold text-sm text-amber-300">Criar Meu Jogador no Elenco ⭐</div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Crie seu próprio atleta (Potencial 94) direto no {selectedClub?.name || 'clube escolhido'}!
+                      Joia de 16–20 anos começando em <strong>65 OVR</strong> com <strong>Potencial 99</strong> direto no {selectedClub?.name || 'clube escolhido'}!
                     </p>
                   </button>
                 </div>
@@ -1369,26 +1369,22 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="myPlayerAge" className="text-xs">Idade (16 a 38)</Label>
+                      <Label htmlFor="myPlayerAge" className="text-xs">Idade (16 a 20 anos)</Label>
                       <Input
                         id="myPlayerAge"
                         type="number"
                         min={16}
-                        max={38}
+                        max={20}
                         value={myPlayerAge}
                         onChange={(e) => setMyPlayerAge(e.target.value)}
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="myPlayerOvr" className="text-xs">Overall inicial (58 a 84)</Label>
-                      <Input
-                        id="myPlayerOvr"
-                        type="number"
-                        min={58}
-                        max={84}
-                        value={myPlayerOvr}
-                        onChange={(e) => setMyPlayerOvr(e.target.value)}
-                      />
+                      <Label className="text-xs">Overall Inicial / Potencial</Label>
+                      <div className="flex h-10 items-center justify-between rounded-md border border-amber-400/40 bg-amber-500/10 px-3 text-xs font-bold">
+                        <span className="text-foreground">65 OVR</span>
+                        <span className="text-amber-300">POT 99 ⭐</span>
+                      </div>
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="myPlayerFoot" className="text-xs">Pé dominante</Label>
@@ -1450,7 +1446,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                 <div className="p-3.5 rounded-xl border border-amber-400/40 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div>
                     <span className="font-black text-amber-300 uppercase">⭐ Seu Jogador Criado no Elenco:</span>{' '}
-                    <strong className="text-white">{myPlayerName.trim()}</strong> ({myPlayerPos} • {myPlayerAge} anos • OVR {myPlayerOvr} • POT 94)
+                    <strong className="text-white">{myPlayerName.trim()}</strong> ({myPlayerPos} • {myPlayerAge} anos • OVR 65 • POT 99)
                   </div>
                   <Badge variant="outline" className="border-amber-400/50 text-amber-200">
                     Exclusivo desta Carreira

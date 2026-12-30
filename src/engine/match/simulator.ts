@@ -161,6 +161,68 @@ function getTacticalModifiers(tactics?: TeamTactics | null) {
   return { attackMod, defenseMod, possessionMod, foulMod }
 }
 
+/**
+ * Calcula o choque tático real entre ataque e defesa (Pedra-Papel-Tesoura tático):
+ *  - Contra-ataque / Direto pune severamente times Muito Ofensivos / Linha Alta / Posse!
+ *  - Pressão Alta / Gegenpress pune saída de bola de times de Posse!
+ *  - Jogo pelas Pontas quebra retrancas (Defensiva / Linha Baixa)!
+ *  - Posse sufoca times passivos (Pressão Baixa)!
+ */
+function getTacticalMatchupBonus(
+  atk?: TeamTactics | null,
+  def?: TeamTactics | null
+): { onTargetBonus: number; goalBonus: number; isCounterPunish: boolean } {
+  let onTargetBonus = 0
+  let goalBonus = 0
+  let isCounterPunish = false
+
+  const atkStyle = atk?.play_style || 'BALANCED'
+  const defStyle = def?.play_style || 'BALANCED'
+  const defMent = def?.mentality || 'BALANCED'
+  const defLine = def?.defensive_line || 'NORMAL'
+  const atkPress = atk?.pressing || 'MEDIUM'
+  const defPress = def?.pressing || 'MEDIUM'
+  const atkMent = atk?.mentality || 'BALANCED'
+
+  // 1. Contra-ataque / Direto punindo time adiantado ou muito ofensivo
+  if (
+    (atkStyle === 'COUNTER' || atkStyle === 'DIRECT') &&
+    (defMent === 'ATTACKING' || defMent === 'VERY_ATTACKING' || defLine === 'HIGH' || defStyle === 'POSSESSION')
+  ) {
+    onTargetBonus += 0.08
+    goalBonus += defMent === 'VERY_ATTACKING' || defLine === 'HIGH' ? 0.12 : 0.08
+    isCounterPunish = true
+  }
+
+  // 2. Gegenpress / Pressão Alta roubando bola na saída de time de Posse
+  if ((atkPress === 'GEGENPRESS' || atkPress === 'HIGH') && defStyle === 'POSSESSION') {
+    onTargetBonus += 0.05
+    goalBonus += 0.07
+  }
+
+  // 3. Jogo pelas Pontas furando retranca fechada
+  if (atkStyle === 'WING_PLAY' && (defMent === 'DEFENSIVE' || defMent === 'VERY_DEFENSIVE' || defLine === 'DEEP')) {
+    onTargetBonus += 0.06
+    goalBonus += 0.08
+  }
+
+  // 4. Posse de bola envolvendo time que marca baixo demais sem contra-ataque
+  if (atkStyle === 'POSSESSION' && defPress === 'LOW' && defStyle !== 'COUNTER') {
+    onTargetBonus += 0.05
+    goalBonus += 0.06
+  }
+
+  // 5. Time muito ofensivo cria mais volume, mas retranca bem fechada contra ataque central segura mais
+  if (atkMent === 'VERY_ATTACKING') {
+    onTargetBonus += 0.04
+    goalBonus += 0.04
+  } else if (atkMent === 'VERY_DEFENSIVE' && atkStyle !== 'COUNTER') {
+    goalBonus -= 0.06
+  }
+
+  return { onTargetBonus, goalBonus, isCounterPunish }
+}
+
 function pickPlayer(players: Player[], preferredPositions: string[]): Player | undefined {
   if (!players.length) return undefined
   const pool = players.filter((p) => preferredPositions.includes(p.position))
@@ -242,9 +304,17 @@ export function simulateMatch(homeTeam: Team, awayTeam: Team): MatchResult {
   const events: MatchEvent[] = []
   const weatherPacePenalty = weather === 'RAIN' || weather === 'HOT' ? -0.02 : 0
 
+  const openGameBoost =
+    homeTeam.tactics?.mentality === 'ATTACKING' ||
+    homeTeam.tactics?.mentality === 'VERY_ATTACKING' ||
+    awayTeam.tactics?.mentality === 'ATTACKING' ||
+    awayTeam.tactics?.mentality === 'VERY_ATTACKING'
+      ? 0.04
+      : 0
+
   for (let min = 1; min <= 90; min++) {
     const roll = Math.random()
-    if (roll > 0.24) continue
+    if (roll > 0.33 + openGameBoost) continue
 
     const isHomeAction = Math.random() < homePossession / 100
     const atkTeam = isHomeAction ? homeTeam : awayTeam
@@ -252,17 +322,24 @@ export function simulateMatch(homeTeam: Team, awayTeam: Team): MatchResult {
     const atkStats = isHomeAction ? homeStats : awayStats
     const defStats = isHomeAction ? awayStats : homeStats
     const teamDiff = isHomeAction ? diff : -diff
+    const matchup = getTacticalMatchupBonus(atkTeam.tactics, defTeam.tactics)
 
     const actionRoll = Math.random()
 
     // Finalização / Chance
-    if (actionRoll < 0.52) {
+    if (actionRoll < 0.58) {
       atkStats.shots += 1
-      const onTargetChance = Math.max(0.22, Math.min(0.62, 0.38 + teamDiff / 140 + weatherPacePenalty))
+      const onTargetChance = Math.max(
+        0.26,
+        Math.min(0.68, 0.44 + teamDiff / 135 + weatherPacePenalty + matchup.onTargetBonus)
+      )
 
       if (Math.random() < onTargetChance) {
         atkStats.shotsOnTarget += 1
-        const goalChance = Math.max(0.14, Math.min(0.45, 0.25 + teamDiff / 160))
+        const goalChance = Math.max(
+          0.18,
+          Math.min(0.54, 0.32 + teamDiff / 150 + matchup.goalBonus)
+        )
 
         if (Math.random() < goalChance) {
           // Pequena chance de gol anulado por impedimento
@@ -569,8 +646,49 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
   let momentum = Math.max(-100, Math.min(100, Math.round(prev.momentum * 0.8 + (ballZone - 50) * 0.6)))
 
   const weatherPenalty = prev.weather === 'RAIN' || prev.weather === 'HOT' ? -0.02 : 0
+  const openGameBoost =
+    prev.homeTeam.tactics?.mentality === 'ATTACKING' ||
+    prev.homeTeam.tactics?.mentality === 'VERY_ATTACKING' ||
+    prev.awayTeam.tactics?.mentality === 'ATTACKING' ||
+    prev.awayTeam.tactics?.mentality === 'VERY_ATTACKING'
+      ? 0.04
+      : 0
 
-  if (Math.random() < 0.25) {
+  // Leitura tática dinâmica durante a partida (60' e 74'): quem está perdendo abre linhas; quem vence fora fecha para contra-atacar!
+  let nextHomeTactics = prev.homeTeam.tactics
+  let nextAwayTactics = prev.awayTeam.tactics
+  if (nextMin === 60 || nextMin === 74) {
+    if (homeScore < awayScore && nextHomeTactics?.mentality !== 'VERY_ATTACKING') {
+      nextHomeTactics = { ...(nextHomeTactics || {}), mentality: 'ATTACKING', defensive_line: 'HIGH' }
+      events.push({
+        minute: nextMin,
+        type: 'CHANCE',
+        team_id: prev.homeTeam.id,
+        player_id: 'tactics',
+        description: `📋 Leitura tática: ${prev.homeTeam.name} adianta as linhas em busca do gol (cuidado com contra-ataques!).`,
+      })
+    } else if (awayScore < homeScore && nextAwayTactics?.mentality !== 'VERY_ATTACKING') {
+      nextAwayTactics = { ...(nextAwayTactics || {}), mentality: 'ATTACKING', defensive_line: 'HIGH' }
+      events.push({
+        minute: nextMin,
+        type: 'CHANCE',
+        team_id: prev.awayTeam.id,
+        player_id: 'tactics',
+        description: `📋 Leitura tática: ${prev.awayTeam.name} vai para cima buscar o resultado — espaço aberto para contra-ataques!`,
+      })
+    } else if (nextMin === 74 && awayScore > homeScore) {
+      nextAwayTactics = { ...(nextAwayTactics || {}), mentality: 'DEFENSIVE', play_style: 'COUNTER', defensive_line: 'DEEP' }
+      events.push({
+        minute: nextMin,
+        type: 'CHANCE',
+        team_id: prev.awayTeam.id,
+        player_id: 'tactics',
+        description: `📋 Leitura tática: ${prev.awayTeam.name} fecha a casinha e aposta no contra-ataque rápido!`,
+      })
+    }
+  }
+
+  if (Math.random() < 0.33 + openGameBoost) {
     const isHomeAction = Math.random() < homePoss / 100
     const atkTeam = isHomeAction ? prev.homeTeam : prev.awayTeam
     const defTeam = isHomeAction ? prev.awayTeam : prev.homeTeam
@@ -579,19 +697,31 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
     const atkStats = isHomeAction ? homeStats : awayStats
     const defStats = isHomeAction ? awayStats : homeStats
     const teamDiff = isHomeAction ? diff : -diff
+    const matchup = getTacticalMatchupBonus(
+      isHomeAction ? nextHomeTactics : nextAwayTactics,
+      isHomeAction ? nextAwayTactics : nextHomeTactics
+    )
 
     const actionRoll = Math.random()
 
-    if (actionRoll < 0.52) {
+    if (actionRoll < 0.58) {
       ballZone = isHomeAction ? 86 : 14
       atkStats.shots += 1
-      const shotXG = Number((0.06 + Math.random() * 0.24 + Math.max(0, teamDiff / 300)).toFixed(2))
+      const shotXG = Number(
+        (0.08 + Math.random() * 0.28 + Math.max(0, teamDiff / 260) + Math.max(0, matchup.goalBonus)).toFixed(2)
+      )
       atkStats.xg = Number(((atkStats.xg || 0) + shotXG).toFixed(2))
 
-      const onTargetChance = Math.max(0.22, Math.min(0.62, 0.38 + teamDiff / 140 + weatherPenalty))
+      const onTargetChance = Math.max(
+        0.26,
+        Math.min(0.68, 0.44 + teamDiff / 135 + weatherPenalty + matchup.onTargetBonus)
+      )
       if (Math.random() < onTargetChance) {
         atkStats.shotsOnTarget += 1
-        const goalChance = Math.max(0.14, Math.min(0.44, 0.24 + teamDiff / 160))
+        const goalChance = Math.max(
+          0.18,
+          Math.min(0.54, 0.32 + teamDiff / 150 + matchup.goalBonus)
+        )
 
         if (Math.random() < goalChance) {
           if (Math.random() < 0.06) {
@@ -631,6 +761,9 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
               }
             }
 
+            const counterPrefix = matchup.isCounterPunish
+              ? '⚡ CONTRA-ATAQUE FULMINANTE! Defesa adiantada pega no contrapé — '
+              : ''
             events.push({
               minute: nextMin,
               type: 'GOAL',
@@ -640,8 +773,8 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
               assist_player_id: assister?.id,
               assist_player_name: assister ? `${assister.first_name} ${assister.last_name}` : undefined,
               description: assister
-                ? `GOL! ${scorer?.first_name} ${scorer?.last_name} (assistência de ${assister.last_name})`
-                : `GOL! ${scorer?.first_name} ${scorer?.last_name}`,
+                ? `${counterPrefix}GOL! ${scorer?.first_name} ${scorer?.last_name} (assistência de ${assister.last_name})`
+                : `${counterPrefix}GOL! ${scorer?.first_name} ${scorer?.last_name}`,
             })
           }
         } else {
@@ -739,8 +872,8 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
   return {
     ...prev,
     minute: nextMin,
-    homeTeam: { ...prev.homeTeam, players: homePlayers },
-    awayTeam: { ...prev.awayTeam, players: awayPlayers },
+    homeTeam: { ...prev.homeTeam, players: homePlayers, tactics: nextHomeTactics },
+    awayTeam: { ...prev.awayTeam, players: awayPlayers, tactics: nextAwayTactics },
     homeScore,
     awayScore,
     homeStats,

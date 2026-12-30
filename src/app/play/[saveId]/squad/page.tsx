@@ -32,7 +32,7 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
   const userCountryCode = unwrapOne(userClubObj?.countries)?.code
   const userCurrency = getClubCurrency(userCountryCode)
 
-  const [{ data: squad }, { data: loanedOut }] = await Promise.all([
+  const [{ data: squad }, { data: loanedOut }, { data: tactics }] = await Promise.all([
     supabase
       .from('save_players')
       .select(`
@@ -54,17 +54,40 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
       .select('player_id, current_overall, loaned_out_date, clubs!club_id(name), players(first_name, last_name, position, age)')
       .eq('save_id', saveId)
       .eq('loaned_out_from_club_id', userClubId),
+    supabase
+      .from('save_tactics')
+      .select('formation, lineup_slots')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .maybeSingle(),
   ])
+
+  // Sincroniza o status de cada jogador com os 11 titulares definidos em Táticas (fonte única da verdade)
+  const lineupSlots = (tactics?.lineup_slots as Record<string, string> | null) || {}
+  const tacticsStarterIds = new Set(Object.values(lineupSlots).filter(Boolean))
+  const hasTacticsStarters = tacticsStarterIds.size === 11
+
+  const syncedSquad = (squad || []).map((p: any) => {
+    if (!hasTacticsStarters) return p
+    if (tacticsStarterIds.has(p.player_id)) {
+      return { ...p, squad_status: 'STARTING' }
+    }
+    return {
+      ...p,
+      squad_status: p.squad_status === 'STARTING' ? 'BENCH' : p.squad_status,
+    }
+  })
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6">
       <SquadManager
-        initialPlayers={(squad || []) as any}
+        initialPlayers={syncedSquad as any}
         loanedOutPlayers={(loanedOut || []) as any}
         saveId={saveId}
         clubName={userClubName}
         clubShortName={userClubShort}
         currency={userCurrency}
+        formation={tactics?.formation || '4-3-3'}
       />
     </main>
   )

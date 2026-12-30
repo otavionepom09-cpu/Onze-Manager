@@ -1,9 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ArrowLeftRight, Eye, FileSignature, HeartPulse, MessageSquare, Save, Send, Shirt } from 'lucide-react'
+import { ArrowLeftRight, Eye, FileSignature, HeartPulse, MessageSquare, Send, Shield, Shirt } from 'lucide-react'
 import { ClubKit } from '@/components/domain/ClubKit'
 import {
   loanOutPlayerAction,
@@ -20,7 +20,6 @@ import {
   recallLoanedPlayerAction,
   renewPlayerContract,
   talkToPlayer,
-  updateSquadStatus,
 } from './actions'
 import {
   ATTRIBUTE_GROUPS,
@@ -98,6 +97,7 @@ export function SquadManager({
   clubName = 'Seu Clube',
   clubShortName = null,
   currency = 'EUR',
+  formation = '4-3-3',
 }: {
   initialPlayers: Player[]
   loanedOutPlayers?: any[]
@@ -105,6 +105,7 @@ export function SquadManager({
   clubName?: string
   clubShortName?: string | null
   currency?: CurrencyCode
+  formation?: string
 }) {
   const { locale } = useLocale()
   const toast = useToast()
@@ -114,7 +115,6 @@ export function SquadManager({
   const [sectorFilter, setSectorFilter] = useState<PositionSector>('ALL')
   const [sortBy, setSortBy] = useState<'POSITION' | 'OVERALL' | 'AGE' | 'STATUS'>('POSITION')
   const [loanedOut, setLoanedOut] = useState(loanedOutPlayers)
-  const [isSaving, setIsSaving] = useState(false)
   const [renewingId, setRenewingId] = useState<string | null>(null)
   const [talking, setTalking] = useState(false)
   const [talkReply, setTalkReply] = useState<string | null>(null)
@@ -195,24 +195,6 @@ export function SquadManager({
     else toast.success(`Contrato renovado até ${res.until}! Moral do atleta subiu para 100%.`, 'Contrato renovado')
   }
 
-  const handleStatusChange = (playerId: string, newStatus: string) => {
-    setPlayers((prev) =>
-      prev.map((p) => (p.player_id === playerId ? { ...p, squad_status: newStatus as any } : p))
-    )
-  }
-
-  const handleSave = async () => {
-    setIsSaving(true)
-    const updates = players.map((p) => ({
-      player_id: p.player_id,
-      status: p.squad_status,
-    }))
-    const res = await updateSquadStatus(saveId, updates)
-    setIsSaving(false)
-    if (res?.error) toast.error(res.error, 'Erro ao salvar escalação')
-    else toast.success('Escalação salva e sincronizada com o elenco!', 'Elenco salvo')
-  }
-
   const startingCount = players.filter((p) => p.squad_status === 'STARTING').length
   const benchCount = players.filter((p) => p.squad_status === 'BENCH').length
 
@@ -244,7 +226,7 @@ export function SquadManager({
         <div>
           <h2 className="text-3xl font-extrabold tracking-tight">Elenco</h2>
           <p className="text-muted-foreground mt-1">
-            Gerencie titulares ({startingCount}/11), banco ({benchCount}/7) e consulte os atributos 1–20.
+            Sincronizado com Táticas ({formation}) • {startingCount} titulares, {benchCount} no banco e {players.length} atletas no plantel.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -268,15 +250,16 @@ export function SquadManager({
             <ArrowLeftRight className="h-4 w-4 text-primary" />
             Comparar Atletas
           </Button>
-          <Button
-            onClick={handleSave}
-            disabled={isSaving || startingCount !== 11}
-            size="lg"
-            className="gap-2 font-bold shadow-lg shadow-primary/20"
-          >
-            <Save className="h-5 w-5" />
-            {isSaving ? 'Salvando...' : 'Salvar Escalação'}
-          </Button>
+          <Link href={`/play/${saveId}/tactics`}>
+            <Button
+              type="button"
+              size="lg"
+              className="gap-2 font-bold shadow-lg shadow-primary/20"
+            >
+              <Shield className="h-4 w-4" />
+              Escalar em Táticas ({formation})
+            </Button>
+          </Link>
         </div>
       </div>
 
@@ -355,12 +338,6 @@ export function SquadManager({
         )
       })()}
 
-      {startingCount !== 11 && (
-        <div className="bg-destructive/15 text-destructive text-sm p-4 rounded-md border border-destructive/20 font-medium">
-          Atenção: Você precisa de exatamente 11 titulares selecionados. (Atual: {startingCount})
-        </div>
-      )}
-
       <Card className="bg-card/40 backdrop-blur-md border-white/5 shadow-xl">
         <CardHeader className="border-b border-white/5 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <CardTitle>Jogadores do Clube ({players.length})</CardTitle>
@@ -403,7 +380,6 @@ export function SquadManager({
                   <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[70px]">Idade</th>
                   <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Cond.</th>
                   <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[90px]">Overall</th>
-                  <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground w-[180px]">Função</th>
                   <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground w-[70px]">Ficha</th>
                 </tr>
               </thead>
@@ -476,21 +452,6 @@ export function SquadManager({
                         <span className="font-bold text-primary text-lg">
                           {player.current_overall || player.players.overall}
                         </span>
-                      </td>
-                      <td className="p-4 align-middle text-right">
-                        <Select
-                          value={player.squad_status}
-                          onValueChange={(val: any) => handleStatusChange(player.player_id, val || 'RESERVE')}
-                        >
-                          <SelectTrigger className="w-full h-8 bg-background/50">
-                            <SelectValue placeholder="Status" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="STARTING">Titular (11)</SelectItem>
-                            <SelectItem value="BENCH">Banco (7)</SelectItem>
-                            <SelectItem value="RESERVE">Reserva</SelectItem>
-                          </SelectContent>
-                        </Select>
                       </td>
                       <td className="p-4 align-middle text-right">
                         <Button

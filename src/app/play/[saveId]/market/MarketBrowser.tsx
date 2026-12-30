@@ -413,17 +413,22 @@ export function MarketBrowser({
     setNegBusy(false)
     if (res?.error) {
       setNegResult({ status: 'ERROR', message: res.error })
+      setChatLog((prev) => [...prev, { sender: 'DIRECTOR', text: res.error as string }])
+      toast.error(res.error as string, dealType === 'PRE_CONTRACT' ? 'Clube atual reagiu!' : 'Negociação')
     } else {
+      const successMsg =
+        dealType === 'LOAN_WITH_OPTION'
+          ? `Empréstimo com Opção de Compra fechado! ${res.playerName} reforça o elenco com cláusula de compra fixada.`
+          : dealType === 'LOAN'
+          ? `Empréstimo fechado! ${res.playerName} chegou ao elenco.`
+          : (res as any).note || `Pré-contrato assinado! ${res.playerName} reforça seu elenco sem taxa de transferência (€ 0).`
       setNegResult({
         status: 'ACCEPTED',
         finalPriceEur: res.fee || 0,
-        message:
-          dealType === 'LOAN_WITH_OPTION'
-            ? `Empréstimo com Opção de Compra fechado! ${res.playerName} reforça o elenco com cláusula de compra fixada.`
-            : dealType === 'LOAN'
-            ? `Empréstimo fechado! ${res.playerName} chegou ao elenco.`
-            : `Pré-contrato assinado! ${res.playerName} reforça seu elenco sem taxa de transferência (€ 0).`,
+        message: successMsg,
       })
+      setChatLog((prev) => [...prev, { sender: 'DIRECTOR', text: successMsg }])
+      toast.success(successMsg, dealType === 'PRE_CONTRACT' ? 'Lei Bosman concluída!' : 'Acordo fechado')
       router.refresh()
     }
   }

@@ -431,20 +431,30 @@ export async function acquirePlayerDealAction(
     }
 
     // LEI BOSMAN (FIFA): Pré-contrato GRATUITO (€ 0) direto com o jogador nos últimos 6 meses de contrato!
+    // Ao receber a investida, o clube atual faz automaticamente uma contraproposta de renovação —
+    // o jogador decide entre aceitar a renovação ou fechar com você (maioria das vezes fecha com você!).
     if (dealType === 'PRE_CONTRACT') {
-      const { data: sp } = await supabase
-        .from('save_players')
-        .select('player_id, club_id, players(first_name, last_name, contract_until), clubs!club_id(name)')
-        .eq('save_id', save.id)
-        .eq('player_id', parsed.data.playerId)
-        .maybeSingle()
+      const [{ data: sp }, { data: myClubMeta }] = await Promise.all([
+        supabase
+          .from('save_players')
+          .select('player_id, club_id, current_overall, players(first_name, last_name, overall, contract_until), clubs!club_id(name, reputation)')
+          .eq('save_id', save.id)
+          .eq('player_id', parsed.data.playerId)
+          .maybeSingle(),
+        supabase
+          .from('clubs')
+          .select('name, reputation')
+          .eq('id', mgr.club_id)
+          .maybeSingle(),
+      ])
 
       if (!sp) return { error: 'Jogador não encontrado nesta carreira.' }
       if (sp.club_id === mgr.club_id) return { error: 'Este jogador já pertence ao seu elenco.' }
 
       const pInfo: any = Array.isArray(sp.players) ? sp.players[0] : sp.players
       const oldClub: any = Array.isArray(sp.clubs) ? sp.clubs[0] : sp.clubs
-      const myClub: any = Array.isArray(mgr.clubs) ? mgr.clubs[0] : mgr.clubs
+      const myClubName = myClubMeta?.name || 'seu clube'
+      const oldClubName = oldClub?.name || 'clube atual'
       const contractUntil: string | null = pInfo?.contract_until || null
       const sixMonthsLimit = addDaysISO(save.current_date || '2026-01-01', 183)
 
@@ -457,6 +467,36 @@ export async function acquirePlayerDealAction(
       }
 
       const playerName = `${pInfo?.first_name || ''} ${pInfo?.last_name || ''}`.trim()
+      const myRep = Number(myClubMeta?.reputation || 70)
+      const oldRep = Number(oldClub?.reputation || 70)
+      const ovr = Number(sp.current_overall || pInfo?.overall || 75)
+
+      // Clube atual reage oferecendo renovação; na maioria das vezes (72%–92%) o jogador escolhe seu projeto!
+      const repDelta = (myRep - oldRep) * 0.008
+      const starPenalty = ovr >= 84 && oldRep >= myRep ? -0.1 : 0
+      const userWinChance = Math.max(0.62, Math.min(0.92, 0.78 + repDelta + starPenalty))
+
+      if (Math.random() > userWinChance) {
+        const renewedUntilYear = (save.current_season || 2026) + 3
+        await Promise.all([
+          supabase
+            .from('save_players')
+            .update({ morale: 92 })
+            .eq('save_id', save.id)
+            .eq('player_id', parsed.data.playerId),
+          supabase.from('save_news_events').insert({
+            save_id: save.id,
+            event_date: save.current_date,
+            category: 'TRANSFER',
+            title: `Renovação de última hora: ${oldClubName} segura ${playerName}!`,
+            body: `Ao saber da investida de pré-contrato do ${myClubName} pela Lei Bosman, a diretoria do ${oldClubName} agiu rápido e apresentou uma proposta de renovação até ${renewedUntilYear}. ${playerName} decidiu permanecer no clube atual.`,
+          }),
+        ])
+        revalidatePath(`/play/${save.id}`, 'layout')
+        return {
+          error: `Ao saber da sua proposta, o ${oldClubName} correu e ofereceu renovação de contrato! ${playerName} ponderou as duas ofertas e decidiu renovar com o ${oldClubName} até ${renewedUntilYear}.`,
+        }
+      }
 
       await Promise.all([
         supabase
@@ -470,19 +510,24 @@ export async function acquirePlayerDealAction(
           entry_date: save.current_date,
           category: 'TRANSFERS',
           amount: 0,
-          description: `Pré-contrato gratuito (Lei Bosman): ${playerName} (ex-${oldClub?.name || 'Clube'}) — Taxa € 0`,
+          description: `Pré-contrato gratuito (Lei Bosman): ${playerName} (ex-${oldClubName}) — Taxa € 0`,
         }),
         supabase.from('save_news_events').insert({
           save_id: save.id,
           event_date: save.current_date,
           category: 'TRANSFER',
-          title: `Lei Bosman: ${playerName} assina de graça com o ${myClub?.name || 'seu clube'}!`,
-          body: `Nos últimos 6 meses de contrato com o ${oldClub?.name || 'clube anterior'} (vínculo até ${formatDateBR(contractUntil)}), ${playerName} aceitou a proposta direta de pré-contrato e chega sem custos de transferência (€ 0)!`,
+          title: `Lei Bosman: ${playerName} recusa renovação do ${oldClubName} e assina de graça com o ${myClubName}!`,
+          body: `Mesmo após o ${oldClubName} apresentar uma proposta de renovação de última hora para segurá-lo, ${playerName} escolheu o projeto do ${myClubName} e assinou pré-contrato gratuito (€ 0)!`,
         }),
       ])
 
       revalidatePath(`/play/${save.id}`, 'layout')
-      return { success: true, playerName, fee: 0 }
+      return {
+        success: true,
+        playerName,
+        fee: 0,
+        note: `O ${oldClubName} ainda tentou segurá-lo com uma oferta de renovação, mas ${playerName} recusou e escolheu assinar de graça (€ 0) com o ${myClubName}!`,
+      }
     }
 
     // Empréstimo continua usando a RPC padrão

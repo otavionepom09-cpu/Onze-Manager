@@ -25,8 +25,80 @@ export interface NationalTournament {
   gender: GenderCategory
   confederation: 'WORLD' | Confederation
   reputation: number
+  baseYear: number      // Ex: 2026 para Copa do Mundo (2026, 2030, 2034...)
+  intervalYears: number // Ex: 4 (quadrienal) ou 2 (bienal)
+  startMM: number
+  startDD: number
+  endMM: number
+  endDD: number
   rounds: ('Oitavas de Final' | 'Quartas de Final' | 'Semifinal' | 'Grande Final')[]
   description: string
+}
+
+export interface TournamentScheduleStatus {
+  canPlayNow: boolean
+  isEditionYear: boolean
+  nextEditionYear: number
+  nextStartFormatted: string
+  periodLabel: string
+  statusText: string
+}
+
+export function getTournamentScheduleStatus(
+  t: NationalTournament,
+  currentDateISO = '2026-01-01',
+  alreadyPlayedInYear = false
+): TournamentScheduleStatus {
+  const [yStr, mStr, dStr] = currentDateISO.split('-')
+  const year = Number(yStr) || 2026
+  const month = Number(mStr) || 1
+  const day = Number(dStr) || 1
+  const currMs = Date.UTC(year, month - 1, day)
+
+  const periodLabel = t.intervalYears === 4 ? 'A cada 4 anos' : `A cada ${t.intervalYears} anos`
+
+  // Encontra o próximo ano oficial >= year
+  let nextYear = t.baseYear
+  while (nextYear < year) nextYear += t.intervalYears
+
+  const isEditionYear = nextYear === year
+  const startMs = Date.UTC(nextYear, t.startMM - 1, t.startDD)
+  const endMs = Date.UTC(nextYear, t.endMM - 1, t.endDD)
+
+  const fmt = (y: number, m: number, d: number) =>
+    `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`
+
+  if (isEditionYear && !alreadyPlayedInYear && currMs >= startMs && currMs <= endMs) {
+    return {
+      canPlayNow: true,
+      isEditionYear: true,
+      nextEditionYear: nextYear,
+      nextStartFormatted: fmt(nextYear, t.startMM, t.startDD),
+      periodLabel,
+      statusText: `Aberto agora (${fmt(nextYear, t.startMM, t.startDD)} – ${fmt(nextYear, t.endMM, t.endDD)})`,
+    }
+  }
+
+  // Se já passou da data final deste ano ou já foi disputado este ano, aponta para a próxima edição
+  const upcomingYear =
+    !isEditionYear || alreadyPlayedInYear || currMs > endMs
+      ? isEditionYear
+        ? nextYear + t.intervalYears
+        : nextYear
+      : nextYear
+
+  const upcomingFormatted = fmt(upcomingYear, t.startMM, t.startDD)
+
+  return {
+    canPlayNow: false,
+    isEditionYear: upcomingYear === year,
+    nextEditionYear: upcomingYear,
+    nextStartFormatted: upcomingFormatted,
+    periodLabel,
+    statusText: alreadyPlayedInYear
+      ? `Edição ${year} concluída • Próxima em ${upcomingFormatted}`
+      : `Próxima edição: ${upcomingFormatted}`,
+  }
 }
 
 export interface NationalStarPlayer {
@@ -151,8 +223,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'WORLD',
     reputation: 100,
+    baseYear: 2026,
+    intervalYears: 4,
+    startMM: 6,
+    startDD: 11,
+    endMM: 7,
+    endDD: 19,
     rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Edição 2026 nos EUA, México e Canadá — 48 seleções de todos os continentes.',
+    description: 'De 4 em 4 anos (2026, 2030, 2034...) — Junho/Julho.',
   },
   {
     id: 'fifa-world-cup-women',
@@ -161,8 +239,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'WOMEN',
     confederation: 'WORLD',
     reputation: 100,
+    baseYear: 2027,
+    intervalYears: 4,
+    startMM: 6,
+    startDD: 24,
+    endMM: 7,
+    endDD: 25,
     rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'O maior campeonato mundial do futebol feminino.',
+    description: 'De 4 em 4 anos (2027, 2031, 2035...) — Junho/Julho.',
   },
   {
     id: 'confederations-cup',
@@ -171,8 +255,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'WORLD',
     reputation: 91,
+    baseYear: 2029,
+    intervalYears: 4,
+    startMM: 6,
+    startDD: 14,
+    endMM: 6,
+    endDD: 30,
     rounds: ['Semifinal', 'Grande Final'],
-    description: 'Torneio dos campeões de cada confederação da FIFA.',
+    description: 'De 4 em 4 anos, 1 ano antes da Copa (2029, 2033...) — Junho.',
   },
   {
     id: 'finalissima',
@@ -181,8 +271,30 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'WORLD',
     reputation: 92,
+    baseYear: 2026,
+    intervalYears: 4,
+    startMM: 3,
+    startDD: 20,
+    endMM: 3,
+    endDD: 31,
     rounds: ['Grande Final'],
-    description: 'Final única entre o campeão da Copa América e o campeão da Euro.',
+    description: 'De 4 em 4 anos (2026, 2030, 2034...) — Março.',
+  },
+  {
+    id: 'finalissima-women',
+    slug: 'finalissima-feminina',
+    name: 'Finalíssima Feminina (CONMEBOL × UEFA)',
+    gender: 'WOMEN',
+    confederation: 'WORLD',
+    reputation: 92,
+    baseYear: 2026,
+    intervalYears: 4,
+    startMM: 4,
+    startDD: 1,
+    endMM: 4,
+    endDD: 15,
+    rounds: ['Grande Final'],
+    description: 'De 4 em 4 anos (2026, 2030, 2034...) — Abril.',
   },
 
   // CONMEBOL
@@ -193,8 +305,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'CONMEBOL',
     reputation: 94,
+    baseYear: 2028,
+    intervalYears: 4,
+    startMM: 6,
+    startDD: 15,
+    endMM: 7,
+    endDD: 14,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'O torneio de seleções mais antigo do mundo (CONMEBOL).',
+    description: 'De 4 em 4 anos (2028, 2032, 2036...) — Junho/Julho.',
   },
   {
     id: 'copa-america-women',
@@ -203,8 +321,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'WOMEN',
     confederation: 'CONMEBOL',
     reputation: 92,
+    baseYear: 2026,
+    intervalYears: 4,
+    startMM: 7,
+    startDD: 10,
+    endMM: 8,
+    endDD: 2,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Campeonato sul-americano oficial de seleções femininas.',
+    description: 'De 4 em 4 anos (2026, 2030, 2034...) — Julho.',
   },
 
   // UEFA
@@ -215,8 +339,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'UEFA',
     reputation: 96,
+    baseYear: 2028,
+    intervalYears: 4,
+    startMM: 6,
+    startDD: 14,
+    endMM: 7,
+    endDD: 14,
     rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Campeonato Europeu de Seleções da UEFA.',
+    description: 'De 4 em 4 anos (2028, 2032, 2036...) — Junho/Julho.',
   },
   {
     id: 'uefa-euro-women',
@@ -225,8 +355,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'WOMEN',
     confederation: 'UEFA',
     reputation: 94,
+    baseYear: 2029,
+    intervalYears: 4,
+    startMM: 7,
+    startDD: 2,
+    endMM: 7,
+    endDD: 27,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Campeonato Europeu Feminino de Seleções da UEFA.',
+    description: 'De 4 em 4 anos (2029, 2033, 2037...) — Julho.',
   },
   {
     id: 'uefa-nations-league',
@@ -235,8 +371,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'UEFA',
     reputation: 90,
+    baseYear: 2027,
+    intervalYears: 2,
+    startMM: 6,
+    startDD: 4,
+    endMM: 6,
+    endDD: 15,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Liga das Nações da UEFA entre as potências europeias.',
+    description: 'De 2 em 2 anos (2027, 2029, 2031...) — Junho.',
   },
 
   // CAF — ÁFRICA
@@ -247,8 +389,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'CAF',
     reputation: 89,
+    baseYear: 2027,
+    intervalYears: 2,
+    startMM: 6,
+    startDD: 15,
+    endMM: 7,
+    endDD: 18,
     rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'A grande copa do continente africano (CAF).',
+    description: 'De 2 em 2 anos (2027, 2029, 2031...) — Junho/Julho.',
   },
   {
     id: 'afcon-women',
@@ -257,8 +405,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'WOMEN',
     confederation: 'CAF',
     reputation: 87,
+    baseYear: 2026,
+    intervalYears: 2,
+    startMM: 7,
+    startDD: 5,
+    endMM: 7,
+    endDD: 26,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Campeonato Africano Feminino de Seleções (CAF).',
+    description: 'De 2 em 2 anos (2026, 2028, 2030...) — Julho.',
   },
 
   // CONCACAF
@@ -269,8 +423,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'CONCACAF',
     reputation: 86,
+    baseYear: 2027,
+    intervalYears: 2,
+    startMM: 6,
+    startDD: 14,
+    endMM: 7,
+    endDD: 6,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Campeonato oficial das Américas do Norte, Central e Caribe.',
+    description: 'De 2 em 2 anos (2027, 2029, 2031...) — Junho/Julho.',
   },
   {
     id: 'gold-cup-women',
@@ -279,8 +439,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'WOMEN',
     confederation: 'CONCACAF',
     reputation: 88,
+    baseYear: 2028,
+    intervalYears: 4,
+    startMM: 2,
+    startDD: 20,
+    endMM: 3,
+    endDD: 10,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Torneio oficial feminino da CONCACAF.',
+    description: 'De 4 em 4 anos (2028, 2032...) — Fevereiro/Março.',
   },
 
   // AFC — ÁSIA
@@ -291,8 +457,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'AFC',
     reputation: 88,
+    baseYear: 2027,
+    intervalYears: 4,
+    startMM: 1,
+    startDD: 7,
+    endMM: 2,
+    endDD: 5,
     rounds: ['Oitavas de Final', 'Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Campeonato oficial das seleções asiáticas (AFC).',
+    description: 'De 4 em 4 anos (2027, 2031, 2035...) — Janeiro/Fevereiro.',
   },
   {
     id: 'afc-asian-cup-women',
@@ -301,8 +473,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'WOMEN',
     confederation: 'AFC',
     reputation: 87,
+    baseYear: 2026,
+    intervalYears: 4,
+    startMM: 3,
+    startDD: 1,
+    endMM: 3,
+    endDD: 21,
     rounds: ['Quartas de Final', 'Semifinal', 'Grande Final'],
-    description: 'Campeonato oficial feminino da Confederação Asiática.',
+    description: 'De 4 em 4 anos (2026, 2030, 2034...) — Março.',
   },
 
   // OFC — OCEANIA
@@ -313,8 +491,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'MEN',
     confederation: 'OFC',
     reputation: 78,
+    baseYear: 2028,
+    intervalYears: 4,
+    startMM: 6,
+    startDD: 15,
+    endMM: 6,
+    endDD: 30,
     rounds: ['Semifinal', 'Grande Final'],
-    description: 'Campeonato oficial masculino de seleções da Oceania.',
+    description: 'De 4 em 4 anos (2028, 2032, 2036...) — Junho.',
   },
   {
     id: 'ofc-nations-cup-women',
@@ -323,18 +507,14 @@ export const NATIONAL_TOURNAMENTS: NationalTournament[] = [
     gender: 'WOMEN',
     confederation: 'OFC',
     reputation: 78,
+    baseYear: 2026,
+    intervalYears: 4,
+    startMM: 7,
+    startDD: 10,
+    endMM: 7,
+    endDD: 30,
     rounds: ['Semifinal', 'Grande Final'],
-    description: 'Campeonato oficial feminino de seleções da Oceania.',
-  },
-  {
-    id: 'finalissima-women',
-    slug: 'finalissima-feminina',
-    name: 'Finalíssima Feminina (CONMEBOL × UEFA)',
-    gender: 'WOMEN',
-    confederation: 'WORLD',
-    reputation: 92,
-    rounds: ['Grande Final'],
-    description: 'Duelo único feminino entre a campeã da Copa América e a campeã da Euro.',
+    description: 'De 4 em 4 anos (2026, 2030, 2034...) — Julho.',
   },
 ]
 

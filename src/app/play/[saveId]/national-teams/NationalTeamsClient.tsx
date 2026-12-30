@@ -26,6 +26,7 @@ import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
 import { ChampionCelebrationModal } from '@/components/domain/ChampionCelebrationModal'
 import {
   getRealMenSquadForCountry,
+  getTournamentScheduleStatus,
   getWomenSquadForCountry,
   NATIONAL_TEAMS,
   NATIONAL_TOURNAMENTS,
@@ -66,6 +67,7 @@ export function NationalTeamsClient({
   managerRep,
   clubName,
   clubCountryCode,
+  currentDate = '2026-01-01',
   currentSeason,
   menPoolByCountry,
 }: {
@@ -74,12 +76,14 @@ export function NationalTeamsClient({
   managerRep: number
   clubName: string
   clubCountryCode: string
+  currentDate?: string
   currentSeason: number
   menPoolByCountry: Record<string, NatPlayer[]>
 }) {
   const { locale } = useLocale()
   const toast = useToast()
   const storageKey = `onze_national_job_${saveId}`
+  const playedStorageKey = `onze_national_played_${saveId}`
 
   const [genderFilter, setGenderFilter] = useState<GenderCategory>('MEN')
   const [confedFilter, setConfedFilter] = useState<'ALL' | Confederation>('ALL')
@@ -87,6 +91,7 @@ export function NationalTeamsClient({
   const [onlyEligible, setOnlyEligible] = useState(false)
   const [offerSeed, setOfferSeed] = useState(0)
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null)
+  const [playedEditions, setPlayedEditions] = useState<string[]>([])
   const [calledUpIds, setCalledUpIds] = useState<string[]>([])
   const [injuredId, setInjuredId] = useState<string | null>(null)
   const [injuryReason, setInjuryReason] = useState<string>('')
@@ -111,10 +116,29 @@ export function NationalTeamsClient({
           setActiveJob(parsed)
         }
       }
+      const rawPlayed = localStorage.getItem(playedStorageKey)
+      if (rawPlayed) {
+        const arr = JSON.parse(rawPlayed)
+        if (Array.isArray(arr)) setPlayedEditions(arr)
+      }
     } catch {
       // ignore
     }
-  }, [storageKey])
+  }, [storageKey, playedStorageKey])
+
+  const markEditionPlayed = (tournamentId: string, year: number) => {
+    const key = `${tournamentId}_${year}`
+    setPlayedEditions((prev) => {
+      if (prev.includes(key)) return prev
+      const next = [...prev, key]
+      try {
+        localStorage.setItem(playedStorageKey, JSON.stringify(next))
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }
 
   const teamInfo = useMemo(
     () => (activeJob ? NATIONAL_TEAMS.find((t) => t.code === activeJob.countryCode) || null : null),
@@ -285,6 +309,7 @@ export function NationalTeamsClient({
 
     if (!won) {
       setTournamentEnded('ELIMINATED')
+      markEditionPlayed(activeTournament.id, currentSeason)
       toast.error(
         `Eliminação na ${roundName} diante de ${opp.name} (${row.score}${penalties ? ` · ${penalties}` : ''}).`,
         activeTournament.name
@@ -295,6 +320,7 @@ export function NationalTeamsClient({
     const isFinal = roundIdx >= activeTournament.rounds.length - 1
     if (isFinal) {
       setTournamentEnded('WON')
+      markEditionPlayed(activeTournament.id, currentSeason)
       await recordNationalTitleAction({
         saveId,
         teamName: teamInfo.name,
@@ -782,25 +808,55 @@ export function NationalTeamsClient({
               </Card>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {eligibleTournaments.map((t) => (
-                  <Card key={t.id} className="bg-card/40 border-border hover:border-primary/40 transition-all">
-                    <CardContent className="p-5 flex flex-col justify-between h-full gap-4">
-                      <div className="flex items-start gap-4">
-                        <TrophyIllustration slug={t.slug} name={t.name} className="w-16 h-16 shrink-0" />
-                        <div className="space-y-1">
-                          <Badge variant="outline" className="text-[10px]">
-                            {t.gender === 'WOMEN' ? 'Feminino' : 'Masculino'} • Rep. {t.reputation}
-                          </Badge>
-                          <div className="font-black text-base leading-tight">{t.name}</div>
-                          <p className="text-xs text-muted-foreground">{t.description}</p>
+                {eligibleTournaments.map((t) => {
+                  const alreadyPlayed = playedEditions.includes(`${t.id}_${currentSeason}`)
+                  const sched = getTournamentScheduleStatus(t, currentDate, alreadyPlayed)
+                  return (
+                    <Card
+                      key={t.id}
+                      className={`bg-card/40 border transition-all ${
+                        sched.canPlayNow ? 'border-emerald-500/50 shadow-lg shadow-emerald-500/10' : 'border-border'
+                      }`}
+                    >
+                      <CardContent className="p-5 flex flex-col justify-between h-full gap-4">
+                        <div className="flex items-start gap-4">
+                          <TrophyIllustration slug={t.slug} name={t.name} className="w-16 h-16 shrink-0" />
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="outline" className="text-[10px]">
+                                {t.gender === 'WOMEN' ? 'Feminino' : 'Masculino'} • {sched.periodLabel}
+                              </Badge>
+                              {sched.canPlayNow && (
+                                <Badge className="text-[9px] bg-emerald-500 text-slate-950 font-black">
+                                  EM DISPUTA ({currentSeason})
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="font-black text-base leading-tight">{t.name}</div>
+                            <p className="text-xs text-muted-foreground">{t.description}</p>
+                            <p className="text-[11px] font-semibold text-primary pt-0.5">{sched.statusText}</p>
+                          </div>
                         </div>
-                      </div>
-                      <Button onClick={() => startTournament(t)} className="w-full font-bold gap-1.5">
-                        <Play className="h-3.5 w-3.5" /> Disputar Torneio ({currentSeason})
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ))}
+                        <Button
+                          onClick={() => startTournament(t)}
+                          disabled={!sched.canPlayNow}
+                          variant={sched.canPlayNow ? 'default' : 'outline'}
+                          className="w-full font-bold gap-1.5 text-xs"
+                        >
+                          {sched.canPlayNow ? (
+                            <>
+                              <Play className="h-3.5 w-3.5" /> Disputar Edição {currentSeason}
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="h-3.5 w-3.5" /> Abre em {sched.nextStartFormatted}
+                            </>
+                          )}
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
               </div>
             )}
           </TabsContent>

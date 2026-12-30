@@ -67,6 +67,7 @@ export default async function NationalTeamsPage({
         managerRep={Number(mgr.reputation || 25)}
         clubName={clubMeta?.name || 'Seu Clube'}
         clubCountryCode={clubCountryCode}
+        currentDate={save.current_date || '2026-01-01'}
         currentSeason={Number(save.current_season || 2026)}
         menPoolByCountry={menPoolByCountry}
       />

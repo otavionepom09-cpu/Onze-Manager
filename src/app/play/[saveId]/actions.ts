@@ -536,11 +536,11 @@ async function simulateDateWindow(
     // Ignora silenciosamente se migration ainda não foi executada
   }
 
-  // Cerimônia automática da Bola de Ouro todo dia 03 de Janeiro do ano seguinte (a partir de 03/01/2027)
+  // Cerimônia automática da Bola de Ouro em 30 de Julho (2 meses após o fim da temporada europeia em Maio)
   try {
     const endYear = Number(endDateInclusive.slice(0, 4))
-    const awardYear = endYear - 1
-    if (endYear >= 2027 && endDateInclusive >= `${endYear}-01-03`) {
+    const awardYear = endYear
+    if (endDateInclusive >= `${endYear}-07-30`) {
       const { data: existingAward } = await supabase
         .from('save_season_awards')
         .select('id')
@@ -551,12 +551,6 @@ async function simulateDateWindow(
 
       if (!existingAward) {
         await supabase.rpc('generate_season_awards', { p_save_id: saveId })
-        // Ajusta season_year dos prêmios recém-gerados para a temporada encerrada (awardYear)
-        await supabase
-          .from('save_season_awards')
-          .update({ season_year: awardYear })
-          .eq('save_id', saveId)
-          .eq('season_year', endYear)
       }
     }
   } catch {
@@ -1356,10 +1350,10 @@ export async function generateSeasonAwardsAction(saveId: string) {
 
   const currentDate = save.current_date || '2026-01-01'
   const currentYear = Number(currentDate.slice(0, 4)) || 2026
-  const awardYear = currentYear - 1
+  const awardYear = currentYear
 
-  // Só permite realizar a cerimônia a partir de 03 de Janeiro do ano seguinte (ex: 03/01/2027 para temp. 2026)
-  if (currentYear < 2027 || currentDate < `${currentYear}-01-03`) {
+  // Só permite realizar a cerimônia a partir de 30 de Julho (2 meses após o fim da temporada europeia em Maio)
+  if (currentDate < `${currentYear}-07-30`) {
     return
   }
 
@@ -1374,12 +1368,6 @@ export async function generateSeasonAwardsAction(saveId: string) {
   if (existing) return
 
   await supabase.rpc('generate_season_awards', { p_save_id: saveId })
-  // Garante que o ano gravado nos prêmios seja o da temporada encerrada (awardYear)
-  await supabase
-    .from('save_season_awards')
-    .update({ season_year: awardYear })
-    .eq('save_id', saveId)
-    .eq('season_year', currentYear)
 
   revalidatePath(`/play/${saveId}`, 'layout')
 }

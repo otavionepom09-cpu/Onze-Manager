@@ -57,21 +57,20 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
     BEST_MANAGER: '👔 Técnico do Ano',
   }
 
-  // Regra oficial da Cerimônia da Bola de Ouro:
-  // Realizada sempre a partir de 03 de Janeiro do ano seguinte referente à temporada anterior
-  // Ex: Temporada 2026 -> Cerimônia em 03/01/2027; Temporada 2027 -> 03/01/2028
+  // Regra oficial da Bola de Ouro (ciclo europeu):
+  // Realizada sempre em 30 de Julho (2 meses após o encerramento da temporada europeia em Maio!)
+  // Ex: Temporada europeia 2025/26 -> 30/07/2026; 2026/27 -> 30/07/2027
   const awardedSeasons = new Set((awards || []).map((a: any) => Number(a.season_year)))
-  const eligibleAwardSeason = currentYear - 1
-  const ceremonyDateForCurrentYear = `${currentYear}-01-03`
+  const eligibleAwardSeason = currentYear
+  const ceremonyDateForCurrentYear = `${currentYear}-07-30`
   const canRunCeremony =
-    currentYear >= 2027 &&
     currentDate >= ceremonyDateForCurrentYear &&
     !awardedSeasons.has(eligibleAwardSeason)
 
-  const nextCeremonySeason = currentYear >= 2027 && awardedSeasons.has(eligibleAwardSeason)
-    ? currentYear
-    : currentSeason
-  const nextCeremonyDateBR = `03/01/${nextCeremonySeason + 1}`
+  const nextCeremonyYear = awardedSeasons.has(currentYear) || currentDate > ceremonyDateForCurrentYear
+    ? currentYear + 1
+    : currentYear
+  const nextCeremonyDateBR = `30/07/${nextCeremonyYear}`
 
   // Adiciona os 9 Troféus Oficiais de Seleções (Masculino & Feminino) no topo da galeria
   const nationalCompCards = NATIONAL_TOURNAMENTS.map((nt) => ({
@@ -147,7 +146,7 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
                 Prêmios Individuais da Temporada (Bola de Ouro)
               </CardTitle>
               <CardDescription>
-                Realizada automaticamente todo dia <strong className="text-amber-300">03 de Janeiro</strong> do ano seguinte, premiando a temporada encerrada.
+                Realizada automaticamente todo dia <strong className="text-amber-300">30 de Julho</strong> (2 meses após o encerramento da temporada europeia).
               </CardDescription>
             </div>
           </div>
@@ -164,15 +163,15 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
               className="border-amber-500/40 bg-amber-500/10 text-amber-300 px-3 py-2 text-xs font-semibold gap-1.5 w-fit"
             >
               <CalendarClock className="h-3.5 w-3.5" />
-              Próxima Cerimônia ({nextCeremonySeason}): {nextCeremonyDateBR}
+              Próxima Cerimônia ({nextCeremonyYear}): {nextCeremonyDateBR}
             </Badge>
           )}
         </CardHeader>
         <CardContent>
           {!awards || awards.length === 0 ? (
             <p className="text-sm text-muted-foreground py-3">
-              A cerimônia da temporada <strong>{currentSeason}</strong> acontecerá em{' '}
-              <strong className="text-amber-300">{nextCeremonyDateBR}</strong>, após o encerramento de todas as competições do ano.
+              A cerimônia da Bola de Ouro ({nextCeremonyYear}) acontecerá em{' '}
+              <strong className="text-amber-300">{nextCeremonyDateBR}</strong>, dois meses após o encerramento da temporada europeia.
             </p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

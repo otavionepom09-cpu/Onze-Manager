@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronUp, Link2, Music2, X } from 'lucide-react'
+import { Link2, Maximize2, Minus, Music2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -30,13 +30,11 @@ function toSpotifyEmbedUrl(rawInput: string): string | null {
   const input = rawInput.trim()
   if (!input) return null
 
-  // URI no formato spotify:playlist:ID
   const uriMatch = input.match(/^spotify:(playlist|album|track|artist|episode|show):([a-zA-Z0-9]+)$/)
   if (uriMatch) {
     return `https://open.spotify.com/embed/${uriMatch[1]}/${uriMatch[2]}?utm_source=generator&theme=0`
   }
 
-  // URL web https://open.spotify.com/(intl-pt/)?(embed/)?(playlist|album|track|artist|episode|show)/ID
   const urlMatch = input.match(
     /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?(playlist|album|track|artist|episode|show)\/([a-zA-Z0-9]+)/i
   )
@@ -48,8 +46,9 @@ function toSpotifyEmbedUrl(rawInput: string): string | null {
 }
 
 export function SpotifyMiniPlayer() {
-  const [open, setOpen] = useState(false)
-  const [minimized, setMinimized] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [showLinkPanel, setShowLinkPanel] = useState(false)
   const [embedUrl, setEmbedUrl] = useState<string>(
     toSpotifyEmbedUrl(PRESET_PLAYLISTS[0].url) || ''
   )
@@ -76,6 +75,7 @@ export function SpotifyMiniPlayer() {
     setError(null)
     setEmbedUrl(converted)
     setLinkInput('')
+    setShowLinkPanel(false)
     try {
       window.localStorage.setItem(STORAGE_KEY, converted)
     } catch {
@@ -83,104 +83,170 @@ export function SpotifyMiniPlayer() {
     }
   }
 
-  // Botão discreto flutuante quando fechado
-  if (!open) {
+  // Botão pequeno flutuante quando desligado
+  if (!mounted) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        title="Abrir Spotify no jogo (a música continua tocando enquanto você joga!)"
-        className="fixed bottom-16 md:bottom-4 left-4 z-40 flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-slate-950 font-black text-xs shadow-xl shadow-[#1DB954]/25 transition-all hover:scale-105 active:scale-95"
+        onClick={() => {
+          setMounted(true)
+          setCollapsed(false)
+        }}
+        title="Abrir Spotify no jogo (você pode minimizar e a música continua tocando!)"
+        className="fixed bottom-16 md:bottom-3 left-3 z-40 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-slate-950 font-black text-[11px] shadow-lg shadow-[#1DB954]/25 transition-all hover:scale-105 active:scale-95"
       >
-        <Music2 className="h-4 w-4" />
+        <Music2 className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Spotify</span>
       </button>
     )
   }
 
   return (
-    <div className="fixed bottom-16 md:bottom-4 left-4 z-40 w-[320px] sm:w-[350px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#1DB954]/40 bg-[#0b1120]/95 backdrop-blur-xl shadow-2xl overflow-hidden">
-      {/* Barra superior do Mini-Player */}
-      <div className="px-3.5 py-2 bg-[#1DB954]/15 border-b border-white/10 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Music2 className="h-4 w-4 text-[#1DB954] shrink-0" />
-          <span className="text-xs font-black text-white truncate">Spotify no Onze Manager</span>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
+    <>
+      {/* Pílula minúscula quando minimizado — ocupa quase zero espaço e a música continua tocando! */}
+      {collapsed && (
+        <div className="fixed bottom-16 md:bottom-3 left-3 z-40 flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border border-[#1DB954]/50 bg-[#0b1120]/95 backdrop-blur-xl shadow-xl">
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1DB954] opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1DB954]" />
+          </span>
           <button
             type="button"
-            onClick={() => setMinimized((m) => !m)}
-            title={minimized ? 'Expandir player' : 'Minimizar (continua tocando!)'}
-            className="p-1 rounded-md text-muted-foreground hover:text-white hover:bg-white/10"
+            onClick={() => setCollapsed(false)}
+            title="Expandir player do Spotify"
+            className="flex items-center gap-1.5 text-[11px] font-bold text-white hover:text-[#1DB954] transition-colors pr-1"
           >
-            {minimized ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            <Music2 className="h-3.5 w-3.5 text-[#1DB954]" />
+            <span>Spotify</span>
+            <Maximize2 className="h-3 w-3 text-muted-foreground" />
           </button>
           <button
             type="button"
-            onClick={() => setOpen(false)}
-            title="Fechar player"
-            className="p-1 rounded-md text-muted-foreground hover:text-white hover:bg-white/10"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Controles para colar a própria playlist do usuário (escondidos ao minimizar, mantendo o iframe vivo!) */}
-      {!minimized && (
-        <div className="p-3 space-y-2 border-b border-white/10">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              applyUrl(linkInput)
+            onClick={() => {
+              setMounted(false)
+              setCollapsed(false)
+              setShowLinkPanel(false)
             }}
-            className="flex items-center gap-1.5"
+            title="Desligar Spotify"
+            className="p-1 rounded-full text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
           >
-            <Input
-              value={linkInput}
-              onChange={(e) => setLinkInput(e.target.value)}
-              placeholder="Cole o link da sua playlist/música..."
-              className="h-8 text-xs bg-background/60"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              className="h-8 px-2.5 bg-[#1DB954] hover:bg-[#1ed760] text-slate-950 font-black text-xs shrink-0 gap-1"
-            >
-              <Link2 className="h-3.5 w-3.5" />
-              Conectar
-            </Button>
-          </form>
-
-          {error && <p className="text-[11px] text-red-400">{error}</p>}
-
-          <div className="flex flex-wrap gap-1">
-            {PRESET_PLAYLISTS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => applyUrl(p.url)}
-                className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-semibold text-slate-200 transition-colors"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+            <X className="h-3 w-3" />
+          </button>
         </div>
       )}
 
-      {/* Iframe oficial do Spotify — permanece montado ao minimizar e ao navegar entre telas do jogo! */}
-      <div className={minimized ? 'h-[80px] overflow-hidden' : 'p-2'}>
-        <iframe
-          src={embedUrl}
-          width="100%"
-          height={minimized ? 80 : 152}
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          loading="lazy"
-          className="rounded-xl border-0"
-          title="Spotify Player"
-        />
+      {/*
+        O container do iframe NUNCA é desmontado ao minimizar:
+        quando collapsed=true, ele fica fora da viewport com opacity-0 (sem display:none),
+        garantindo que o áudio do Spotify continue tocando sem interrupção!
+      */}
+      <div
+        className={
+          collapsed
+            ? 'fixed -left-[9999px] bottom-0 w-[264px] h-[80px] opacity-0 pointer-events-none overflow-hidden'
+            : 'fixed bottom-16 md:bottom-3 left-3 z-40 w-[256px] sm:w-[272px] max-w-[calc(100vw-1.5rem)] rounded-xl border border-[#1DB954]/40 bg-[#0b1120]/95 backdrop-blur-xl shadow-2xl overflow-hidden'
+        }
+      >
+        {/* Header fininho */}
+        <div className="px-2.5 py-1.5 bg-[#1DB954]/15 border-b border-white/10 flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Music2 className="h-3.5 w-3.5 text-[#1DB954] shrink-0" />
+            <span className="text-[11px] font-black text-white truncate">Spotify</span>
+          </div>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowLinkPanel((v) => !v)}
+              title="Trocar playlist ou colar link do Spotify"
+              className={`p-1 rounded-md transition-colors ${
+                showLinkPanel
+                  ? 'text-[#1DB954] bg-[#1DB954]/15'
+                  : 'text-muted-foreground hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCollapsed(true)
+                setShowLinkPanel(false)
+              }}
+              title="Minimizar para o canto (continua tocando!)"
+              className="p-1 rounded-md text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMounted(false)
+                setCollapsed(false)
+                setShowLinkPanel(false)
+              }}
+              title="Desligar player"
+              className="p-1 rounded-md text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Painel opcional para colar link ou trocar preset */}
+        {showLinkPanel && !collapsed && (
+          <div className="p-2 space-y-1.5 border-b border-white/10">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                applyUrl(linkInput)
+              }}
+              className="flex items-center gap-1"
+            >
+              <Input
+                value={linkInput}
+                onChange={(e) => setLinkInput(e.target.value)}
+                placeholder="Cole o link do Spotify..."
+                className="h-7 text-[11px] bg-background/60 px-2"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                className="h-7 px-2 bg-[#1DB954] hover:bg-[#1ed760] text-slate-950 font-black text-[11px] shrink-0"
+              >
+                OK
+              </Button>
+            </form>
+
+            {error && <p className="text-[10px] text-red-400">{error}</p>}
+
+            <div className="flex flex-wrap gap-1">
+              {PRESET_PLAYLISTS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => applyUrl(p.url)}
+                  className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-semibold text-slate-200 transition-colors"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Iframe compacto (80px) — sempre vivo na mesma posição da árvore React */}
+        <div className="h-[80px] overflow-hidden bg-black/40">
+          <iframe
+            src={embedUrl}
+            width="100%"
+            height={80}
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+            className="border-0 block"
+            title="Spotify Player"
+          />
+        </div>
       </div>
-    </div>
+    </>
   )
 }

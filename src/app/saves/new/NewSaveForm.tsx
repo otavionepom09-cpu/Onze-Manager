@@ -1848,28 +1848,46 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
 
                 <div className="p-4 rounded-xl border border-border bg-background/40 space-y-2">
                   <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
-                    Clube escolhido
+                    {isCustomClubMode ? '✨ Clube Próprio Fundado' : 'Clube escolhido'}
                   </div>
                   <div className="flex items-center gap-3">
-                    <ClubCrest name={selectedClub?.name || ''} shortName={selectedClub?.short_name} size={44} />
+                    <ClubCrest
+                      name={isCustomClubMode ? customClubName : selectedClub?.name || ''}
+                      shortName={isCustomClubMode ? customClubShort : selectedClub?.short_name}
+                      size={44}
+                    />
                     <div>
-                      <div className="font-bold text-lg">{selectedClub?.name}</div>
+                      <div className="font-bold text-lg">
+                        {isCustomClubMode ? customClubName : selectedClub?.name}
+                      </div>
                       <div className="text-xs text-muted-foreground flex items-center gap-1.5">
                         <CountryFlag code={selectedCountry?.code} className="w-5 h-3.5" />
-                        <span>{selectedCountry?.name} • {selectedDivision?.name}</span>
+                        <span>
+                          {selectedCountry?.name}
+                          {isCustomClubMode && selectedCountry?.code === 'BRA' ? ` (${customClubState})` : ''} • {selectedDivision?.name}
+                        </span>
                       </div>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 pt-1 text-xs">
-                    <Badge variant="outline">Força: {selectedClub?.squadAvg} OVR</Badge>
                     <Badge variant="outline">
-                      Caixa: {formatCurrencyEUR(selectedClub?.finance_balance || 0)}
+                      {isCustomClubMode
+                        ? `${customClubPlayers.length} atletas · 60 OVR (POT Oculto)`
+                        : `Força: ${selectedClub?.squadAvg} OVR`}
                     </Badge>
+                    <Badge variant="outline">
+                      Caixa: {formatCurrencyEUR(isCustomClubMode ? Number(customBudgetEur || 400000) : selectedClub?.finance_balance || 0)}
+                    </Badge>
+                    {isCustomClubMode && (
+                      <Badge variant="outline">
+                        🏟️ {customStadiumName} ({Number(customStadiumCap || 8000).toLocaleString('pt-BR')})
+                      </Badge>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {managerMode !== 'REAL_CLUB' && clubRealManager && (
+              {!isCustomClubMode && managerMode !== 'REAL_CLUB' && clubRealManager && (
                 <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200">
                   <strong>Mercado de Técnicos:</strong> {clubRealManager.name} (técnico real do {selectedClub?.name}) ficará livre no mercado e poderá assumir outros clubes.
                 </div>

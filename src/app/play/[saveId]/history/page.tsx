@@ -2,8 +2,9 @@ import { getCachedClientAndUser } from '@/lib/supabase/session'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { History, Shield, Trophy } from 'lucide-react'
+import { History, Shield, Sparkles, TrendingDown, TrendingUp, Trophy } from 'lucide-react'
 import { ClubCrest } from '@/components/domain/ClubCrest'
+import { computeDynamicManagerEvolution } from '@/lib/game/managerEvolution'
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -30,7 +31,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, current_season, managers!inner(club_id, name, reputation, age, experience_level, clubs(name))')
+    .select('id, current_season, managers!inner(club_id, name, reputation, age, experience_level, avatar_key, appearance_config, clubs(name))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -44,7 +45,14 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
   const currentClubName = unwrap(manager.clubs)?.name || 'Clube Atual'
   const currentSeason = save.current_season || 2026
 
-  const [{ data: history }, { data: playedMatches }] = await Promise.all([
+  const [
+    { data: history },
+    { data: playedMatches },
+    { data: transferLedger },
+    { data: squadData },
+    { data: clubFin },
+    { data: careerNews },
+  ] = await Promise.all([
     supabase
       .from('manager_career_history')
       .select('*')
@@ -52,14 +60,38 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
       .order('season_year', { ascending: false }),
     supabase
       .from('save_matches')
-      .select('season_year, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name), away_team:clubs!away_team_id(name)')
+      .select('season_year, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name), away_team:clubs!away_team_id(name)')
       .eq('save_id', saveId)
       .eq('played', true)
       .or(`home_team_id.eq.${userClubId},away_team_id.eq.${userClubId}`),
+    supabase
+      .from('save_finances_ledger')
+      .select('amount, description')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .eq('category', 'TRANSFERS'),
+    supabase
+      .from('save_players')
+      .select('morale, squad_status, players(age)')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId),
+    supabase
+      .from('save_clubs')
+      .select('finance_balance')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .maybeSingle(),
+    supabase
+      .from('save_news_events')
+      .select('title')
+      .eq('save_id', saveId)
+      .in('category', ['CAREER', 'BOARD'])
+      .limit(120),
   ])
 
-  // 1. Calcula retrospecto da temporada atual no clube atual + Head-to-Head
+  // 1. Calcula retrospecto da temporada atual no clube atual + Head-to-Head + Finais + Clean Sheets
   let curW = 0, curD = 0, curL = 0, curGF = 0, curGA = 0
+  let cleanSheets = 0, finalsWon = 0, finalsLost = 0
   const h2h = new Map<string, { name: string; w: number; d: number; l: number; gf: number; ga: number }>()
 
   for (const m of (playedMatches || []) as any[]) {
@@ -71,12 +103,22 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
     const oppName = oppObj?.name || 'Adversário'
     curGF += myGoals
     curGA += oppGoals
+    if (oppGoals === 0) cleanSheets++
     const rec = h2h.get(oppId) || { name: oppName, w: 0, d: 0, l: 0, gf: 0, ga: 0 }
     rec.gf += myGoals
     rec.ga += oppGoals
-    if (myGoals > oppGoals) { curW++; rec.w++ }
-    else if (myGoals === oppGoals) { curD++; rec.d++ }
-    else { curL++; rec.l++ }
+    if (myGoals > oppGoals) {
+      curW++
+      rec.w++
+      if (m.stage === 'FINAL') finalsWon++
+    } else if (myGoals === oppGoals) {
+      curD++
+      rec.d++
+    } else {
+      curL++
+      rec.l++
+      if (m.stage === 'FINAL') finalsLost++
+    }
     h2h.set(oppId, rec)
   }
 
@@ -150,17 +192,159 @@ export default async function HistoryPage({ params }: { params: Promise<{ saveId
 
   const h2hList = Array.from(h2h.values()).sort((a, b) => (b.w + b.d + b.l) - (a.w + a.d + a.l)).slice(0, 12)
 
+  // 4. Evolução Dinâmica do DNA do Treinador (T, G, B, N)
+  const buys = (transferLedger || []).filter((r: any) => Number(r.amount || 0) < 0).length
+  const sales = (transferLedger || []).filter((r: any) => Number(r.amount || 0) > 0).length
+  const bosmanFree = (transferLedger || []).filter((r: any) =>
+    String(r.description || '').toLowerCase().includes('bosman')
+  ).length
+  const squadList = (squadData || []) as any[]
+  const avgMorale =
+    squadList.length > 0
+      ? Math.round(squadList.reduce((acc, p) => acc + Number(p.morale ?? 80), 0) / squadList.length)
+      : 80
+  const youthStarters = squadList.filter((p) => {
+    const pl = unwrap(p.players) as any
+    return p.squad_status === 'STARTING' && Number(pl?.age || 25) <= 21
+  }).length
+  const newsTitles = (careerNews || []).map((n: any) => String(n.title || '').toLowerCase())
+  const promisesKept = newsTitles.filter((t) => t.includes('promessa cumprida')).length
+  const promisesBroken = newsTitles.filter((t) => t.includes('promessa quebrada')).length
+  const lockerMeetings = newsTitles.filter((t) => t.includes('vestiário') || t.includes('blinda')).length
+  const youthPromotions = newsTitles.filter((t) => t.includes('promovido') || t.includes('destaque no ct')).length
+
+  const evolution = computeDynamicManagerEvolution({
+    avatarKey: manager.avatar_key,
+    appearanceConfig: manager.appearance_config,
+    wins: totalW,
+    draws: totalD,
+    losses: totalL,
+    cleanSheets,
+    finalsWon,
+    finalsLost,
+    titles: totalTitles + finalsWon,
+    buys,
+    sales,
+    bosmanFree,
+    clubBalanceEur: Number(clubFin?.finance_balance || 0),
+    avgMorale,
+    youthStarters,
+    youthPromotions,
+    promisesKept,
+    promisesBroken,
+    lockerMeetings,
+  })
+
+  const dnaItems = [
+    {
+      code: 'T',
+      label: 'Tática & Leitura de Jogo',
+      val: evolution.current.tat,
+      base: evolution.base.tat,
+      delta: evolution.delta.tat,
+      hint: `${totalW}V / ${totalL}D • ${finalsWon} final(is) vencida(s), ${finalsLost} perdida(s)`,
+      barClass: 'bg-emerald-500',
+    },
+    {
+      code: 'G',
+      label: 'Gestão de Vestiário',
+      val: evolution.current.ges,
+      base: evolution.base.ges,
+      delta: evolution.delta.ges,
+      hint: `Moral média ${avgMorale}% • ${promisesKept} promessa(s) cumprida(s)`,
+      barClass: 'bg-sky-500',
+    },
+    {
+      code: 'B',
+      label: 'Base & Formação de Joias',
+      val: evolution.current.bas,
+      base: evolution.base.bas,
+      delta: evolution.delta.bas,
+      hint: `${youthStarters} titular(es) Sub-21 • ${youthPromotions} evolução(ões) na base`,
+      barClass: 'bg-violet-500',
+    },
+    {
+      code: 'N',
+      label: 'Negociação & Mercado',
+      val: evolution.current.neg,
+      base: evolution.base.neg,
+      delta: evolution.delta.neg,
+      hint: `${buys} compra(s) • ${sales} venda(s) • ${bosmanFree} Lei Bosman`,
+      barClass: 'bg-amber-400',
+    },
+  ]
+
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
       <div>
         <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
           <History className="h-7 w-7 text-primary" />
-          Histórico da Carreira
+          Histórico &amp; Evolução do Treinador
         </h2>
         <p className="text-muted-foreground mt-1">
-          Trajetória geral e desempenho detalhado clube por clube de {manager.name}.
+          Trajetória geral, evolução dinâmica do DNA de comando e retrospecto clube por clube de {manager.name}.
         </p>
       </div>
+
+      {/* Evolução Dinâmica do DNA do Treinador (T, G, B, N) */}
+      <Card className="bg-gradient-to-br from-card/70 via-card/50 to-primary/10 border-primary/30 shadow-xl">
+        <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              Filosofia &amp; DNA de Comando (Evolução Dinâmica)
+            </CardTitle>
+            <CardDescription className="text-xs mt-0.5">
+              Estilo inicial: <strong className="text-foreground">{evolution.archetypeLabel}</strong> • Seus atributos sobem ou caem conforme vitórias, derrotas, finais, títulos, vestiário, base e mercado!
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Badge variant="outline" className="border-amber-400/50 text-amber-300 font-bold text-xs px-2.5 py-1">
+              {evolution.rankTitle}
+            </Badge>
+            <Badge className="bg-primary text-primary-foreground font-black text-sm px-3 py-1">
+              OVR {evolution.overall}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          {dnaItems.map((item) => (
+            <div key={item.code} className="p-3.5 rounded-xl border border-white/10 bg-background/50 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-md bg-white/10 font-mono text-xs font-black flex items-center justify-center text-primary">
+                    {item.code}
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold">{item.label}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-lg font-black tabular-nums">{item.val}</span>
+                  {item.delta !== 0 && (
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] font-black px-1.5 py-0 gap-0.5 ${
+                        item.delta > 0
+                          ? 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10'
+                          : 'border-red-500/40 text-red-400 bg-red-500/10'
+                      }`}
+                    >
+                      {item.delta > 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
+                      {item.delta > 0 ? `+${item.delta}` : item.delta}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                <div className={`h-full transition-all duration-500 ${item.barClass}`} style={{ width: `${item.val}%` }} />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>{item.hint}</span>
+                <span>Base: {item.base}</span>
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Resumo Geral Consolidado */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

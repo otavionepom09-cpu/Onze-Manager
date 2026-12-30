@@ -9,7 +9,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id, clubs(countries(code)))')
+    .select('id, managers!inner(club_id, clubs(name, short_name, countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -21,6 +21,8 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
   const mgr: any = save.managers[0]
   const userClubId = mgr.club_id
   const clubMeta: any = Array.isArray(mgr.clubs) ? mgr.clubs[0] : mgr.clubs
+  const clubName: string = clubMeta?.name || 'Seu Clube'
+  const clubShortName: string | null = clubMeta?.short_name || null
   const countryMeta: any = Array.isArray(clubMeta?.countries) ? clubMeta.countries[0] : clubMeta?.countries
   const clubCountryCode: string = countryMeta?.code || 'BRA'
 
@@ -90,6 +92,8 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
         saveId={saveId}
         initialTactics={initialTactics}
         players={(squad || []) as any}
+        clubName={clubName}
+        clubShortName={clubShortName}
         clubCountryCode={clubCountryCode}
         medicalLevel={Number((clubState as any)?.medical_level || 1)}
       />

@@ -9,6 +9,8 @@ import { AlertTriangle, ArrowLeftRight, Globe2, HeartPulse, Move, RotateCcw, Sav
 import { saveTactics } from './actions'
 import { useLocale } from '@/components/i18n/LocaleProvider'
 import { getLocalizedPosition } from '@/lib/i18n/positions'
+import { ClubKit } from '@/components/domain/ClubKit'
+import { assignSquadJerseyNumbers } from '@/lib/constants/realJerseyNumbers'
 import { useToast } from '@/components/ui/ToastProvider'
 import {
   getForeignLimitRule,
@@ -189,17 +191,33 @@ export function TacticsBoard({
   saveId,
   initialTactics,
   players,
+  clubName = 'Seu Clube',
+  clubShortName = null,
   clubCountryCode = 'BRA',
   medicalLevel = 1,
 }: {
   saveId: string
   initialTactics: TacticsData
   players: Player[]
+  clubName?: string
+  clubShortName?: string | null
   clubCountryCode?: string
   medicalLevel?: number
 }) {
   const playerMap = useMemo(
     () => new Map(players.map((p) => [p.player_id, p])),
+    [players]
+  )
+  const jerseyMap = useMemo(
+    () =>
+      assignSquadJerseyNumbers(
+        players.map((p) => ({
+          id: p.player_id,
+          first_name: p.players.first_name,
+          last_name: p.players.last_name,
+          position: p.players.position,
+        }))
+      ),
     [players]
   )
 
@@ -543,12 +561,14 @@ export function TacticsBoard({
                 const isSelected = selectedSlotIdx === idx
                 const isDragging = draggingIdx === idx
                 const fit = player ? getPositionFit(player, slot.label) : 'OUT'
-                const fitRing =
+                const fitDot =
                   fit === 'NATURAL'
-                    ? 'border-emerald-400 bg-emerald-600'
+                    ? 'bg-emerald-400'
                     : fit === 'COMPATIBLE'
-                    ? 'border-amber-300 bg-amber-600'
-                    : 'border-red-400 bg-red-600'
+                    ? 'bg-amber-400'
+                    : 'bg-red-500'
+                const jerseyNum = player ? jerseyMap[player.player_id] ?? idx + 1 : idx + 1
+                const ovr = player ? player.current_overall ?? player.players.overall : null
 
                 return (
                   <button
@@ -564,18 +584,31 @@ export function TacticsBoard({
                       handleSlotClick(idx)
                     }}
                     style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 cursor-grab active:cursor-grabbing ${
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 cursor-grab active:cursor-grabbing ${
                       isDragging ? 'scale-120 z-30' : isSelected ? 'scale-115 z-20 transition-transform' : 'z-10 transition-transform hover:scale-110'
                     }`}
                   >
-                    <div
-                      className={`w-10 h-10 rounded-full text-white font-black text-xs flex items-center justify-center shadow-lg border-2 ${fitRing} ${
-                        isSelected || isDragging ? 'ring-4 ring-white/80' : ''
-                      }`}
-                    >
-                      {player ? (player.current_overall ?? player.players.overall) : getLocalizedPosition(slot.label, locale)}
+                    <div className={`relative rounded-lg ${isSelected || isDragging ? 'ring-2 ring-white/90 bg-white/10 p-0.5' : ''}`}>
+                      <ClubKit
+                        clubName={clubName}
+                        clubShortName={clubShortName}
+                        variant={idx === 0 ? 'gk' : 'home'}
+                        view="back"
+                        jerseyNumber={jerseyNum}
+                        size={46}
+                        showShorts={false}
+                      />
+                      {ovr !== null && (
+                        <span className="absolute -top-1 -right-1.5 px-1 py-0 rounded bg-slate-950/90 border border-white/25 text-[9px] font-black text-white shadow">
+                          {ovr}
+                        </span>
+                      )}
+                      <span
+                        className={`absolute -bottom-0.5 -right-1 w-2.5 h-2.5 rounded-full border border-slate-950 ${fitDot}`}
+                        title={fit === 'NATURAL' ? 'Posição natural' : fit === 'COMPATIBLE' ? 'Adaptado' : 'Improvisado'}
+                      />
                     </div>
-                    <div className="px-2 py-0.5 rounded bg-black/80 text-white text-[10px] font-semibold whitespace-nowrap max-w-[100px] truncate border border-white/10">
+                    <div className="px-2 py-0.5 rounded bg-black/85 text-white text-[10px] font-semibold whitespace-nowrap max-w-[104px] truncate border border-white/10">
                       <span className="text-primary mr-1">{getLocalizedPosition(slot.label, locale)}</span>
                       {player ? (player.players.last_name || player.players.first_name) : 'Vazio'}
                     </div>

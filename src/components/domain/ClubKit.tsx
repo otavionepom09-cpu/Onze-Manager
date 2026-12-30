@@ -12,6 +12,7 @@ export function ClubKit({
   jerseyNumber,
   playerName,
   size = 136,
+  showShorts = true,
 }: {
   clubName: string
   clubShortName?: string | null
@@ -20,6 +21,7 @@ export function ClubKit({
   jerseyNumber?: number | string
   playerName?: string
   size?: number
+  showShorts?: boolean
 }) {
   const kits = getRealClubKits(clubName)
   const kit: KitDesign = kits[variant]
@@ -196,16 +198,18 @@ export function ClubKit({
       </div>
 
       {/* Calção combinando */}
-      <div className="flex items-center gap-1.5 -mt-1">
-        <span
-          className="w-6 h-3 rounded-sm border border-white/25 shadow"
-          style={{ backgroundColor: kit.shorts }}
-          title="Calção oficial"
-        />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-          {variant === 'home' ? 'Titular' : variant === 'away' ? 'Reserva' : 'Goleiro'}
-        </span>
-      </div>
+      {showShorts && (
+        <div className="flex items-center gap-1.5 -mt-1">
+          <span
+            className="w-6 h-3 rounded-sm border border-white/25 shadow"
+            style={{ backgroundColor: kit.shorts }}
+            title="Calção oficial"
+          />
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {variant === 'home' ? 'Titular' : variant === 'away' ? 'Reserva' : 'Goleiro'}
+          </span>
+        </div>
+      )}
     </div>
   )
 }

@@ -136,7 +136,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
       .select('id, competition_id, match_date, played, stage, home_team_id, away_team_id, home_score, away_score, home_team:clubs!home_team_id(name, short_name), away_team:clubs!away_team_id(name, short_name), competitions(id, name, slug)')
       .eq('save_id', saveId)
       .eq('season_year', currentSeason)
-      .not('stage', 'is', null)
+      .in('stage', ['GROUP_STAGE', 'PRELIMINARY', 'ROUND_OF_16', 'QUARTER_FINAL', 'SEMI_FINAL', 'FINAL'])
       .order('match_date', { ascending: true }),
     userCountryId
       ? supabase

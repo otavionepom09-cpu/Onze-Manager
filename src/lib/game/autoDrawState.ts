@@ -214,21 +214,23 @@ export async function ensureStateChampionshipDrawn(
       away_team_id: m.away_team_id,
       match_date: m.match_date,
       season_year: seasonYear,
-      round_number: m.round_number,
       stage: 'GROUP_STAGE',
       is_knockout: false,
     }))
 
-    await Promise.all([
-      supabase.from('save_matches').insert(rows),
-      supabase.from('save_news_events').insert({
-        save_id: saveId,
-        event_date: currentDate,
-        category: 'MATCH',
-        title: `Sorteio Oficial: ${rule.name} ${seasonYear} (${fmt.groupRounds} rodadas + Mata-Mata)`,
-        body: `A ${rule.federation} oficializou a tabela do ${rule.name} ${seasonYear}: ${fmt.formatSummary}. A bola rola a partir de 11/01/${seasonYear}!`,
-      }),
-    ])
+    const { error: insertErr } = await supabase.from('save_matches').insert(rows)
+    if (insertErr) {
+      console.error('ensureStateChampionshipDrawn insert error:', insertErr)
+      return false
+    }
+
+    await supabase.from('save_news_events').insert({
+      save_id: saveId,
+      event_date: currentDate,
+      category: 'MATCH',
+      title: `Sorteio Oficial: ${rule.name} ${seasonYear} (${fmt.groupRounds} rodadas + Mata-Mata)`,
+      body: `A ${rule.federation} oficializou a tabela do ${rule.name} ${seasonYear}: ${fmt.formatSummary}. A bola rola a partir de 11/01/${seasonYear}!`,
+    })
 
     return true
   } catch (err) {

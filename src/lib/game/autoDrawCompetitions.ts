@@ -160,7 +160,7 @@ export async function processAutomaticDrawsAndStages(
         .select('competition_id, stage, played, is_knockout, home_team_id, away_team_id, home_score, away_score')
         .eq('save_id', saveId)
         .eq('season_year', seasonYear)
-        .not('stage', 'is', null),
+        .in('stage', ['GROUP_STAGE', 'PRELIMINARY', 'ROUND_OF_16', 'QUARTER_FINAL', 'SEMI_FINAL', 'FINAL']),
     ])
 
     const byComp = new Map<string, any[]>()
@@ -411,7 +411,6 @@ export async function processAutomaticDrawsAndStages(
         away_team_id: m.away_team_id,
         match_date: m.match_date,
         season_year: seasonYear,
-        round_number: m.round_number,
         stage: 'GROUP_STAGE',
         is_knockout: false,
       }))
@@ -436,7 +435,6 @@ export async function processAutomaticDrawsAndStages(
               away_team_id: m.away_team_id,
               match_date: m.match_date,
               season_year: seasonYear,
-              round_number: m.round_number,
               stage: 'GROUP_STAGE',
               is_knockout: false,
             })

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { MatchEvent, Player } from '@/engine/match/simulator'
+import { assignSquadJerseyNumbers } from '@/lib/constants/realJerseyNumbers'
 
 interface LivePitch2DProps {
   homeName: string
@@ -150,6 +151,9 @@ export function LivePitch2D({
   } | null>(null)
 
   if (!simRef.current) {
+    const homeNums = assignSquadJerseyNumbers(homePlayers)
+    const awayNums = assignSquadJerseyNumbers(awayPlayers)
+
     const players: SimPlayer[] = [
       ...HOME_ANCHORS.map((a, idx) => ({
         x: a.x,
@@ -161,7 +165,7 @@ export function LivePitch2D({
         role: a.role,
         side: 'home' as const,
         index: idx,
-        num: idx === 0 ? 1 : idx + 1,
+        num: homePlayers[idx] ? homeNums[homePlayers[idx].id] ?? idx + 1 : idx + 1,
         name: shortSurname(homePlayers[idx], `${homeName.slice(0, 3)}${idx + 1}`),
         phaseOffset: idx * 0.85,
       })),
@@ -175,7 +179,7 @@ export function LivePitch2D({
         role: a.role,
         side: 'away' as const,
         index: idx,
-        num: idx === 0 ? 1 : idx + 1,
+        num: awayPlayers[idx] ? awayNums[awayPlayers[idx].id] ?? idx + 1 : idx + 1,
         name: shortSurname(awayPlayers[idx], `${awayName.slice(0, 3)}${idx + 1}`),
         phaseOffset: idx * 1.15 + 2.7,
       })),
@@ -209,9 +213,14 @@ export function LivePitch2D({
   useEffect(() => {
     const sim = simRef.current
     if (!sim) return
+    const homeNums = assignSquadJerseyNumbers(homePlayers)
+    const awayNums = assignSquadJerseyNumbers(awayPlayers)
     for (const p of sim.players) {
       const src = p.side === 'home' ? homePlayers[p.index] : awayPlayers[p.index]
-      if (src) p.name = shortSurname(src, p.name)
+      if (src) {
+        p.name = shortSurname(src, p.name)
+        p.num = (p.side === 'home' ? homeNums[src.id] : awayNums[src.id]) ?? p.num
+      }
     }
   }, [homePlayers, awayPlayers])
 

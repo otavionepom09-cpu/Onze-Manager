@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -37,6 +37,7 @@ import {
   getSectorLabels,
   type PositionSector,
 } from '@/lib/i18n/positions'
+import { assignSquadJerseyNumbers } from '@/lib/constants/realJerseyNumbers'
 
 interface Player {
   player_id: string
@@ -114,6 +115,20 @@ export function SquadManager({
   const [compareOpen, setCompareOpen] = useState(false)
   const [compareA, setCompareA] = useState<string>(initialPlayers[0]?.player_id || '')
   const [compareB, setCompareB] = useState<string>(initialPlayers[1]?.player_id || initialPlayers[0]?.player_id || '')
+
+  const jerseyMap = useMemo(
+    () =>
+      assignSquadJerseyNumbers(
+        players.map((p) => ({
+          id: p.player_id,
+          first_name: p.players.first_name,
+          last_name: p.players.last_name,
+          full_name: p.players.full_name || undefined,
+          position: p.players.position,
+        }))
+      ),
+    [players]
+  )
 
   const handleMedical = async (player: Player, mode: 'INTENSIVE' | 'RUSH_RETURN') => {
     setTalking(true)
@@ -290,6 +305,7 @@ export function SquadManager({
               <thead className="[&_tr]:border-b bg-muted/20 sticky top-0 z-10 backdrop-blur-xl">
                 <tr className="border-b border-white/5 transition-colors">
                   <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground w-[100px]">Status</th>
+                  <th className="h-12 px-3 text-center align-middle font-medium text-muted-foreground w-[52px]">#</th>
                   <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[80px]">Pos</th>
                   <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Nome</th>
                   <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground w-[70px]">Idade</th>
@@ -322,6 +338,11 @@ export function SquadManager({
                         <Badge variant="outline" className={`${getStatusColor(player.squad_status)} shadow-sm`}>
                           {player.squad_status === 'STARTING' ? 'Titular' : player.squad_status === 'BENCH' ? 'Banco' : 'Reserva'}
                         </Badge>
+                      </td>
+                      <td className="px-3 py-4 align-middle text-center">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-white/5 border border-white/10 font-mono text-xs font-black text-foreground">
+                          {jerseyMap[player.player_id] ?? '—'}
+                        </span>
                       </td>
                       <td className="p-4 align-middle text-center font-medium">
                         <Badge

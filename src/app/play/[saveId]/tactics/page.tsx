@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getCachedClientAndUser } from '@/lib/supabase/session'
+import { parseIndividualFocus } from '@/lib/game/positionTraining'
 import { TacticsBoard } from './TacticsBoard'
 
 export default async function TacticsPage({ params }: { params: Promise<{ saveId: string }> }) {
@@ -26,7 +27,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
   const countryMeta: any = Array.isArray(clubMeta?.countries) ? clubMeta.countries[0] : clubMeta?.countries
   const clubCountryCode: string = countryMeta?.code || 'BRA'
 
-  const [{ data: tactics }, { data: squad }, { data: clubState }] = await Promise.all([
+  const [{ data: tactics }, { data: squad }, { data: clubState }, { data: trainingPlan }] = await Promise.all([
     supabase
       .from('save_tactics')
       .select(
@@ -48,7 +49,29 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
       .eq('save_id', saveId)
       .eq('club_id', userClubId)
       .maybeSingle(),
+    supabase
+      .from('save_training_plans')
+      .select('individual_focus')
+      .eq('save_id', saveId)
+      .eq('club_id', userClubId)
+      .maybeSingle(),
   ])
+
+  const learnedPositions = parseIndividualFocus(trainingPlan?.individual_focus).learnedPositions || {}
+  const enrichedSquad = (squad || []).map((sp: any) => {
+    const learned = learnedPositions[sp.player_id]
+    if (!learned || learned.length === 0) return sp
+    const pl = Array.isArray(sp.players) ? sp.players[0] : sp.players
+    if (!pl) return sp
+    const mergedSecondary = Array.from(new Set([...(pl.secondary_positions || []), ...learned]))
+    return {
+      ...sp,
+      players: {
+        ...pl,
+        secondary_positions: mergedSecondary,
+      },
+    }
+  })
 
   const rawDef = tactics?.defensive_line
   const numDef = typeof rawDef === 'number' ? rawDef : Number(rawDef)
@@ -107,7 +130,7 @@ export default async function TacticsPage({ params }: { params: Promise<{ saveId
       <TacticsBoard
         saveId={saveId}
         initialTactics={initialTactics}
-        players={(squad || []) as any}
+        players={enrichedSquad as any}
         clubName={clubName}
         clubShortName={clubShortName}
         clubCountryCode={clubCountryCode}

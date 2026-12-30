@@ -1,8 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { getClubCurrency } from '@/lib/formatters'
+import { parseIndividualFocus } from '@/lib/game/positionTraining'
 import { TrainingManager } from './TrainingManager'
 import { StaffPanel } from './StaffPanel'
+import { PositionTrainingPanel } from './PositionTrainingPanel'
 
 function unwrapOne<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null
@@ -42,7 +44,7 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
       .maybeSingle(),
     supabase
       .from('save_players')
-      .select('fitness, players(age)')
+      .select('player_id, current_overall, fitness, players(first_name, last_name, position, secondary_positions, overall, age)')
       .eq('save_id', saveId)
       .eq('club_id', userClubId),
     supabase
@@ -59,16 +61,25 @@ export default async function TrainingPage({ params }: { params: Promise<{ saveI
       ? Math.round(list.reduce((acc, p: any) => acc + (p.fitness ?? 100), 0) / list.length)
       : 100
   const youngPlayersCount = list.filter((p: any) => (p.players?.age ?? 25) <= 23).length
+  const assistantLevel = Number((clubState as any)?.staff_assistant_level || 1)
+  const focusData = parseIndividualFocus(plan?.individual_focus)
 
   return (
     <main className="flex-1 overflow-auto flex flex-col p-6 space-y-6">
       <StaffPanel
         saveId={saveId}
         currency={userCurrency}
-        assistantLevel={Number((clubState as any)?.staff_assistant_level || 1)}
+        assistantLevel={assistantLevel}
         fitnessLevel={Number((clubState as any)?.staff_fitness_level || 1)}
         gkLevel={Number((clubState as any)?.staff_gk_level || 1)}
-        youthDevLevel={Number((clubState as any)?.staff_youth_dev_level || 1)}
+        youthDevLevel={Number((clubState as any)?.staff_youth_dev_level || (clubState as any)?.staff_youth_level || 1)}
+      />
+      <PositionTrainingPanel
+        saveId={saveId}
+        players={list as any}
+        initialTraining={focusData.positionTraining || {}}
+        initialLearned={focusData.learnedPositions || {}}
+        assistantLevel={assistantLevel}
       />
       <TrainingManager
         saveId={saveId}

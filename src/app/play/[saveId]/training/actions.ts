@@ -4,6 +4,10 @@ import { revalidatePath } from 'next/cache'
 import { assertSaveOwnership, requireAuthenticatedUser } from '@/lib/supabase/session'
 import { uuidSchema } from '@/lib/validation/schemas'
 import { runPerformanceProgressionCycle } from '@/lib/game/playerProgressionEngine'
+import {
+  parseIndividualFocus,
+  RETRAINABLE_POSITIONS,
+} from '@/lib/game/positionTraining'
 import { z } from 'zod'
 
 const trainingSchema = z.object({
@@ -156,5 +160,119 @@ export async function applySeasonDevelopmentAction(saveId: string) {
     }
   } catch (err: any) {
     return { error: err?.message || 'Erro ao aplicar evolução do elenco.' }
+  }
+}
+
+export async function startPositionTrainingAction(
+  saveId: string,
+  playerId: string,
+  targetPosition: string
+) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success || !uuidSchema.safeParse(playerId).success) {
+      return { error: 'Dados inválidos para treino posicional.' }
+    }
+    if (!(RETRAINABLE_POSITIONS as readonly string[]).includes(targetPosition)) {
+      return { error: 'Posição alvo inválida.' }
+    }
+
+    const { supabase, user } = await requireAuthenticatedUser()
+    const save = await assertSaveOwnership(supabase, saveId, user.id)
+    const { data: mgr } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', saveId)
+      .single()
+    if (!mgr?.club_id) return { error: 'Clube não encontrado.' }
+
+    const { data: plan } = await supabase
+      .from('save_training_plans')
+      .select('individual_focus')
+      .eq('save_id', saveId)
+      .eq('club_id', mgr.club_id)
+      .maybeSingle()
+
+    const focus = parseIndividualFocus(plan?.individual_focus)
+    const nextFocus = {
+      ...focus,
+      positionTraining: {
+        ...(focus.positionTraining || {}),
+        [playerId]: {
+          targetPosition,
+          progress: 0,
+          startedDate: save.current_date || '2026-01-01',
+        },
+      },
+    }
+
+    const { error } = await supabase.from('save_training_plans').upsert(
+      {
+        save_id: saveId,
+        club_id: mgr.club_id,
+        individual_focus: nextFocus,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'save_id,club_id' }
+    )
+
+    if (error) {
+      return { error: `Erro ao salvar treino de nova função: ${error.message}` }
+    }
+
+    revalidatePath(`/play/${saveId}/training`)
+    revalidatePath(`/play/${saveId}/tactics`)
+    return { success: true }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro inesperado ao iniciar treino posicional.' }
+  }
+}
+
+export async function cancelPositionTrainingAction(saveId: string, playerId: string) {
+  try {
+    if (!uuidSchema.safeParse(saveId).success || !uuidSchema.safeParse(playerId).success) {
+      return { error: 'Dados inválidos.' }
+    }
+
+    const { supabase, user } = await requireAuthenticatedUser()
+    await assertSaveOwnership(supabase, saveId, user.id)
+    const { data: mgr } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', saveId)
+      .single()
+    if (!mgr?.club_id) return { error: 'Clube não encontrado.' }
+
+    const { data: plan } = await supabase
+      .from('save_training_plans')
+      .select('individual_focus')
+      .eq('save_id', saveId)
+      .eq('club_id', mgr.club_id)
+      .maybeSingle()
+
+    const focus = parseIndividualFocus(plan?.individual_focus)
+    const nextTraining = { ...(focus.positionTraining || {}) }
+    delete nextTraining[playerId]
+
+    const { error } = await supabase.from('save_training_plans').upsert(
+      {
+        save_id: saveId,
+        club_id: mgr.club_id,
+        individual_focus: {
+          ...focus,
+          positionTraining: nextTraining,
+        },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'save_id,club_id' }
+    )
+
+    if (error) {
+      return { error: `Erro ao cancelar treino posicional: ${error.message}` }
+    }
+
+    revalidatePath(`/play/${saveId}/training`)
+    return { success: true }
+  } catch (err: any) {
+    return { error: err?.message || 'Erro inesperado ao cancelar treino posicional.' }
   }
 }

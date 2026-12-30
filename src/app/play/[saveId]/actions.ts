@@ -12,6 +12,7 @@ import {
   processTrainingInjuryRisk,
   runPerformanceProgressionCycle,
 } from '@/lib/game/playerProgressionEngine'
+import { advancePositionTraining } from '@/lib/game/positionTraining'
 import { processHomeMatchGateRevenue } from '@/lib/game/matchdayRevenueEngine'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlayerAttributesFM } from '@/lib/constants/football'
@@ -552,6 +553,12 @@ async function simulateDateWindow(
   }
 
   if (userClubId) {
+    const startMs = new Date(`${currentDate}T12:00:00Z`).getTime()
+    const endMs = new Date(`${endDateInclusive}T12:00:00Z`).getTime()
+    const daysElapsed = Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1)
+    postDayTasks.push(
+      advancePositionTraining(supabase, saveId, userClubId, daysElapsed, endDateInclusive).catch(() => {})
+    )
     if (isSeasonClose) {
       postDayTasks.push(
         runPerformanceProgressionCycle(supabase, saveId, userClubId, 'SEASON_END', endDateInclusive).catch(() => {})

@@ -19,7 +19,7 @@ import {
   SUPER_WORLD_CUP_COMP_ID,
   SUPERCUP_COMP_ID,
 } from '@/lib/game/autoDrawCompetitions'
-import { STATE_COMP_ID } from '@/lib/game/autoDrawState'
+import { ensureStateChampionshipDrawn, STATE_COMP_ID } from '@/lib/game/autoDrawState'
 import {
   ClubCompetitionsViewer,
   type ClubCompTab,
@@ -75,6 +75,17 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
   const userCurrency = getClubCurrency(userCountryCode)
   const currentSeason = save.current_season || 2026
   const stateRule = getStateChampionshipRule(userStateCode)
+
+  // Garante que o Estadual brasileiro esteja automaticamente sorteado ao abrir a Visão Geral
+  if (userCountryCode === 'BRA') {
+    await ensureStateChampionshipDrawn(
+      supabase,
+      saveId,
+      userClubId,
+      currentSeason,
+      save.current_date || `${currentSeason}-01-01`
+    )
+  }
 
   // Executa todas as consultas do dashboard em PARALELO e filtra a tabela pela liga do clube!
   const standingsQuery = supabase

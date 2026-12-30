@@ -490,6 +490,8 @@ export function LiveMatchdayClient({
                 minute={state.minute}
                 isRunning={isRunning}
                 speedMs={speedMs}
+                homeMentality={state.homeTeam.tactics?.mentality || 'BALANCED'}
+                awayMentality={state.awayTeam.tactics?.mentality || 'BALANCED'}
                 lastEvent={latestEvent}
                 homeTeamId={homeClub.id}
                 homePossession={state.homeStats.possession}
@@ -778,6 +780,44 @@ export function LiveMatchdayClient({
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Atalhos Rápidos de Beira de Campo (1 clique!) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {[
+                {
+                  label: '🔥 Tudo ou Nada',
+                  active: userTeam.tactics?.mentality === 'VERY_ATTACKING',
+                  patch: { mentality: 'VERY_ATTACKING' as const, pressing: 'GEGENPRESS' as const, defensive_line: 'HIGH' as const },
+                },
+                {
+                  label: '⚔️ Ir p/ Cima',
+                  active: userTeam.tactics?.mentality === 'ATTACKING',
+                  patch: { mentality: 'ATTACKING' as const, pressing: 'HIGH' as const, defensive_line: 'HIGH' as const },
+                },
+                {
+                  label: '⚖️ Equilibrado',
+                  active: (userTeam.tactics?.mentality || 'BALANCED') === 'BALANCED',
+                  patch: { mentality: 'BALANCED' as const, pressing: 'MEDIUM' as const, defensive_line: 'NORMAL' as const },
+                },
+                {
+                  label: '🛡️ Fechar Casinha',
+                  active: userTeam.tactics?.mentality === 'VERY_DEFENSIVE' || userTeam.tactics?.mentality === 'DEFENSIVE',
+                  patch: { mentality: 'VERY_DEFENSIVE' as const, play_style: 'COUNTER' as const, pressing: 'LOW' as const, defensive_line: 'DEEP' as const },
+                },
+              ].map((preset) => (
+                <Button
+                  key={preset.label}
+                  type="button"
+                  size="sm"
+                  disabled={isFinished}
+                  variant={preset.active ? 'default' : 'outline'}
+                  onClick={() => handleTacticChange(preset.patch)}
+                  className="h-8 text-[11px] font-bold px-2"
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+
             {/* Controles rápidos de Tática */}
             <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-black/25 border border-white/10">
               <div className="space-y-1">

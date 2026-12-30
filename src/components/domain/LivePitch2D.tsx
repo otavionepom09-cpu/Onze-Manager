@@ -14,6 +14,8 @@ interface LivePitch2DProps {
   minute: number
   isRunning: boolean
   speedMs?: number
+  homeMentality?: string
+  awayMentality?: string
   lastEvent?: MatchEvent | null
   homeTeamId: string
   homePossession: number
@@ -120,6 +122,8 @@ export function LivePitch2D({
   minute,
   isRunning,
   speedMs = 450,
+  homeMentality = 'BALANCED',
+  awayMentality = 'BALANCED',
   lastEvent,
   homeTeamId,
   homePossession,
@@ -136,6 +140,8 @@ export function LivePitch2D({
     isRunning,
     minute,
     speedMs,
+    homeMentality,
+    awayMentality,
     homePossession,
     hFill,
     aFill,
@@ -146,6 +152,8 @@ export function LivePitch2D({
     isRunning,
     minute,
     speedMs,
+    homeMentality,
+    awayMentality,
     homePossession,
     hFill,
     aFill,
@@ -744,14 +752,25 @@ export function LivePitch2D({
           tx = ball.x - dir * 2.8
           ty = ball.y
         } else {
-          // Bloco coletivo flui do campo de defesa até a área adversária!
+          // Bloco coletivo flui do campo de defesa até a área adversária + reage à mentalidade (Tudo ou Nada vs Fechar a Casinha)!
+          const myMent = p.side === 'home' ? propsRef.current.homeMentality : propsRef.current.awayMentality
+          const mentShift =
+            myMent === 'VERY_ATTACKING'
+              ? dir * 13
+              : myMent === 'ATTACKING'
+              ? dir * 7
+              : myMent === 'VERY_DEFENSIVE'
+              ? dir * -13
+              : myMent === 'DEFENSIVE'
+              ? dir * -7
+              : 0
           const waveShift = sim.attackPhase * (p.role === 'DEF' ? 16 : p.role === 'MID' ? 22 : 24)
           const ballShiftX = ballXNorm * 12
           const ballShiftY = ballYNorm * (isMyBall ? 9 : 15)
           const runX = Math.sin(clock * 1.6 + p.seed) * 4.5
           const runY = Math.cos(clock * 1.9 + p.seed) * 5.0
 
-          tx = p.anchorX + waveShift + ballShiftX * 0.5 + runX
+          tx = p.anchorX + waveShift + mentShift + ballShiftX * 0.5 + runX
           ty = p.anchorY + ballShiftY + runY
 
           if (sim.goalFlashTimer > 0 && sim.goalFlashSide === p.side) {

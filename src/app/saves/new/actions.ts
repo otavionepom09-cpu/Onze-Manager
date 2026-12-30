@@ -94,7 +94,7 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
           supabase.from('save_news_events').insert({
             save_id: saveIdStr,
             event_date: '2026-01-01',
-            category: 'FINANCE',
+            category: 'BOARD',
             title: '🚨 DESAFIO SOBREVIVÊNCIA: Crise Financeira & Transfer Ban Ativo!',
             body: 'Você assumiu o clube em situação dramática: caixa negativo, Transfer Ban Nível 1 ativo e uma dívida de € 4,2 milhões no Onze Capital Bank! Equilibre a folha salarial, venda atletas ou faça campanhas lucrativas para quitar a dívida antes de sofrer perda de pontos.',
           }),
@@ -109,7 +109,7 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
           supabase.from('save_news_events').insert({
             save_id: saveIdStr,
             event_date: '2026-01-01',
-            category: 'COMPETITION',
+            category: 'CAREER',
             title: '🏆 DESAFIO LENDÁRIO: Milagre da Série D!',
             body: 'Com reputação amadora e orçamento enxuto na 4ª divisão brasileira, sua missão é histórica: conquistar os acessos consecutivos e levar este clube até a Copa Libertadores!',
           }),
@@ -124,7 +124,7 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
           supabase.from('save_news_events').insert({
             save_id: saveIdStr,
             event_date: '2026-01-01',
-            category: 'CLUB',
+            category: 'BOARD',
             title: '🌟 DESAFIO VISÃO DE FUTURO: Projeto Base Sub-21!',
             body: 'A diretoria entregou uma Academia de Base Nível 3 e definiu a filosofia do clube: revelar e evoluir jogadores Sub-21 com uma Comissão Técnica 5★, vendê-los por valores milionários e transformar o clube em potência sustentável!',
           }),
@@ -133,7 +133,7 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
         await supabase.from('save_news_events').insert({
           save_id: saveIdStr,
           event_date: '2026-01-01',
-          category: 'COMPETITION',
+          category: 'CAREER',
           title: '👑 DESAFIO GLÓRIA SUPREMA: Rumo ao Super Mundial da FIFA!',
           body: 'A diretoria exige protagonismo absoluto: derrube os gigantes do planeta, conquiste a Liga Nacional, o título Continental e erga o Super Mundial de Clubes da FIFA valendo € 40 milhões!',
         })
@@ -202,7 +202,7 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
               supabase.from('save_news_events').insert({
                 save_id: String(saveId),
                 event_date: '2026-01-01',
-                category: 'CLUB',
+                category: 'CAREER',
                 title: isOwnClub
                   ? `⭐ Joia personalizada no elenco: ${fullName} assina contrato!`
                   : `⭐ Nova joia surge no futebol mundial: ${fullName} (${age} anos)!`,

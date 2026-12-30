@@ -521,55 +521,55 @@ async function simulateDateWindow(
     }
   }
 
-  // Sorteios automáticos oficiais das federações (CBF, CONMEBOL, RFEF, FA, UEFA, FIFA) e avanço automático de fases
+  // Executa rotinas pós-dia em PARALELO para máxima velocidade no +1 Dia / Próximo Jogo!
+  const endYear = Number(endDateInclusive.slice(0, 4))
+  const endMM = Number(endDateInclusive.slice(5, 7))
+  const endDD = Number(endDateInclusive.slice(8, 10))
+  const isMonthBoundary = endDD <= 3 || endDD >= 28
+  const isBallonDorWindow = (endMM === 7 && endDD >= 30) || (endMM === 8 && endDD <= 7)
+  const isSeasonClose = endMM === 12 && endDD >= 20
+  const isBimonthlyClose = [2, 4, 6, 8, 10].includes(endMM) && endDD >= 27
+
+  const postDayTasks: Promise<unknown>[] = []
+
   if (userClubId) {
-    await processAutomaticDrawsAndStages(
-      supabase,
-      saveId,
-      userClubId,
-      currentSeason,
-      endDateInclusive
+    postDayTasks.push(
+      processAutomaticDrawsAndStages(supabase, saveId, userClubId, currentSeason, endDateInclusive).catch(() => {})
     )
   }
 
-  // Avalia vencimento de empréstimos do Onze Capital Bank e folha salarial mensal
-  try {
-    await Promise.all([
-      supabase.rpc('evaluate_bank_loans_for_save', { p_save_id: saveId }),
-      supabase.rpc('process_monthly_wages_for_save', { p_save_id: saveId }),
-    ])
-  } catch {
-    // Ignora silenciosamente se migration ainda não foi executada
+  if (isMonthBoundary) {
+    postDayTasks.push(
+      Promise.resolve(supabase.rpc('evaluate_bank_loans_for_save', { p_save_id: saveId })).catch(() => {}),
+      Promise.resolve(supabase.rpc('process_monthly_wages_for_save', { p_save_id: saveId })).catch(() => {})
+    )
   }
 
-  // Noite da Bola de Ouro automática em 30 de Julho (2 meses após o fim da temporada europeia em Maio)
-  try {
-    const endYear = Number(endDateInclusive.slice(0, 4))
-    if (endDateInclusive >= `${endYear}-07-30`) {
-      await runBallonDorCeremony(supabase, saveId, endYear, `${endYear}-07-30`)
-    }
-  } catch {
-    // Ignora silenciosamente caso a tabela ainda não exista
+  if (isBallonDorWindow) {
+    postDayTasks.push(
+      runBallonDorCeremony(supabase, saveId, endYear, `${endYear}-07-30`).catch(() => {})
+    )
   }
 
-  // Evolução realista por desempenho em campo (a cada 2 meses + grande balanço em Dezembro) e risco de lesão no treino
   if (userClubId) {
-    try {
-      const endMM = Number(endDateInclusive.slice(5, 7))
-      const endDD = Number(endDateInclusive.slice(8, 10))
-      const isSeasonClose = endMM === 12 && endDD >= 20
-      const isBimonthlyClose = [2, 4, 6, 8, 10].includes(endMM) && endDD >= 27
-
-      if (isSeasonClose) {
-        await runPerformanceProgressionCycle(supabase, saveId, userClubId, 'SEASON_END', endDateInclusive)
-      } else if (isBimonthlyClose) {
-        await runPerformanceProgressionCycle(supabase, saveId, userClubId, 'BIMONTHLY', endDateInclusive)
-      }
-
-      await processTrainingInjuryRisk(supabase, saveId, userClubId, endDateInclusive)
-    } catch {
-      // Fallback silencioso para não interromper o avanço de calendário
+    if (isSeasonClose) {
+      postDayTasks.push(
+        runPerformanceProgressionCycle(supabase, saveId, userClubId, 'SEASON_END', endDateInclusive).catch(() => {})
+      )
+    } else if (isBimonthlyClose) {
+      postDayTasks.push(
+        runPerformanceProgressionCycle(supabase, saveId, userClubId, 'BIMONTHLY', endDateInclusive).catch(() => {})
+      )
     }
+    if (endDD % 4 === 0) {
+      postDayTasks.push(
+        processTrainingInjuryRisk(supabase, saveId, userClubId, endDateInclusive).catch(() => {})
+      )
+    }
+  }
+
+  if (postDayTasks.length > 0) {
+    await Promise.all(postDayTasks)
   }
 
   // Revalida o layout do save inteiro uma única vez

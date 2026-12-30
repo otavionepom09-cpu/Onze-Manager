@@ -191,14 +191,14 @@ export async function runBallonDorCeremony(
     {
       save_id: saveId,
       event_date: ceremonyDateISO,
-      category: 'COMPETITION',
+      category: 'SEASON',
       title: `🏆 NOITE DA BOLA DE OURO (${euroSeasonLabel}): ${ballon1.name} é eleito o Melhor do Mundo!`,
       body: `Dois meses após o encerramento da temporada europeia ${euroSeasonLabel}, Paris parou para a cerimônia oficial da Bola de Ouro! ${ballon1.name} (${ballon1.clubName}) superou a concorrência e conquistou o troféu máximo do futebol mundial.\n\nPódio Oficial:\n🥇 1º ${ballon1.name} (${ballon1.clubName})\n🥈 2º ${ballon2.name} (${ballon2.clubName})\n🥉 3º ${ballon3.name} (${ballon3.clubName})`,
     },
     {
       save_id: saveId,
       event_date: ceremonyDateISO,
-      category: 'COMPETITION',
+      category: 'SEASON',
       title: `🌟 Todos os premiados da Noite da Bola de Ouro (${euroSeasonLabel})`,
       body: `Confira os demais vencedores da temporada europeia ${euroSeasonLabel}:\n• ⚽ Chuteira de Ouro: ${topScorer.name} (${topScorer.clubName})\n• 🧤 Troféu Yashin (Melhor Goleiro): ${bestGk.name} (${bestGk.clubName})\n• 🌟 Troféu Kopa (Revelação Sub-21): ${bestU21.name} (${bestU21.clubName}, ${bestU21.age} anos)\n• 👔 Técnico do Ano: ${pickedCoach.name} (${pickedCoach.club})`,
     },
@@ -209,7 +209,7 @@ export async function runBallonDorCeremony(
     newsRows.push({
       save_id: saveId,
       event_date: ceremonyDateISO,
-      category: 'CLUB',
+      category: 'CAREER',
       title: `🎉 ORGULHO NO ${mgrClub?.name || 'CLUBE'}: Atleta do seu elenco brilha na Bola de Ouro!`,
       body: `A torcida está em festa! O trabalho da sua comissão técnica levou um jogador do ${mgrClub?.name || 'seu clube'} ao palco principal da Noite da Bola de Ouro ${euroSeasonLabel}, elevando o prestígio internacional do clube!`,
     })

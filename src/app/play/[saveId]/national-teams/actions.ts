@@ -51,7 +51,7 @@ export async function recordNationalTitleAction(params: {
       supabase.from('save_news_events').insert({
         save_id: save.id,
         event_date: save.current_date || `${seasonYear}-07-19`,
-        category: 'COMPETITION',
+        category: 'CAREER',
         title: `🏆 ${labelTeam} É CAMPEÃ: ${params.tournamentName} (${seasonYear})!`,
         body: `Histórico! Sob o comando de ${mgr?.name || 'seu treinador'}, a ${labelTeam} venceu ${params.opponentName} por ${params.finalScore} na grande final e ergueu a taça de ${params.tournamentName}!`,
       }),

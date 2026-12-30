@@ -71,7 +71,7 @@ export async function runPerformanceProgressionCycle(
     await supabase.from('save_news_events').insert({
       save_id: saveId,
       event_date: currentDateISO,
-      category: 'CLUB',
+      category: 'BOARD',
       title: '⚠️ Relatório Bimestral: Comissão Técnica 1★ travando evolução',
       body: 'O departamento de futebol alertou que a comissão técnica atual (1★) é fraca demais para extrair evolução do elenco. Invista na Comissão Técnica em Treinamento para destravar o crescimento dos seus atletas!',
     })
@@ -246,7 +246,7 @@ export async function runPerformanceProgressionCycle(
   await supabase.from('save_news_events').insert({
     save_id: saveId,
     event_date: currentDateISO,
-    category: 'CLUB',
+    category: 'SEASON',
     title: `📈 ${label}: ${evolvedCount > 0 ? `${evolvedCount} atletas em alta!` : 'Elenco estável'}`,
     body: summaryText,
   })
@@ -318,7 +318,7 @@ export async function processTrainingInjuryRisk(
     supabase.from('save_news_events').insert({
       save_id: saveId,
       event_date: currentDateISO,
-      category: 'INJURY',
+      category: 'MATCH',
       title: `🏥 BOLETIM MÉDICO: ${fullName} se lesiona no treino!`,
       body: `${fullName} sofreu "${inj.name}" (previsão de ~${adjustedDays} dias com o Departamento Médico Nível ${medicalLevel}★). Recomenda-se poupá-lo na Prancheta Tática até recuperar o condicionamento físico!`,
     }),

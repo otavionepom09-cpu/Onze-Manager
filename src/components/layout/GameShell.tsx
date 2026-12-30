@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, Flag, GraduationCap, History, Home, Landmark, Menu, Newspaper, Shield, Smartphone, Trophy, Users, X } from 'lucide-react'
+import { Activity, Award, Briefcase, Calendar, Crown, Dumbbell, Euro, Flag, GraduationCap, History, Home, Landmark, Menu, MessageSquare, Newspaper, Shield, Smartphone, Trophy, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AutoSaveGuard } from '@/components/layout/AutoSaveGuard'
 import { useLocale } from '@/components/i18n/LocaleProvider'
@@ -53,6 +53,12 @@ export function GameShell({
       label: t('nav.squad'),
       icon: Users,
       active: pathname.startsWith(`/play/${saveId}/squad`),
+    },
+    {
+      href: `/play/${saveId}/locker-room`,
+      label: 'Vestiário',
+      icon: MessageSquare,
+      active: pathname.startsWith(`/play/${saveId}/locker-room`),
     },
     {
       href: `/play/${saveId}/tactics`,

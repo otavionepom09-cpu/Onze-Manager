@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { MatchEvent, Player } from '@/engine/match/simulator'
 import { assignSquadJerseyNumbers } from '@/lib/constants/realJerseyNumbers'
+import { getPositionOrder } from '@/lib/i18n/positions'
 
 interface LivePitch2DProps {
   homeName: string
@@ -22,26 +23,39 @@ interface LivePitch2DProps {
   onPossessionSideChange?: (side: 'home' | 'away') => void
 }
 
-// Formação 4-3-3 bem espaçada (0..100 x 0..100) — Casa ataca esq -> dir
+// Formação 4-3-3 bem espaçada e 100% no próprio campo no pontapé inicial (x <= 48) — Casa ataca esq -> dir
 const HOME_ANCHORS = [
   { x: 5.5, y: 50, role: 'GK' },
-  { x: 22, y: 14, role: 'DEF' },
-  { x: 18, y: 37, role: 'DEF' },
-  { x: 18, y: 63, role: 'DEF' },
-  { x: 22, y: 86, role: 'DEF' },
-  { x: 38, y: 22, role: 'MID' },
-  { x: 34, y: 50, role: 'MID' },
-  { x: 38, y: 78, role: 'MID' },
-  { x: 54, y: 16, role: 'ATT' },
-  { x: 57, y: 50, role: 'ATT' },
-  { x: 54, y: 84, role: 'ATT' },
+  { x: 18.5, y: 15, role: 'DEF' },
+  { x: 16.5, y: 38, role: 'DEF' },
+  { x: 16.5, y: 62, role: 'DEF' },
+  { x: 18.5, y: 85, role: 'DEF' },
+  { x: 32, y: 24, role: 'MID' },
+  { x: 29, y: 50, role: 'MID' },
+  { x: 32, y: 76, role: 'MID' },
+  { x: 44.5, y: 18, role: 'ATT' },
+  { x: 47.5, y: 50, role: 'ATT' },
+  { x: 44.5, y: 82, role: 'ATT' },
 ]
 
-const AWAY_ANCHORS = HOME_ANCHORS.map((a) => ({
-  x: 100 - a.x,
-  y: 100 - a.y,
-  role: a.role,
-}))
+// Visitante 100% no seu campo no pontapé inicial (x >= 52), respeitando o círculo central
+const AWAY_ANCHORS = [
+  { x: 94.5, y: 50, role: 'GK' },
+  { x: 81.5, y: 85, role: 'DEF' },
+  { x: 83.5, y: 62, role: 'DEF' },
+  { x: 83.5, y: 38, role: 'DEF' },
+  { x: 81.5, y: 15, role: 'DEF' },
+  { x: 68, y: 76, role: 'MID' },
+  { x: 71, y: 50, role: 'MID' },
+  { x: 68, y: 24, role: 'MID' },
+  { x: 55.5, y: 82, role: 'ATT' },
+  { x: 59.5, y: 50, role: 'ATT' },
+  { x: 55.5, y: 18, role: 'ATT' },
+]
+
+function orderSquadForPitch(list: Player[]): Player[] {
+  return [...list].sort((a, b) => getPositionOrder(a.position) - getPositionOrder(b.position))
+}
 
 interface SimPlayer {
   x: number
@@ -176,8 +190,10 @@ export function LivePitch2D({
   } | null>(null)
 
   if (!simRef.current) {
-    const homeNums = assignSquadJerseyNumbers(homePlayers)
-    const awayNums = assignSquadJerseyNumbers(awayPlayers)
+    const orderedHome = orderSquadForPitch(homePlayers)
+    const orderedAway = orderSquadForPitch(awayPlayers)
+    const homeNums = assignSquadJerseyNumbers(orderedHome)
+    const awayNums = assignSquadJerseyNumbers(orderedAway)
 
     const players: SimPlayer[] = [
       ...HOME_ANCHORS.map((a, idx) => ({
@@ -190,8 +206,8 @@ export function LivePitch2D({
         role: a.role,
         side: 'home' as const,
         index: idx,
-        num: homePlayers[idx] ? homeNums[homePlayers[idx].id] ?? idx + 1 : idx + 1,
-        name: shortSurname(homePlayers[idx], `${homeName.slice(0, 3)}${idx + 1}`),
+        num: orderedHome[idx] ? homeNums[orderedHome[idx].id] ?? idx + 1 : idx + 1,
+        name: shortSurname(orderedHome[idx], `${homeName.slice(0, 3)}${idx + 1}`),
         seed: idx * 1.37 + 0.5,
       })),
       ...AWAY_ANCHORS.map((a, idx) => ({
@@ -204,8 +220,8 @@ export function LivePitch2D({
         role: a.role,
         side: 'away' as const,
         index: idx,
-        num: awayPlayers[idx] ? awayNums[awayPlayers[idx].id] ?? idx + 1 : idx + 1,
-        name: shortSurname(awayPlayers[idx], `${awayName.slice(0, 3)}${idx + 1}`),
+        num: orderedAway[idx] ? awayNums[orderedAway[idx].id] ?? idx + 1 : idx + 1,
+        name: shortSurname(orderedAway[idx], `${awayName.slice(0, 3)}${idx + 1}`),
         seed: idx * 1.73 + 4.1,
       })),
     ]
@@ -218,7 +234,7 @@ export function LivePitch2D({
         z: 0,
         startX: 50,
         startY: 50,
-        targetX: 38,
+        targetX: 34,
         targetY: 50,
         flightT: 0,
         flightDuration: 0.45,
@@ -229,11 +245,11 @@ export function LivePitch2D({
         prevCarrierIdx: -1,
         targetSide: 'home',
         targetIdx: 6,
-        holdTimer: 0.25,
+        holdTimer: 0.35,
         passCount: 0,
         trail: [],
       },
-      attackPhase: 0.15,
+      attackPhase: 0,
       goalFlashTimer: 0,
       goalFlashSide: null,
       offside: null,
@@ -245,14 +261,16 @@ export function LivePitch2D({
     }
   }
 
-  // Atualiza nomes e números em substituições ao vivo
+  // Atualiza nomes e números em substituições ao vivo (ordenados por posição!)
   useEffect(() => {
     const sim = simRef.current
     if (!sim) return
-    const homeNums = assignSquadJerseyNumbers(homePlayers)
-    const awayNums = assignSquadJerseyNumbers(awayPlayers)
+    const orderedHome = orderSquadForPitch(homePlayers)
+    const orderedAway = orderSquadForPitch(awayPlayers)
+    const homeNums = assignSquadJerseyNumbers(orderedHome)
+    const awayNums = assignSquadJerseyNumbers(orderedAway)
     for (const p of sim.players) {
-      const src = p.side === 'home' ? homePlayers[p.index] : awayPlayers[p.index]
+      const src = p.side === 'home' ? orderedHome[p.index] : orderedAway[p.index]
       if (src) {
         p.name = shortSurname(src, p.name)
         p.num = (p.side === 'home' ? homeNums[src.id] : awayNums[src.id]) ?? p.num
@@ -782,7 +800,7 @@ export function LivePitch2D({
         tx = Math.max(5, Math.min(95, tx))
         ty = Math.max(7, Math.min(93, ty))
 
-        // Separação leve para ninguém ficar grudado/empilhado
+        // Separação anti-aglomerado otimizada para os 22 jogadores nunca se sobreporem
         let repX = 0
         let repY = 0
         for (const other of sim.players) {
@@ -790,9 +808,9 @@ export function LivePitch2D({
           const odx = p.x - other.x
           const ody = p.y - other.y
           const d2 = odx * odx + ody * ody
-          if (d2 > 0.01 && d2 < 28) {
+          if (d2 > 0.01 && d2 < 46) {
             const d = Math.sqrt(d2)
-            const push = (5.3 - d) * 2.2
+            const push = (6.8 - d) * 2.5
             repX += (odx / d) * push
             repY += (ody / d) * push
           }

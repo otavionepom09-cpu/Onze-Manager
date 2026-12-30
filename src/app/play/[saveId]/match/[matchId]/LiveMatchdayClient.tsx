@@ -56,6 +56,102 @@ const WEATHER_LABELS: Record<string, string> = {
   COLD: '❄️ Frio',
 }
 
+// Coordenadas do Mini Campo Tático ao Vivo (suporta todas as 13 formações reais)
+const LIVE_FORMATION_SLOTS: Record<string, { label: string; x: number; y: number }[]> = {
+  '4-3-3': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 }, { label: 'CB', x: 38, y: 75 }, { label: 'CB', x: 62, y: 75 }, { label: 'RB', x: 85, y: 72 },
+    { label: 'CM', x: 26, y: 48 }, { label: 'DM', x: 50, y: 55 }, { label: 'CM', x: 74, y: 48 },
+    { label: 'LW', x: 18, y: 22 }, { label: 'ST', x: 50, y: 15 }, { label: 'RW', x: 82, y: 22 },
+  ],
+  '4-2-3-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 }, { label: 'CB', x: 38, y: 75 }, { label: 'CB', x: 62, y: 75 }, { label: 'RB', x: 85, y: 72 },
+    { label: 'DM', x: 36, y: 56 }, { label: 'DM', x: 64, y: 56 },
+    { label: 'LW', x: 18, y: 34 }, { label: 'AM', x: 50, y: 36 }, { label: 'RW', x: 82, y: 34 },
+    { label: 'ST', x: 50, y: 15 },
+  ],
+  '4-4-2': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 }, { label: 'CB', x: 38, y: 75 }, { label: 'CB', x: 62, y: 75 }, { label: 'RB', x: 85, y: 72 },
+    { label: 'LM', x: 15, y: 46 }, { label: 'CM', x: 38, y: 50 }, { label: 'CM', x: 62, y: 50 }, { label: 'RM', x: 85, y: 46 },
+    { label: 'ST', x: 36, y: 18 }, { label: 'ST', x: 64, y: 18 },
+  ],
+  '4-3-1-2': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 }, { label: 'CB', x: 38, y: 75 }, { label: 'CB', x: 62, y: 75 }, { label: 'RB', x: 85, y: 72 },
+    { label: 'CM', x: 25, y: 50 }, { label: 'DM', x: 50, y: 58 }, { label: 'CM', x: 75, y: 50 },
+    { label: 'AM', x: 50, y: 35 },
+    { label: 'ST', x: 36, y: 17 }, { label: 'ST', x: 64, y: 17 },
+  ],
+  '4-1-4-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 }, { label: 'CB', x: 38, y: 75 }, { label: 'CB', x: 62, y: 75 }, { label: 'RB', x: 85, y: 72 },
+    { label: 'DM', x: 50, y: 58 },
+    { label: 'LM', x: 14, y: 40 }, { label: 'CM', x: 37, y: 43 }, { label: 'CM', x: 63, y: 43 }, { label: 'RM', x: 86, y: 40 },
+    { label: 'ST', x: 50, y: 16 },
+  ],
+  '4-3-2-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 72 }, { label: 'CB', x: 38, y: 75 }, { label: 'CB', x: 62, y: 75 }, { label: 'RB', x: 85, y: 72 },
+    { label: 'CM', x: 26, y: 53 }, { label: 'DM', x: 50, y: 56 }, { label: 'CM', x: 74, y: 53 },
+    { label: 'AM', x: 34, y: 33 }, { label: 'AM', x: 66, y: 33 },
+    { label: 'ST', x: 50, y: 15 },
+  ],
+  '4-5-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 73 }, { label: 'CB', x: 38, y: 76 }, { label: 'CB', x: 62, y: 76 }, { label: 'RB', x: 85, y: 73 },
+    { label: 'LM', x: 13, y: 46 }, { label: 'CM', x: 33, y: 50 }, { label: 'DM', x: 50, y: 55 }, { label: 'CM', x: 67, y: 50 }, { label: 'RM', x: 87, y: 46 },
+    { label: 'ST', x: 50, y: 17 },
+  ],
+  '4-2-4': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LB', x: 15, y: 73 }, { label: 'CB', x: 38, y: 76 }, { label: 'CB', x: 62, y: 76 }, { label: 'RB', x: 85, y: 73 },
+    { label: 'CM', x: 37, y: 52 }, { label: 'CM', x: 63, y: 52 },
+    { label: 'LW', x: 14, y: 24 }, { label: 'ST', x: 38, y: 17 }, { label: 'ST', x: 62, y: 17 }, { label: 'RW', x: 86, y: 24 },
+  ],
+  '3-5-2': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'CB', x: 25, y: 74 }, { label: 'CB', x: 50, y: 76 }, { label: 'CB', x: 75, y: 74 },
+    { label: 'LM', x: 12, y: 48 }, { label: 'DM', x: 35, y: 54 }, { label: 'AM', x: 50, y: 38 }, { label: 'DM', x: 65, y: 54 }, { label: 'RM', x: 88, y: 48 },
+    { label: 'ST', x: 36, y: 18 }, { label: 'ST', x: 64, y: 18 },
+  ],
+  '3-4-3': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'CB', x: 24, y: 74 }, { label: 'CB', x: 50, y: 76 }, { label: 'CB', x: 76, y: 74 },
+    { label: 'LM', x: 13, y: 48 }, { label: 'CM', x: 38, y: 52 }, { label: 'CM', x: 62, y: 52 }, { label: 'RM', x: 87, y: 48 },
+    { label: 'LW', x: 18, y: 22 }, { label: 'ST', x: 50, y: 15 }, { label: 'RW', x: 82, y: 22 },
+  ],
+  '3-4-2-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'CB', x: 24, y: 74 }, { label: 'CB', x: 50, y: 76 }, { label: 'CB', x: 76, y: 74 },
+    { label: 'LWB', x: 13, y: 52 }, { label: 'DM', x: 38, y: 55 }, { label: 'DM', x: 62, y: 55 }, { label: 'RWB', x: 87, y: 52 },
+    { label: 'AM', x: 33, y: 33 }, { label: 'AM', x: 67, y: 33 },
+    { label: 'ST', x: 50, y: 15 },
+  ],
+  '5-3-2': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LWB', x: 12, y: 66 }, { label: 'CB', x: 30, y: 75 }, { label: 'CB', x: 50, y: 76 }, { label: 'CB', x: 70, y: 75 }, { label: 'RWB', x: 88, y: 66 },
+    { label: 'CM', x: 28, y: 48 }, { label: 'CM', x: 50, y: 52 }, { label: 'CM', x: 72, y: 48 },
+    { label: 'ST', x: 36, y: 18 }, { label: 'ST', x: 64, y: 18 },
+  ],
+  '5-4-1': [
+    { label: 'GK', x: 50, y: 90 },
+    { label: 'LWB', x: 12, y: 67 }, { label: 'CB', x: 30, y: 76 }, { label: 'CB', x: 50, y: 77 }, { label: 'CB', x: 70, y: 76 }, { label: 'RWB', x: 88, y: 67 },
+    { label: 'LM', x: 16, y: 46 }, { label: 'CM', x: 39, y: 50 }, { label: 'CM', x: 61, y: 50 }, { label: 'RM', x: 84, y: 46 },
+    { label: 'ST', x: 50, y: 18 },
+  ],
+}
+
+const LIVE_BENCH_GROUPS: { id: string; label: string; color: string; positions: string[] }[] = [
+  { id: 'GK', label: '🧤 Goleiros', color: 'text-amber-400', positions: ['GK'] },
+  { id: 'CB', label: '🛡️ Zagueiros', color: 'text-sky-400', positions: ['CB'] },
+  { id: 'FB', label: '🪽 Laterais & Alas', color: 'text-cyan-400', positions: ['LB', 'RB', 'LWB', 'RWB'] },
+  { id: 'DM', label: '🔒 Volantes', color: 'text-emerald-400', positions: ['DM'] },
+  { id: 'MID', label: '⚙️ Meio-Campistas', color: 'text-green-400', positions: ['CM', 'LM', 'RM', 'AM'] },
+  { id: 'ATT', label: '⚡ Pontas & Atacantes', color: 'text-rose-400', positions: ['LW', 'RW', 'CF', 'ST'] },
+]
+
 export function LiveMatchdayClient({
   saveId,
   matchId,
@@ -109,6 +205,7 @@ export function LiveMatchdayClient({
   const [halfTimeTalkUsed, setHalfTimeTalkUsed] = useState(false)
   const [selectedOutId, setSelectedOutId] = useState<string>('')
   const [selectedInId, setSelectedInId] = useState<string>('')
+  const [lineupView, setLineupView] = useState<'pitch' | 'list'>('pitch')
   const [varAlert, setVarAlert] = useState<{ status: 'CHECKING' | 'CONFIRMED'; text: string } | null>(null)
   const [livePossessionSide, setLivePossessionSide] = useState<'home' | 'away'>('home')
 
@@ -192,25 +289,28 @@ export function LiveMatchdayClient({
   )
 
   const groupedBench = useMemo(() => {
-    const groups: { id: string; label: string; color: string; players: Player[] }[] = [
-      { id: 'GK', label: '🧤 Goleiros', color: 'text-amber-400', players: [] },
-      { id: 'DEF', label: '🛡️ Defesa', color: 'text-sky-400', players: [] },
-      { id: 'MID', label: '⚙️ Meio-Campo', color: 'text-emerald-400', players: [] },
-      { id: 'ATT', label: '⚡ Ataque', color: 'text-rose-400', players: [] },
-    ]
     const sorted = [...userBench].sort((a, b) => {
       const diff = getPositionOrder(a.position) - getPositionOrder(b.position)
       if (diff !== 0) return diff
       return b.overall - a.overall
     })
-    for (const p of sorted) {
-      const sec = getPositionSector(p.position)
-      const target =
-        groups.find((g) => g.id === sec) || groups[2]
-      target.players.push(p)
+    const groups = LIVE_BENCH_GROUPS.map((g) => ({
+      ...g,
+      players: sorted.filter((p) => g.positions.includes(p.position)),
+    })).filter((g) => g.players.length > 0)
+
+    const known = new Set(LIVE_BENCH_GROUPS.flatMap((g) => g.positions))
+    const others = sorted.filter((p) => !known.has(p.position))
+    if (others.length > 0) {
+      groups.push({ id: 'OTHER', label: 'Outros', color: 'text-muted-foreground', positions: [], players: others })
     }
-    return groups.filter((g) => g.players.length > 0)
+    return groups
   }, [userBench])
+
+  const livePitchCoords = useMemo(() => {
+    const form = userTeam.tactics?.formation || '4-3-3'
+    return LIVE_FORMATION_SLOTS[form] || LIVE_FORMATION_SLOTS['4-3-3']
+  }, [userTeam.tactics?.formation])
 
   const tiredStartersCount = useMemo(
     () => userTeam.players.filter((p) => (p.fitness ?? 90) < 68).length,
@@ -861,67 +961,144 @@ export function LiveMatchdayClient({
               </div>
             )}
 
-            {/* Grade Interativa: Em Campo (Esquerda) x Banco por Posição (Direita) */}
+            {/* Grade Interativa: Campo Tático / Em Campo (Esquerda) x Banco por Posição (Direita) */}
             <div className="grid gap-4 md:grid-cols-2">
-              {/* Em Campo (11 Titulares) */}
+              {/* Em Campo (11 Titulares — Campo Tático visual igual Táticas ou Lista) */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                  <span>Em Campo (selecione quem sai)</span>
-                  <span className="text-[10px] font-normal">Fôlego</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                    Em Campo ({userTeam.tactics?.formation || '4-3-3'})
+                  </span>
+                  <div className="flex items-center gap-1 bg-background/60 p-0.5 rounded-md border border-border">
+                    <button
+                      type="button"
+                      onClick={() => setLineupView('pitch')}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                        lineupView === 'pitch' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Campo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLineupView('list')}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                        lineupView === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Lista
+                    </button>
+                  </div>
                 </div>
-                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
-                  {sortedStarters.map((p) => {
-                    const fit = Math.round(p.fitness ?? 90)
-                    const isSelected = selectedOutId === p.id
-                    const fitBarColor =
-                      fit >= 75 ? 'bg-emerald-500' : fit >= 58 ? 'bg-amber-400' : 'bg-red-500'
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        disabled={isFinished || userSubsUsed >= 5}
-                        onClick={() => setSelectedOutId(isSelected ? '' : p.id)}
-                        className={`w-full p-2 rounded-lg border text-left transition-all flex items-center justify-between gap-2 ${
-                          isSelected
-                            ? 'border-red-500 bg-red-500/15 ring-1 ring-red-500/60'
-                            : fit < 62
-                            ? 'border-amber-500/35 bg-amber-500/5 hover:border-amber-400'
-                            : 'border-white/10 bg-background/40 hover:border-primary/40'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-6 h-6 rounded bg-white/10 text-[10px] font-mono font-black flex items-center justify-center shrink-0">
-                            {userJerseyMap[p.id] ?? '—'}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            className={`${posBadgeClass(p.position)} text-[10px] px-1.5 py-0 font-black shrink-0`}
+
+                {lineupView === 'pitch' ? (
+                  <div className="relative w-full aspect-[4/5] max-h-[365px] rounded-xl overflow-hidden border border-emerald-500/35 bg-gradient-to-b from-emerald-950/95 via-emerald-900/80 to-emerald-950/95 shadow-inner select-none">
+                    {/* Linhas do Mini Campo Tático */}
+                    <div className="absolute inset-2.5 border border-white/20 rounded-sm pointer-events-none" />
+                    <div className="absolute left-2.5 right-2.5 top-1/2 border-t border-white/20 pointer-events-none" />
+                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 rounded-full border border-white/20 pointer-events-none" />
+                    <div className="absolute left-1/2 bottom-2.5 -translate-x-1/2 w-28 h-10 border border-b-0 border-white/20 pointer-events-none" />
+                    <div className="absolute left-1/2 top-2.5 -translate-x-1/2 w-28 h-10 border border-t-0 border-white/20 pointer-events-none" />
+
+                    {livePitchCoords.map((slot, idx) => {
+                      const p = sortedStarters[idx]
+                      if (!p) return null
+                      const fit = Math.round(p.fitness ?? 90)
+                      const isSelected = selectedOutId === p.id
+                      const fitBarColor =
+                        fit >= 75 ? 'bg-emerald-400' : fit >= 58 ? 'bg-amber-400' : 'bg-red-500'
+                      const shortName = (p.last_name || p.first_name).split(' ')[0].slice(0, 10)
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={isFinished || userSubsUsed >= 5}
+                          onClick={() => setSelectedOutId(isSelected ? '' : p.id)}
+                          style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+                          title={`${p.first_name} ${p.last_name} (${getLocalizedPosition(p.position, locale)}) • OVR ${p.overall} • Fôlego ${fit}%`}
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 transition-transform ${
+                            isSelected ? 'scale-115 z-20' : 'z-10 hover:scale-110'
+                          }`}
+                        >
+                          <div
+                            className={`w-8 h-8 rounded-full flex items-center justify-center font-mono text-[11px] font-black shadow-md border-2 transition-all ${
+                              isSelected
+                                ? 'bg-red-600 text-white border-white ring-2 ring-red-400'
+                                : idx === 0
+                                ? 'bg-amber-500 text-slate-950 border-white/80'
+                                : fit < 60
+                                ? 'bg-slate-900 text-amber-300 border-red-400 animate-pulse'
+                                : 'bg-emerald-600 text-white border-white/80'
+                            }`}
                           >
-                            {getLocalizedPosition(p.position, locale)}
-                          </Badge>
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold truncate">
-                              {p.first_name} {p.last_name}
-                            </div>
-                            <div className="text-[10px] text-muted-foreground flex items-center gap-1.5">
-                              <span>OVR {p.overall}</span>
-                              {isSelected && <span className="text-red-400 font-black">• SAI</span>}
-                              {fit < 60 && !isSelected && (
-                                <span className="text-red-400 font-bold animate-pulse">• Cansado</span>
-                              )}
-                            </div>
+                            {userJerseyMap[p.id] ?? idx + 1}
                           </div>
-                        </div>
-                        <div className="w-12 shrink-0 text-right space-y-1">
-                          <div className="text-[10px] font-bold tabular-nums">{fit}%</div>
-                          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                          <div className="px-1.5 py-0.5 rounded bg-black/85 border border-white/15 text-[9px] font-bold text-white leading-none whitespace-nowrap max-w-[74px] truncate">
+                            <span className="text-primary mr-0.5">{getLocalizedPosition(p.position, locale)}</span>
+                            {shortName}
+                          </div>
+                          <div className="w-10 h-1 rounded-full bg-black/70 overflow-hidden border border-white/15">
                             <div className={`h-full ${fitBarColor}`} style={{ width: `${fit}%` }} />
                           </div>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-[365px] overflow-y-auto pr-1">
+                    {sortedStarters.map((p) => {
+                      const fit = Math.round(p.fitness ?? 90)
+                      const isSelected = selectedOutId === p.id
+                      const fitBarColor =
+                        fit >= 75 ? 'bg-emerald-500' : fit >= 58 ? 'bg-amber-400' : 'bg-red-500'
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={isFinished || userSubsUsed >= 5}
+                          onClick={() => setSelectedOutId(isSelected ? '' : p.id)}
+                          className={`w-full p-2 rounded-lg border text-left transition-all flex items-center justify-between gap-2 ${
+                            isSelected
+                              ? 'border-red-500 bg-red-500/15 ring-1 ring-red-500/60'
+                              : fit < 62
+                              ? 'border-amber-500/35 bg-amber-500/5 hover:border-amber-400'
+                              : 'border-white/10 bg-background/40 hover:border-primary/40'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-6 h-6 rounded bg-white/10 text-[10px] font-mono font-black flex items-center justify-center shrink-0">
+                              {userJerseyMap[p.id] ?? '—'}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className={`${posBadgeClass(p.position)} text-[10px] px-1.5 py-0 font-black shrink-0`}
+                            >
+                              {getLocalizedPosition(p.position, locale)}
+                            </Badge>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold truncate">
+                                {p.first_name} {p.last_name}
+                              </div>
+                              <div className="text-[10px] text-muted-foreground flex items-center gap-1.5">
+                                <span>OVR {p.overall}</span>
+                                {isSelected && <span className="text-red-400 font-black">• SAI</span>}
+                                {fit < 60 && !isSelected && (
+                                  <span className="text-red-400 font-bold animate-pulse">• Cansado</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="w-12 shrink-0 text-right space-y-1">
+                            <div className="text-[10px] font-bold tabular-nums">{fit}%</div>
+                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div className={`h-full ${fitBarColor}`} style={{ width: `${fit}%` }} />
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Banco de Reservas Organizado por Posição */}

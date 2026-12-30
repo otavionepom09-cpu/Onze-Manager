@@ -11,12 +11,15 @@ import {
   Camera,
   CheckCircle2,
   Globe2,
+  Image as ImageIcon,
   Loader2,
+  Palette,
   Search,
   Settings2,
   Shield,
   Sliders,
   Sparkles,
+  Trash2,
   Trophy,
   Upload,
   User,
@@ -31,7 +34,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrencyCompact, formatCurrencyEUR } from '@/lib/formatters'
-import { ClubCrest } from '@/components/domain/ClubCrest'
+import {
+  ClubCrest,
+  saveCustomClubCrest,
+  type CrestPattern,
+  type CrestShape,
+  type CustomCrestConfig,
+} from '@/components/domain/ClubCrest'
 import { CountryFlag } from '@/components/domain/CountryFlag'
 import { ManagerAvatar, ManagerLicenseCard3D } from '@/components/domain/ManagerAvatar'
 import {
@@ -399,6 +408,70 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [customStadiumCap, setCustomStadiumCap] = useState('8000')
   const [customBudgetEur, setCustomBudgetEur] = useState('400000')
   const [customClubPlayers, setCustomClubPlayers] = useState<CustomClubPlayerDraft[]>(DEFAULT_CUSTOM_SQUAD)
+  const [crestMode, setCrestMode] = useState<'DESIGN' | 'UPLOAD'>('DESIGN')
+  const [customCrestImage, setCustomCrestImage] = useState<string | null>(null)
+  const [crestPrimary, setCrestPrimary] = useState('#10b981')
+  const [crestSecondary, setCrestSecondary] = useState('#0f172a')
+  const [crestAccent, setCrestAccent] = useState('#facc15')
+  const [crestShape, setCrestShape] = useState<CrestShape>('shield')
+  const [crestPattern, setCrestPattern] = useState<CrestPattern>('vertical_stripes')
+  const crestFileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const activeCustomCrest: CustomCrestConfig = useMemo(() => {
+    if (crestMode === 'UPLOAD' && customCrestImage) {
+      return { type: 'IMAGE', dataUrl: customCrestImage }
+    }
+    return {
+      type: 'SVG',
+      primary: crestPrimary,
+      secondary: crestSecondary,
+      accent: crestAccent,
+      shape: crestShape,
+      pattern: crestPattern,
+      short: (customClubShort.trim() || customClubName.trim().replace(/[^A-Za-z]/g, '').slice(0, 3) || 'CLB')
+        .toUpperCase()
+        .slice(0, 3),
+    }
+  }, [crestMode, customCrestImage, crestPrimary, crestSecondary, crestAccent, crestShape, crestPattern, customClubShort, customClubName])
+
+  const handleCrestUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const size = 160
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.clearRect(0, 0, size, size)
+        const scale = Math.min(size / img.width, size / img.height)
+        const dw = img.width * scale
+        const dh = img.height * scale
+        const dx = (size - dw) / 2
+        const dy = (size - dh) / 2
+        ctx.drawImage(img, dx, dy, dw, dh)
+        const dataUrl = canvas.toDataURL('image/png')
+        setCustomCrestImage(dataUrl)
+        setCrestMode('UPLOAD')
+      }
+      if (typeof reader.result === 'string') {
+        img.src = reader.result
+      }
+    }
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
+
+  const handleRemoveCrestImage = () => {
+    setCustomCrestImage(null)
+    if (crestFileInputRef.current) {
+      crestFileInputRef.current.value = ''
+    }
+  }
 
   // Se veio de um desafio e já sorteou o clube, pula direto para Etapa 4 (Treinador)
   useEffect(() => {
@@ -661,6 +734,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
       fd.set('challengeSlug', initialChallenge)
     }
     if (isCustomClubMode && customClubName.trim().length >= 3) {
+      saveCustomClubCrest(customClubName.trim(), activeCustomCrest)
       fd.set(
         'customClubJson',
         JSON.stringify({
@@ -1028,6 +1102,195 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                     </select>
                   </div>
                 )}
+              </div>
+
+              {/* Escudo do Clube: Upload (IA/PNG) ou Criador Integrado */}
+              <div className="p-4 rounded-xl border border-border bg-background/40 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-sm font-bold flex items-center gap-1.5">
+                      <Shield className="h-4 w-4 text-emerald-400" />
+                      Escudo do Clube (Exclusivo da Sua Carreira)
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Suba um escudo pronto (ex: criado por IA em PNG/JPG) ou desenhe o seu próprio escudo agora mesmo. Isolado apenas no seu universo!
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 bg-background/80 p-1 rounded-lg border border-border shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setCrestMode('DESIGN')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                        crestMode === 'DESIGN'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Palette className="h-3.5 w-3.5" />
+                      Criar Escudo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCrestMode('UPLOAD')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                        crestMode === 'UPLOAD'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      Subir Imagem
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-[160px_1fr] items-center">
+                  {/* Preview ao vivo */}
+                  <div className="flex flex-col items-center justify-center p-4 rounded-xl border border-border/80 bg-slate-950/60 gap-2">
+                    <ClubCrest
+                      name={customClubName || 'Meu Clube'}
+                      shortName={customClubShort || 'CLB'}
+                      customCrest={activeCustomCrest}
+                      size={88}
+                    />
+                    <span className="text-[11px] font-bold text-slate-300 text-center truncate max-w-[140px]">
+                      {customClubName.trim() || 'Seu Clube'}
+                    </span>
+                  </div>
+
+                  {crestMode === 'UPLOAD' ? (
+                    <div className="space-y-3">
+                      <input
+                        ref={crestFileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handleCrestUpload}
+                        className="hidden"
+                      />
+                      <div className="p-4 rounded-xl border border-dashed border-border bg-background/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                            <ImageIcon className="h-5 w-5 text-emerald-400" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold">
+                              {customCrestImage ? 'Escudo personalizado carregado!' : 'Envie seu escudo (PNG com fundo transparente recomendado)'}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              Aceita imagens criadas por IA, Canva ou Photoshop (PNG, JPG, WebP).
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => crestFileInputRef.current?.click()}
+                            className="gap-1.5 text-xs font-bold"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            {customCrestImage ? 'Trocar Imagem' : 'Escolher Arquivo'}
+                          </Button>
+                          {customCrestImage && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              onClick={handleRemoveCrestImage}
+                              className="gap-1.5 text-xs font-bold"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Excluir Escudo
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      {!customCrestImage && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Se preferir não enviar uma imagem agora, o escudo desenhado na aba <strong>Criar Escudo</strong> será usado automaticamente.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Formato do Escudo</Label>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {(
+                              [
+                                { id: 'shield', label: 'Escudo' },
+                                { id: 'circle', label: 'Circular' },
+                                { id: 'classic', label: 'Clássico' },
+                                { id: 'diamond', label: 'Diamante' },
+                              ] as { id: CrestShape; label: string }[]
+                            ).map((sh) => (
+                              <button
+                                key={sh.id}
+                                type="button"
+                                onClick={() => setCrestShape(sh.id)}
+                                className={`px-2 py-1.5 rounded-md border text-[11px] font-semibold transition-colors ${
+                                  crestShape === sh.id
+                                    ? 'border-primary bg-primary/15 text-primary'
+                                    : 'border-border bg-background/50 text-muted-foreground hover:text-foreground'
+                                }`}
+                              >
+                                {sh.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Padrão / Listras</Label>
+                          <select
+                            value={crestPattern}
+                            onChange={(e) => setCrestPattern(e.target.value as CrestPattern)}
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                          >
+                            <option value="vertical_stripes">Listras Verticais</option>
+                            <option value="horizontal_hoops">Listras Horizontais</option>
+                            <option value="diagonal_sash">Faixa Diagonal</option>
+                            <option value="halves">Metades (Bicolor)</option>
+                            <option value="tricolor_band">Tricolor</option>
+                            <option value="solid">Cor Sólida</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-3">
+                        <label className="flex items-center gap-2 p-2 rounded-lg border border-border bg-background/50 cursor-pointer">
+                          <input
+                            type="color"
+                            value={crestPrimary}
+                            onChange={(e) => setCrestPrimary(e.target.value)}
+                            className="w-7 h-7 rounded border-0 bg-transparent cursor-pointer"
+                          />
+                          <span className="text-[11px] font-semibold">Cor Principal</span>
+                        </label>
+                        <label className="flex items-center gap-2 p-2 rounded-lg border border-border bg-background/50 cursor-pointer">
+                          <input
+                            type="color"
+                            value={crestSecondary}
+                            onChange={(e) => setCrestSecondary(e.target.value)}
+                            className="w-7 h-7 rounded border-0 bg-transparent cursor-pointer"
+                          />
+                          <span className="text-[11px] font-semibold">Cor Secundária</span>
+                        </label>
+                        <label className="flex items-center gap-2 p-2 rounded-lg border border-border bg-background/50 cursor-pointer">
+                          <input
+                            type="color"
+                            value={crestAccent}
+                            onChange={(e) => setCrestAccent(e.target.value)}
+                            className="w-7 h-7 rounded border-0 bg-transparent cursor-pointer"
+                          />
+                          <span className="text-[11px] font-semibold">Detalhe / Borda</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Elenco Inicial (18 a 27 Jogadores · 60 OVR fixo · Potencial Oculto!) */}
@@ -1854,6 +2117,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                     <ClubCrest
                       name={isCustomClubMode ? customClubName : selectedClub?.name || ''}
                       shortName={isCustomClubMode ? customClubShort : selectedClub?.short_name}
+                      customCrest={isCustomClubMode ? activeCustomCrest : undefined}
                       size={44}
                     />
                     <div>

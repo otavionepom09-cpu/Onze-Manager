@@ -1,10 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { CLUB_CREST_URLS } from '@/lib/constants/clubCrestUrls'
 
-type CrestShape = 'shield' | 'circle' | 'classic' | 'diamond'
-type CrestPattern =
+export type CrestShape = 'shield' | 'circle' | 'classic' | 'diamond'
+export type CrestPattern =
   | 'vertical_stripes'
   | 'horizontal_hoops'
   | 'diagonal_sash'
@@ -12,6 +12,52 @@ type CrestPattern =
   | 'halves'
   | 'solid'
   | 'canton_stripes'
+
+export type CustomCrestConfig =
+  | { type: 'IMAGE'; dataUrl: string }
+  | {
+      type: 'SVG'
+      primary: string
+      secondary: string
+      accent?: string
+      shape: CrestShape
+      pattern: CrestPattern
+      short?: string
+    }
+
+export const CUSTOM_CRESTS_STORAGE_KEY = 'onze_custom_club_crests_v1'
+
+export function saveCustomClubCrest(clubName: string, config: CustomCrestConfig | null) {
+  if (typeof window === 'undefined') return
+  const key = clubName.trim().toLowerCase()
+  if (!key) return
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_CRESTS_STORAGE_KEY)
+    const map: Record<string, CustomCrestConfig> = raw ? JSON.parse(raw) : {}
+    if (config === null) {
+      delete map[key]
+    } else {
+      map[key] = config
+    }
+    window.localStorage.setItem(CUSTOM_CRESTS_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    // ignore storage quota / private mode errors
+  }
+}
+
+export function getCustomClubCrest(clubName: string): CustomCrestConfig | null {
+  if (typeof window === 'undefined') return null
+  const key = clubName.trim().toLowerCase()
+  if (!key) return null
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_CRESTS_STORAGE_KEY)
+    if (!raw) return null
+    const map: Record<string, CustomCrestConfig> = JSON.parse(raw)
+    return map[key] || null
+  } catch {
+    return null
+  }
+}
 
 interface ClubIdentity {
   primary: string
@@ -124,6 +170,7 @@ export function ClubCrest({
   shortName,
   primaryColor,
   secondaryColor,
+  customCrest,
   size = 36,
   className = '',
 }: {
@@ -131,12 +178,35 @@ export function ClubCrest({
   shortName?: string | null
   primaryColor?: string | null
   secondaryColor?: string | null
+  customCrest?: CustomCrestConfig | null
   size?: number
   className?: string
 }) {
   const [imgFailed, setImgFailed] = useState(false)
+  const [storedCrest, setStoredCrest] = useState<CustomCrestConfig | null>(null)
   const key = (name || '').trim().toLowerCase()
-  const realCrestUrl = CLUB_CREST_URLS[key]
+
+  useEffect(() => {
+    if (customCrest !== undefined) return
+    setStoredCrest(getCustomClubCrest(key))
+  }, [customCrest, key])
+
+  const activeCustom = customCrest !== undefined ? customCrest : storedCrest
+
+  if (activeCustom?.type === 'IMAGE' && activeCustom.dataUrl) {
+    return (
+      <img
+        src={activeCustom.dataUrl}
+        alt={`Escudo ${name}`}
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        className={`object-contain shrink-0 drop-shadow-sm select-none ${className}`}
+      />
+    )
+  }
+
+  const realCrestUrl = activeCustom ? undefined : CLUB_CREST_URLS[key]
 
   if (realCrestUrl && !imgFailed) {
     return (
@@ -153,19 +223,39 @@ export function ClubCrest({
     )
   }
 
-  const known = CLUB_IDENTITIES[key]
-  const hash = hashString(name || 'Club')
+  const known = activeCustom ? undefined : CLUB_IDENTITIES[key]
+  const hash = hashString(
+    activeCustom?.type === 'SVG'
+      ? `${name}-${activeCustom.shape}-${activeCustom.pattern}-${activeCustom.primary}-${activeCustom.secondary}`
+      : name || 'Club'
+  )
   const [fbPrimary, fbSecondary, fbAccent] = FALLBACK_PALETTES[hash % FALLBACK_PALETTES.length]
 
-  const primary = primaryColor || known?.primary || fbPrimary
-  const secondary = secondaryColor || known?.secondary || fbSecondary
-  const accent = known?.accent || fbAccent
-  const shape: CrestShape = known?.shape || (['shield', 'circle', 'classic'][hash % 3] as CrestShape)
+  const primary =
+    (activeCustom?.type === 'SVG' ? activeCustom.primary : null) ||
+    primaryColor ||
+    known?.primary ||
+    fbPrimary
+  const secondary =
+    (activeCustom?.type === 'SVG' ? activeCustom.secondary : null) ||
+    secondaryColor ||
+    known?.secondary ||
+    fbSecondary
+  const accent =
+    (activeCustom?.type === 'SVG' ? activeCustom.accent : null) ||
+    known?.accent ||
+    fbAccent
+  const shape: CrestShape =
+    (activeCustom?.type === 'SVG' ? activeCustom.shape : null) ||
+    known?.shape ||
+    (['shield', 'circle', 'classic'][hash % 3] as CrestShape)
   const pattern: CrestPattern =
+    (activeCustom?.type === 'SVG' ? activeCustom.pattern : null) ||
     known?.pattern ||
     (['vertical_stripes', 'horizontal_hoops', 'diagonal_sash', 'halves'][hash % 4] as CrestPattern)
   const stars = known?.stars || 0
   const label = (
+    (activeCustom?.type === 'SVG' ? activeCustom.short : null) ||
     known?.short ||
     shortName ||
     name.replace(/[^A-Za-z]/g, '').slice(0, 3) ||

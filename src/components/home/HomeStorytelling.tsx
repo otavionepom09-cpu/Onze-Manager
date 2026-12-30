@@ -420,12 +420,12 @@ export function HomeStorytelling() {
                   Ato I — A Prancheta & Os Onze
                 </div>
                 <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-                  O vestiário silencia. Os onze titulares são seus.
+                  O vestiário silencia. Onze camisas esperam a sua voz.
                 </h2>
               </div>
               <p className="text-slate-400 max-w-md text-sm sm:text-base leading-relaxed">
-                Escolha o clube, teste a formação agora mesmo e arraste qualquer atleta no campo
-                dentro do jogo para transformar sua ideia tática em vitórias reais.
+                A dez minutos do apito inicial, não existe sorte — existe o seu plano. Mova cada
+                peça no gramado, segure o fôlego no VAR e faça a substituição que muda uma era.
               </p>
             </div>
 
@@ -582,12 +582,12 @@ export function HomeStorytelling() {
                   Ato II — O Universo & O Mercado
                 </div>
                 <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-                  Um mundo inteiro girando enquanto você negocia
+                  Enquanto o mundo dorme, o mercado decide campeões
                 </h2>
               </div>
               <p className="text-slate-400 max-w-md text-sm sm:text-base leading-relaxed">
-                16 países totalmente jogáveis + 24 nações continentais da CONMEBOL, UEFA e FIFA
-                disputando todas as ligas e copas ao mesmo tempo em câmbio real (R$, € e £).
+                16 países jogáveis e outras 24 nações continentais rodando ao mesmo tempo em câmbio
+                real (R$, € e £). Cada negociação pode mudar o destino do seu clube.
               </p>
             </div>
 
@@ -616,20 +616,20 @@ export function HomeStorytelling() {
                 {
                   icon: SearchCheck,
                   tag: 'JANELAS & DEADLINE DAY',
-                  title: 'Janelas Oficiais & Olheiro 2 Dias',
-                  desc: 'Janelas de transferência reais em cada um dos 16 países com Deadline Day. Envie seu olheiro por 2 dias para revelar valores ocultos de joias.',
+                  title: 'A Corrida Contra o Relógio',
+                  desc: 'Faltam horas para o fechamento da janela no seu país. Seu olheiro voltou com o relatório secreto daquela joia escondida — é agora ou só na próxima temporada.',
                 },
                 {
                   icon: Handshake,
-                  tag: 'CLÁUSULAS & MULTA',
-                  title: 'Sala CEO, % Revenda & Empréstimo',
-                  desc: 'Negocie ao vivo com medidor de confiança, ofereça % de mais-valia futura para baixar o preço, pague multas rescisórias ou feche empréstimo c/ opção.',
+                  tag: 'A MESA DE NEGOCIAÇÃO',
+                  title: 'Olho no Olho com o Rival',
+                  desc: 'Cada oferta muda o clima na sala. Ofereça percentual de revenda futura para destravar o acordo, pague a multa rescisória à vista ou feche um empréstimo com opção de compra.',
                 },
                 {
                   icon: Globe2,
                   tag: 'LEI BOSMAN (€ 0)',
-                  title: 'Pré-Contratos Gratuitos',
-                  desc: 'Mesmo com a janela fechada, monitore atletas nos últimos 6 meses de contrato e assine pré-contrato de graça (€ 0) direto com o jogador.',
+                  title: 'O Golpe de Mestre Gratuito',
+                  desc: 'Nos últimos seis meses de contrato, você chega antes dos gigantes, enfrenta a renovação de última hora do clube atual e arranca um craque sem pagar um centavo.',
                 },
               ].map((card) => {
                 const Icon = card.icon
@@ -665,10 +665,10 @@ export function HomeStorytelling() {
                 <span className="h-px w-8 bg-amber-400" />
               </div>
               <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
-                Vencer é obrigação. Sobreviver é arte.
+                Vencer é obrigação. Sobreviver é para poucos.
               </h2>
               <p className="text-slate-400 text-sm sm:text-base">
-                Aqui o futebol cobra caro fora das quatro linhas — exatamente como na vida real.
+                Quando as luzes do estádio se apagam, começa o jogo mais difícil: manter o clube vivo, o vestiário fechado e a torcida do seu lado.
               </p>
             </div>
 
@@ -677,26 +677,26 @@ export function HomeStorytelling() {
                 {
                   icon: Landmark,
                   color: 'text-rose-400',
-                  title: 'Fair Play (FFP) & Transfer Ban',
-                  desc: 'Semáforo oficial de Fair Play Financeiro 2026, Direitos de TV, ampliação de estádio (+5.000 lugares) e Transfer Ban para dívidas bancárias.',
+                  title: 'Fair Play & O Peso do Caixa',
+                  desc: 'Amplie o estádio, negocie cotas de TV e respeite o Fair Play Financeiro. Um passo errado no banco traz Transfer Ban, perda de pontos e fúria nas arquibancadas.',
                 },
                 {
                   icon: AlertTriangle,
                   color: 'text-orange-400',
-                  title: 'Coletiva de Imprensa & Vestiário',
-                  desc: 'Responda a perguntas de jornalistas pré e pós-jogo para mexer na moral do elenco, confiança da diretoria e apoio da torcida.',
+                  title: 'Os Microfones da Coletiva',
+                  desc: 'Luzes na cara após um clássico tenso. Cada frase sua vira manchete na manhã seguinte — pode incendiar o vestiário, blindar o elenco ou irritar a diretoria.',
                 },
                 {
                   icon: Smartphone,
                   color: 'text-emerald-400',
-                  title: 'Celular do Treinador',
-                  desc: 'Receba propostas orgânicas de clubes e seleções (Masculinas e Femininas) compatíveis com sua reputação e ofertas por seus atletas.',
+                  title: 'O Celular Não Para',
+                  desc: 'Depois de uma grande campanha, o telefone vibra no bolso: propostas reais de clubes maiores e convites oficiais de seleções disputando o seu trabalho.',
                 },
                 {
                   icon: UserCheck,
                   color: 'text-sky-400',
-                  title: '283+ Técnicos Reais',
-                  desc: 'Jogue com o técnico real do clube em 2026 ou crie o seu com foto — o técnico substituído vira agente livre e pode treinar seus rivais.',
+                  title: 'Lendas à Beira do Campo',
+                  desc: 'Mais de 283 técnicos reais comandando o futebol mundial. Assuma como o treinador oficial do clube ou escreva sua própria lenda enfrentando todos eles.',
                 },
               ].map((item) => {
                 const Icon = item.icon
@@ -725,11 +725,10 @@ export function HomeStorytelling() {
                 <span className="h-px w-8 bg-emerald-400" />
               </div>
               <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
-                Da 4ª divisão ao Super Mundial da FIFA
+                Da 4ª divisão ao grito de campeão do mundo
               </h2>
               <p className="text-slate-400 text-sm sm:text-base">
-                Sorteios automáticos nas datas reais das federações, Bola de Ouro todo dia 3 de
-                janeiro e 704 clubes jogáveis para você escrever sua lenda.
+                Cada decisão, cada gol nos acréscimos e cada noite sem dormir constroem o momento em que a taça finalmente sobe nas suas mãos.
               </p>
             </div>
 
@@ -742,10 +741,10 @@ export function HomeStorytelling() {
                     91 Seleções FIFA · Masculino &amp; Feminino (6 Confederações)
                   </div>
                   <h3 className="text-2xl sm:text-3xl font-black text-white">
-                    Comande Clube + Seleção ao mesmo tempo rumo à Copa do Mundo 2026
+                    O hino toca. Um país inteiro respira a sua convocação.
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-                    Receba convites orgânicos de seleções Masculinas e Femininas (100% separadas), faça sua convocação oficial de 23 atletas reais, reponha cortes por lesão e dispute Copa do Mundo, Copa América, UEFA Euro, AFCON, Copa da Ásia, Copa Ouro, Nations League e Finalíssima.
+                    Comande seu clube e uma Seleção Masculina ou Feminina ao mesmo tempo, escolha 23 nomes reais, supere cortes de lesão na véspera da estreia e leve uma nação inteira às lágrimas na Copa do Mundo de 2026, Copa América, Euro, AFCON, Copa da Ásia e Copa Ouro.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 shrink-0">
@@ -761,18 +760,18 @@ export function HomeStorytelling() {
               {[
                 {
                   icon: CalendarCheck2,
-                  title: 'Sorteios Oficiais Automáticos',
-                  desc: 'CBF, CONMEBOL, UEFA, RFEF, FA e FIFA sorteiam Estaduais, Copas Nacionais, Pré-Libertadores e Champions nas datas oficiais.',
+                  title: 'O Frio na Barriga do Sorteio',
+                  desc: 'As bolinhas giram nas datas reais das federações. Estaduais, Copas, Libertadores e Champions ganham vida com o chaveamento oficial da temporada.',
                 },
                 {
                   icon: Trophy,
-                  title: 'Tela de Campeão & Galeria Real',
-                  desc: 'Celebração especial com o troféu oficial quando você é campeão antecipado na liga ou vence uma final — pronto para compartilhar!',
+                  title: 'A Noite da Volta Olímpica',
+                  desc: 'Quando a matemática confirma o título antecipado ou o apito encerra a grande final, a taça oficial sobe diante da sua torcida e entra para a eternidade.',
                 },
                 {
                   icon: Crown,
-                  title: 'Bola de Ouro & Super Mundial',
-                  desc: 'Todo dia 03/01 o mundo para para premiar o Melhor do Mundo, Luva de Ouro, Revelação Sub-21 e Técnico do Ano.',
+                  title: 'A Gala da Bola de Ouro',
+                  desc: 'Em 3 de janeiro, os holofotes do planeta se voltam para o tapete vermelho: Bola de Ouro, Luva de Ouro, Revelação Sub-21 e Técnico do Ano.',
                 },
               ].map((h) => {
                 const Icon = h.icon

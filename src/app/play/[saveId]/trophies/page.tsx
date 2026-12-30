@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { TrophyIllustration } from '@/components/domain/TrophyIllustration'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { ShareCareerButton } from '@/components/domain/ShareCareerButton'
+import { BallonDorModal } from '@/components/domain/BallonDorModal'
 import { NATIONAL_TOURNAMENTS } from '@/lib/constants/nationalTeams'
 import { generateSeasonAwardsAction } from '../actions'
 
@@ -158,13 +159,21 @@ export default async function TrophiesPage({ params }: { params: Promise<{ saveI
               </Button>
             </form>
           ) : (
-            <Badge
-              variant="outline"
-              className="border-amber-500/40 bg-amber-500/10 text-amber-300 px-3 py-2 text-xs font-semibold gap-1.5 w-fit"
-            >
-              <CalendarClock className="h-3.5 w-3.5" />
-              Próxima Cerimônia ({nextCeremonyYear}): {nextCeremonyDateBR}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <BallonDorModal
+                saveId={saveId}
+                managerName={mgr?.name || 'Treinador'}
+                awards={(awards || []) as any}
+                showReplayButton={true}
+              />
+              <Badge
+                variant="outline"
+                className="border-amber-500/40 bg-amber-500/10 text-amber-300 px-3 py-2 text-xs font-semibold gap-1.5 w-fit"
+              >
+                <CalendarClock className="h-3.5 w-3.5" />
+                Próxima Cerimônia ({nextCeremonyYear}): {nextCeremonyDateBR}
+              </Badge>
+            </div>
           )}
         </CardHeader>
         <CardContent>

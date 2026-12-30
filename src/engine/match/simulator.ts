@@ -424,13 +424,16 @@ export interface LiveMatchState {
   awayMoraleBoost: number
   events: MatchEvent[]
   performances: Record<string, PlayerPerformance>
+  isDerby?: boolean
+  derbyName?: string | null
 }
 
 export function createLiveMatchState(
   homeTeam: Team,
   awayTeam: Team,
   homeBench: Player[],
-  awayBench: Player[]
+  awayBench: Player[],
+  options?: { isDerby?: boolean; derbyName?: string | null }
 ): LiveMatchState {
   const weathers: MatchReport['weather'][] = ['CLEAR', 'CLEAR', 'RAIN', 'HOT', 'COLD']
   const weather = weathers[Math.floor(Math.random() * weathers.length)]
@@ -494,8 +497,20 @@ export function createLiveMatchState(
     momentum: 0,
     homeMoraleBoost: 0,
     awayMoraleBoost: 0,
-    events: [],
+    events: options?.isDerby
+      ? [
+          {
+            minute: 1,
+            type: 'CHANCE',
+            team_id: homeTeam.id,
+            player_id: 'derby-kickoff',
+            description: `🔥 DIA DE CLÁSSICO (${options.derbyName || 'Rivalidade Histórica'})! Estádio pulsando, jogadores no limite e arbitragem atenta!`,
+          },
+        ]
+      : [],
     performances,
+    isDerby: Boolean(options?.isDerby),
+    derbyName: options?.derbyName || null,
   }
 }
 
@@ -503,9 +518,10 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
   if (prev.minute >= 90) return prev
 
   const nextMin = prev.minute + 1
+  const derbyDrain = prev.isDerby ? 1.28 : 1.0
   const homePlayers = prev.homeTeam.players.map((p) => ({
     ...p,
-    fitness: Math.max(40, (p.fitness ?? 95) - (prev.homeTeam.tactics?.pressing === 'GEGENPRESS' ? 0.28 : 0.16)),
+    fitness: Math.max(40, (p.fitness ?? 95) - (prev.homeTeam.tactics?.pressing === 'GEGENPRESS' ? 0.28 : 0.16) * derbyDrain),
   }))
   const awayPlayers = prev.awayTeam.players.map((p) => ({
     ...p,
@@ -651,11 +667,13 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
     } else if (actionRoll < 0.72) {
       atkStats.corners += 1
       ballZone = isHomeAction ? 88 : 12
-    } else if (actionRoll < 0.94) {
+    } else if (actionRoll < (prev.isDerby ? 0.96 : 0.94)) {
       defStats.fouls += 1
       const offender = pickPlayer(defPlayers, ['CB', 'DM', 'LB', 'RB', 'CM'])
       const cardRoll = Math.random()
-      if (cardRoll < 0.22) {
+      const yellowThreshold = prev.isDerby ? 0.36 : 0.22
+      const redThreshold = prev.isDerby ? 0.392 : 0.235
+      if (cardRoll < yellowThreshold) {
         defStats.yellowCards += 1
         if (offender && performances[offender.id]) {
           performances[offender.id] = {
@@ -669,9 +687,11 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
           team_id: defTeam.id,
           player_id: offender?.id || 'unknown',
           player_name: offender ? `${offender.first_name} ${offender.last_name}` : 'Jogador',
-          description: `Cartão amarelo para ${offender?.last_name || 'jogador'}.`,
+          description: prev.isDerby
+            ? `🔥 Entrada duríssima no clássico! Cartão amarelo para ${offender?.last_name || 'jogador'} e clima quente em campo!`
+            : `Cartão amarelo para ${offender?.last_name || 'jogador'}.`,
         })
-      } else if (cardRoll < 0.235) {
+      } else if (cardRoll < redThreshold) {
         defStats.redCards += 1
         if (offender && performances[offender.id]) {
           performances[offender.id] = {
@@ -685,7 +705,9 @@ export function stepLiveMatchMinute(prev: LiveMatchState): LiveMatchState {
           team_id: defTeam.id,
           player_id: offender?.id || 'unknown',
           player_name: offender ? `${offender.first_name} ${offender.last_name}` : 'Jogador',
-          description: `Cartão vermelho! ${offender?.last_name || 'Jogador'} expulso!`,
+          description: prev.isDerby
+            ? `🟥 EXPULSÃO NO CLÁSSICO! ${offender?.last_name || 'Jogador'} perde a cabeça em dividida forte e leva vermelho direto!`
+            : `Cartão vermelho! ${offender?.last_name || 'Jogador'} expulso!`,
         })
       }
     } else {

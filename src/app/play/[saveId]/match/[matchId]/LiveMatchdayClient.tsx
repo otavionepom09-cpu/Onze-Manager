@@ -77,6 +77,8 @@ export function LiveMatchdayClient({
   const [isSaving, startSaving] = useTransition()
   const [saveError, setSaveError] = useState<string | null>(null)
 
+  const derbyName = useMemo(() => getDerbyName(homeClub.name, awayClub.name), [homeClub.name, awayClub.name])
+
   const [state, setState] = useState<LiveMatchState>(() =>
     createLiveMatchState(
       {
@@ -94,7 +96,8 @@ export function LiveMatchdayClient({
         tactics: awayClub.tactics,
       },
       homeClub.bench,
-      awayClub.bench
+      awayClub.bench,
+      { isDerby: Boolean(derbyName), derbyName }
     )
   )
 
@@ -269,7 +272,13 @@ export function LiveMatchdayClient({
   return (
     <div className="max-w-6xl mx-auto w-full space-y-5">
       {/* Broadcast Scoreboard */}
-      <Card className="bg-gradient-to-br from-card via-card to-primary/10 border-primary/25 shadow-2xl">
+      <Card
+        className={
+          derbyName
+            ? 'bg-gradient-to-br from-[#1f0b0b] via-card to-amber-950/35 border-amber-500/60 shadow-2xl shadow-amber-500/15'
+            : 'bg-gradient-to-br from-card via-card to-primary/10 border-primary/25 shadow-2xl'
+        }
+      >
         <CardContent className="p-5 md:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">

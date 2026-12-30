@@ -41,13 +41,29 @@ const DERBIES: DerbyInfo[] = [
   { teams: ['Liverpool', 'Manchester United'], name: 'North-West Derby' },
   { teams: ['Manchester City', 'Manchester United'], name: 'Manchester Derby' },
   { teams: ['Chelsea', 'Arsenal'], name: 'London Derby' },
-  // Mundo
+  // Mundo (Itália, Alemanha, França, Portugal, Holanda, Argentina, México, EUA, Arábia, Colômbia, Uruguai, Chile, Japão)
   { teams: ['River Plate', 'Boca Juniors'], name: 'Superclásico' },
+  { teams: ['Independiente', 'Racing Club'], name: 'Clásico de Avellaneda' },
   { teams: ['Inter Milan', 'AC Milan'], name: 'Derby della Madonnina' },
+  { teams: ['Juventus', 'Inter Milan'], name: "Derby d'Italia" },
+  { teams: ['AS Roma', 'Lazio'], name: 'Derby della Capitale' },
   { teams: ['Bayern Munich', 'Borussia Dortmund'], name: 'Der Klassiker' },
+  { teams: ['Borussia Dortmund', 'FC Schalke 04'], name: 'Revierderby' },
+  { teams: ['Paris Saint-Germain', 'Olympique de Marseille'], name: 'Le Classique' },
   { teams: ['Benfica', 'Sporting CP'], name: 'Derby de Lisboa' },
   { teams: ['Benfica', 'FC Porto'], name: 'O Clássico' },
+  { teams: ['Ajax', 'Feyenoord'], name: 'De Klassieker' },
+  { teams: ['Ajax', 'PSV Eindhoven'], name: 'De Topper' },
+  { teams: ['Club América', 'CD Guadalajara'], name: 'Clásico Nacional' },
+  { teams: ['Monterrey', 'Tigres UANL'], name: 'Clásico Regiomontano' },
+  { teams: ['Los Angeles FC', 'LA Galaxy'], name: 'El Tráfico' },
+  { teams: ['Al-Hilal', 'Al-Nassr'], name: 'Riyadh Derby' },
+  { teams: ['Al-Ittihad', 'Al-Ahli'], name: 'Jeddah Derby' },
+  { teams: ['Atlético Nacional', 'Millonarios'], name: 'Superclásico Colombiano' },
   { teams: ['Nacional', 'Peñarol'], name: 'Clásico del Fútbol Uruguayo' },
+  { teams: ['Colo-Colo', 'Universidad de Chile'], name: 'Superclásico Chileno' },
+  { teams: ['Gamba Osaka', 'Cerezo Osaka'], name: 'Osaka Derby' },
+  { teams: ['Urawa Red Diamonds', 'FC Tokyo'], name: 'Clássico da J1 League' },
 ]
 
 export function getDerbyName(homeName?: string | null, awayName?: string | null): string | null {

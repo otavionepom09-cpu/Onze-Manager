@@ -8,6 +8,7 @@ import { ActionSubmitButton } from '@/components/layout/ActionSubmitButton'
 import { ClubCrest } from '@/components/domain/ClubCrest'
 import { ManagerAvatar } from '@/components/domain/ManagerAvatar'
 import { getClubTheme } from '@/lib/constants/clubColors'
+import { getDerbyName } from '@/lib/constants/rivalries'
 import { getLeagueRuleSet } from '@/lib/constants/leagueRules'
 import { getStateChampionshipRule } from '@/lib/constants/stateChampionships'
 import {
@@ -410,8 +411,32 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
     }
   }
 
+  const upcomingDerby = nextMatch ? getDerbyName(nextHome?.name, nextAway?.name) : null
+  const nextOpponentName = nextMatch
+    ? nextMatch.home_team_id === userClubId
+      ? nextAway?.name || null
+      : nextHome?.name || null
+    : null
+
   return (
     <main className="flex-1 overflow-auto flex flex-col bg-background/95">
+        {upcomingDerby && nextMatch && (
+          <div className="mx-4 sm:mx-6 mt-4 p-4 rounded-2xl border border-amber-500/55 bg-gradient-to-r from-red-950/60 via-amber-950/40 to-[#0B1220] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg shadow-amber-500/10">
+            <div className="space-y-0.5">
+              <div className="text-xs font-black uppercase tracking-widest text-amber-300">
+                🔥 SEMANA DE CLÁSSICO: {upcomingDerby}
+              </div>
+              <p className="text-xs text-slate-200">
+                <strong>{nextHome?.name} × {nextAway?.name}</strong> ({formatDateBR(nextMatch.match_date)}) — Estádio 98% lotado, jogo muito mais pegado, desgaste físico elevado e coletiva especial ativada!
+              </p>
+            </div>
+            <Link href={`/play/${save.id}/match/${nextMatch.id}`} className="shrink-0">
+              <Button size="sm" className="font-black bg-amber-400 hover:bg-amber-300 text-slate-950 gap-1.5">
+                <Play className="h-3.5 w-3.5" /> Entrar no Clássico
+              </Button>
+            </Link>
+          </div>
+        )}
         <EarlyChampionBanner
           saveId={saveId}
           clubName={clubName}
@@ -626,7 +651,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
                   )}
                 </div>
 
-                <PressConferenceCard saveId={save.id} />
+                <PressConferenceCard
+                  saveId={save.id}
+                  derbyName={upcomingDerby}
+                  nextOpponentName={nextOpponentName}
+                />
 
               </CardContent>
             </Card>

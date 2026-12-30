@@ -573,7 +573,8 @@ export function getLeagueRuleSet(
         { id: 'ucl-qual', label: 'Play-off da UEFA Champions League', shortBadge: 'PRÉ-UCL', from: 2, to: 2, ...ZONE_STYLES.greenDark },
         { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 3, to: 3, ...ZONE_STYLES.blue },
         { id: 'uecl', label: 'UEFA Conference League', shortBadge: 'UECL', from: 4, to: 4, ...ZONE_STYLES.indigo },
-        { id: 'rel', label: 'Rebaixamento (Liga Portugal 2)', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+        { id: 'playout-por', label: 'Play-off de Permanência (16º)', shortBadge: 'PLAY-OUT', from: 16, to: 16, ...ZONE_STYLES.greenDark },
+        { id: 'rel', label: 'Rebaixamento Direto (Liga Portugal 2)', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
       ],
       cupQualificationNote: 'Campeão da Taça de Portugal vai à UEFA Europa League e disputa a Supertaça Cândido de Oliveira.',
     }
@@ -651,20 +652,25 @@ export function getLeagueRuleSet(
     const info = cupLabels[cc] || { cup: 'Copa Nacional', supercup: 'Supercopa Nacional' }
 
     const noRelegation = cc === 'USA' || cc === 'MEX'
+    const libEnd = cc === 'ARG' || cc === 'MEX' || cc === 'USA' ? 3 : 2
+    const preLibEnd = cc === 'COL' || cc === 'URU' ? 4 : libEnd + 1
+    const sulaStart = preLibEnd + 1
+    const sulaEnd = cc === 'ARG' ? 9 : cc === 'CHI' ? 7 : 8
+    const relCount = cc === 'URU' ? -3 : -2
 
     return {
       zones: [
-        { id: 'libertadores', label: 'Copa Libertadores (Fase de Grupos)', shortBadge: 'LIB', from: 1, to: 3, ...ZONE_STYLES.greenBright },
-        { id: 'pre-libertadores', label: 'Pré-Libertadores (Fase Preliminar)', shortBadge: 'PRÉ-LIB', from: 4, to: 4, ...ZONE_STYLES.greenDark },
-        { id: 'sul-americana', label: 'Copa Sul-Americana (Fase de Grupos)', shortBadge: 'SULA', from: 5, to: 8, ...ZONE_STYLES.blue },
+        { id: 'libertadores', label: 'Copa Libertadores (Fase de Grupos)', shortBadge: 'LIB', from: 1, to: libEnd, ...ZONE_STYLES.greenBright },
+        { id: 'pre-libertadores', label: 'Pré-Libertadores (Fase Preliminar)', shortBadge: 'PRÉ-LIB', from: libEnd + 1, to: preLibEnd, ...ZONE_STYLES.greenDark },
+        { id: 'sul-americana', label: 'Copa Sul-Americana (Fase de Grupos)', shortBadge: 'SULA', from: sulaStart, to: sulaEnd, ...ZONE_STYLES.blue },
         ...(noRelegation
           ? []
-          : [{ id: 'relegation', label: 'Rebaixamento', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red }]),
+          : [{ id: 'relegation', label: `Rebaixamento (${Math.abs(relCount)} clubes)`, shortBadge: 'DESC', from: relCount, to: totalTeams, ...ZONE_STYLES.red }]),
       ],
       cupQualificationNote: noRelegation
         ? `Liga sem rebaixamento direto (regra oficial ${cc === 'USA' ? 'MLS' : 'Liga MX'}). Campeão da ${info.cup} garante vaga direta na Copa Libertadores e disputa a ${info.supercup}.`
         : `Campeão da ${info.cup} garante vaga direta na Copa Libertadores e disputa a ${info.supercup} contra o campeão nacional.`,
-      preliminaryNote: 'O 4º colocado disputa a Pré-Libertadores (vencedores avançam à Fase de Grupos da Libertadores; eliminados caem para a Fase de Grupos da Sul-Americana).',
+      preliminaryNote: `Classificados da zona PRÉ-LIB disputam a Pré-Libertadores (vencedores avançam à Fase de Grupos da Libertadores; eliminados caem para a Fase de Grupos da Sul-Americana).`,
     }
   }
 

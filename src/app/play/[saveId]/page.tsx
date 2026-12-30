@@ -241,20 +241,25 @@ export default async function DashboardPage({ params }: { params: Promise<{ save
     knockoutByComp.set(m.competition_id, list)
   }
 
-  const fedName =
-    userCountryCode === 'BRA'
-      ? 'CBF'
-      : userCountryCode === 'ESP'
-      ? 'RFEF'
-      : userCountryCode === 'ENG'
-      ? 'FA'
-      : userCountryCode === 'GER'
-      ? 'DFB'
-      : userCountryCode === 'ITA'
-      ? 'FIGC'
-      : userCountryCode === 'FRA'
-      ? 'FFF'
-      : 'Federação Nacional'
+  const FEDERATION_MAP: Record<string, string> = {
+    BRA: 'CBF',
+    ESP: 'RFEF',
+    ENG: 'FA',
+    GER: 'DFB',
+    ITA: 'FIGC',
+    FRA: 'FFF',
+    POR: 'FPF (Portugal)',
+    NED: 'KNVB',
+    ARG: 'AFA',
+    MEX: 'FMF',
+    USA: 'USSF / MLS',
+    KSA: 'SAFF',
+    JPN: 'JFA',
+    COL: 'Dimayor',
+    URU: 'AUF',
+    CHI: 'ANFP',
+  }
+  const fedName = FEDERATION_MAP[userCountryCode] || 'Federação Nacional'
 
   const compTabs: ClubCompTab[] = []
 

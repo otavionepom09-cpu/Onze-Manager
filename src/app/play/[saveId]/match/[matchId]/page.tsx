@@ -43,7 +43,7 @@ function splitSquad(rows: any[] | null): { starters: Player[]; bench: Player[] }
   const bench = mapped
     .filter((p) => !starterIds.has(p.id))
     .sort((a, b) => (a.squad_status === 'BENCH' ? -1 : 1) || b.overall - a.overall)
-    .slice(0, 7)
+    .slice(0, 13)
 
   return { starters, bench }
 }

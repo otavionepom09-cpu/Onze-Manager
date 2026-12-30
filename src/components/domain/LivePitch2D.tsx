@@ -292,45 +292,59 @@ export function LivePitch2D({
     const ball = sim.ball
 
     if (lastEvent.type === 'OFFSIDE') {
-      const lineX = isHomeEv ? 75 : 25
-      const atkX = isHomeEv ? 81 : 19
-      const atkY = 24 + ((lastEvent.minute * 19) % 52)
+      // Passe enfiado REAL até o atacante adiantado (sem teleporte!) — o usuário vê a jogada do impedimento
+      const dir = isHomeEv ? 1 : -1
+      const defLineCandidates = sim.players
+        .filter((p) => p.side === defSide && p.role === 'DEF')
+        .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
+      const lastDef = defLineCandidates[0]
       const striker = sim.players.find((p) => p.side === atkSide && p.index === 9)
-      const lastDef = sim.players.find((p) => p.side === defSide && p.index === 2)
-      if (striker) {
-        striker.x = atkX
-        striker.y = atkY
-      }
-      if (lastDef) {
-        lastDef.x = lineX
-        lastDef.y = Math.max(20, Math.min(80, atkY + (atkY > 50 ? -10 : 10)))
-      }
-      ball.x = atkX
-      ball.y = atkY
-      ball.inFlight = false
-      ball.carrierSide = defSide
-      ball.carrierIdx = 2
+      const passer =
+        sim.players.find((p) => p.side === atkSide && p.index === 6) ||
+        sim.players.find((p) => p.side === atkSide && p.index === 5)
+
+      const lineX = lastDef ? lastDef.x : isHomeEv ? 72 : 28
+      const atkX = Math.max(10, Math.min(90, lineX + dir * 4.5))
+      const atkY = striker ? striker.y : 42 + ((lastEvent.minute * 13) % 24)
+
+      ball.startX = passer ? passer.x : ball.x
+      ball.startY = passer ? passer.y : ball.y
+      ball.targetX = atkX
+      ball.targetY = atkY
+      const dist = Math.hypot(atkX - ball.startX, atkY - ball.startY)
+      ball.flightT = 0
+      ball.flightDuration = Math.max(0.35, Math.min(0.75, dist / 52))
+      ball.inFlight = true
+      ball.isShot = false
+      ball.carrierSide = atkSide
+      ball.carrierIdx = passer ? passer.index : 6
+      ball.targetSide = defSide
+      ball.targetIdx = lastDef ? lastDef.index : 2
       ball.holdTimer = 1.4
-      sim.offside = { timer: 1.8, lineX, atkX, atkY }
+      sim.offside = { timer: 2.2, lineX, atkX, atkY }
       sim.banner = {
-        text: 'Impedimento',
+        text: '🚩 Impedimento — Passe enfiado adiantado',
         bg: 'rgba(10, 15, 28, 0.92)',
         fg: '#facc15',
         border: '#facc15',
-        timer: 1.9,
+        timer: 2.2,
       }
       return
     }
 
     if (lastEvent.type === 'DISALLOWED_GOAL') {
-      const defX = isHomeEv ? 79 : 21
-      const atkX = isHomeEv ? 82.5 : 17.5
+      const defLineCandidates = sim.players
+        .filter((p) => p.side === defSide && p.role === 'DEF')
+        .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
+      const defX = defLineCandidates[0]?.x ?? (isHomeEv ? 78 : 22)
+      const atkX = isHomeEv ? Math.min(90, defX + 3) : Math.max(10, defX - 3)
       ball.startX = ball.x
       ball.startY = ball.y
       ball.targetX = isHomeEv ? 96.5 : 3.5
       ball.targetY = 50
+      const dist = Math.hypot(ball.targetX - ball.startX, ball.targetY - ball.startY)
       ball.flightT = 0
-      ball.flightDuration = 0.35
+      ball.flightDuration = Math.max(0.38, Math.min(0.75, dist / 58))
       ball.inFlight = true
       ball.isShot = true
       ball.targetSide = defSide
@@ -347,25 +361,22 @@ export function LivePitch2D({
     }
 
     if (lastEvent.type === 'GOAL') {
-      const shooterIdx = 8 + (lastEvent.minute % 3)
-      const shooter = sim.players.find((p) => p.side === atkSide && p.index === shooterIdx)
-      if (shooter) {
-        shooter.x = isHomeEv ? 83 : 17
-        shooter.y = 40 + ((lastEvent.minute * 7) % 20)
-        ball.startX = shooter.x
-        ball.startY = shooter.y
-      } else {
-        ball.startX = ball.x
-        ball.startY = ball.y
-      }
+      // Finalização a partir do atacante mais avançado (sem teleporte brusco!)
+      const attackers = sim.players
+        .filter((p) => p.side === atkSide && p.role !== 'GK')
+        .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
+      const shooter = attackers[0]
+      ball.startX = shooter ? shooter.x : ball.x
+      ball.startY = shooter ? shooter.y : ball.y
       ball.carrierSide = atkSide
-      ball.carrierIdx = shooterIdx
+      ball.carrierIdx = shooter ? shooter.index : 9
       ball.targetSide = defSide
       ball.targetIdx = 9
       ball.targetX = isHomeEv ? 97.2 : 2.8
       ball.targetY = 46 + (lastEvent.minute % 2 === 0 ? 6 : -2)
+      const dist = Math.hypot(ball.targetX - ball.startX, ball.targetY - ball.startY)
       ball.flightT = 0
-      ball.flightDuration = 0.38
+      ball.flightDuration = Math.max(0.34, Math.min(0.72, dist / 64))
       ball.inFlight = true
       ball.isShot = true
       ball.holdTimer = 1.6
@@ -383,25 +394,21 @@ export function LivePitch2D({
     }
 
     if (lastEvent.type === 'SAVE' || lastEvent.type === 'CHANCE' || lastEvent.type === 'PENALTY') {
-      const shooterIdx = lastEvent.type === 'PENALTY' ? 9 : 8 + (lastEvent.minute % 3)
-      const shooter = sim.players.find((p) => p.side === atkSide && p.index === shooterIdx)
-      if (shooter) {
-        shooter.x = lastEvent.type === 'PENALTY' ? (isHomeEv ? 87 : 13) : isHomeEv ? 82 : 18
-        shooter.y = lastEvent.type === 'PENALTY' ? 50 : 32 + ((lastEvent.minute * 11) % 36)
-        ball.startX = shooter.x
-        ball.startY = shooter.y
-      } else {
-        ball.startX = ball.x
-        ball.startY = ball.y
-      }
+      const attackers = sim.players
+        .filter((p) => p.side === atkSide && p.role !== 'GK')
+        .sort((a, b) => (isHomeEv ? b.x - a.x : a.x - b.x))
+      const shooter = attackers[0]
+      ball.startX = lastEvent.type === 'PENALTY' ? (isHomeEv ? 87 : 13) : shooter ? shooter.x : ball.x
+      ball.startY = lastEvent.type === 'PENALTY' ? 50 : shooter ? shooter.y : ball.y
       ball.carrierSide = atkSide
-      ball.carrierIdx = shooterIdx
+      ball.carrierIdx = shooter ? shooter.index : 9
       ball.targetSide = defSide
       ball.targetIdx = 0
       ball.targetX = isHomeEv ? 94.5 : 5.5
       ball.targetY = 44 + ((lastEvent.minute * 5) % 12)
+      const dist = Math.hypot(ball.targetX - ball.startX, ball.targetY - ball.startY)
       ball.flightT = 0
-      ball.flightDuration = 0.36
+      ball.flightDuration = Math.max(0.32, Math.min(0.7, dist / 62))
       ball.inFlight = true
       ball.isShot = true
       ball.holdTimer = 0.7
@@ -678,23 +685,24 @@ export function LivePitch2D({
                 ? turnoverBase * (1.25 - homeBias)
                 : turnoverBase * (0.25 + homeBias)
 
-            if (Math.random() < turnoverChance) {
-              // Roubada / corte limpo + início de contra-ataque!
-              const oppSide: 'home' | 'away' = carrier.side === 'home' ? 'away' : 'home'
-              let bestOpp = sim.players.find((p) => p.side === oppSide && p.index === 6)!
-              let bestDist = 999
-              for (const p of sim.players) {
-                if (p.side !== oppSide || p.index === 0) continue
-                const d = Math.hypot(p.x - ball.x, p.y - ball.y)
-                if (d < bestDist) {
-                  bestDist = d
-                  bestOpp = p
-                }
+            const oppSide: 'home' | 'away' = carrier.side === 'home' ? 'away' : 'home'
+            let closestOpp: SimPlayer | null = null
+            let closestOppDist = 999
+            for (const p of sim.players) {
+              if (p.side !== oppSide || p.index === 0) continue
+              const d = Math.hypot(p.x - ball.x, p.y - ball.y)
+              if (d < closestOppDist) {
+                closestOppDist = d
+                closestOpp = p
               }
+            }
+
+            // Só há roubada de bola se um marcador realmente estiver perto (<= 16 unidades) — zero teleporte!
+            if (closestOpp && closestOppDist <= 16 && Math.random() < turnoverChance) {
               ball.passCount = 0
-              launchPass(sim, carrier, bestOpp, false)
+              launchPass(sim, carrier, closestOpp, false)
             } else {
-              // Passe progressivo dinâmico (nunca devolve imediatamente para o mesmo jogador!)
+              // Passe conectado jogador-a-jogador (prioriza companheiros próximos/médios entre 8 e 28 unidades!)
               const dirSign = carrier.side === 'home' ? 1 : -1
               const mates = sim.players.filter(
                 (p) =>
@@ -706,11 +714,12 @@ export function LivePitch2D({
               const ranked = mates.map((m) => {
                 const dist = Math.hypot(m.x - carrier.x, m.y - carrier.y)
                 const forwardGain = (m.x - carrier.x) * dirSign
-                const wideSwitch = Math.abs(m.y - carrier.y) > 22 ? 0.7 : 0
-                const distScore = dist >= 10 && dist <= 40 ? 2.0 : 0.4
+                const wideSwitch = Math.abs(m.y - carrier.y) > 16 && dist <= 30 ? 0.5 : 0
+                // Penaliza fortemente lançamentos irreais de um lado ao outro do campo (> 30)
+                const distScore = dist >= 7 && dist <= 26 ? 2.6 : dist <= 32 ? 1.1 : -2.5
                 return {
                   m,
-                  score: distScore + forwardGain * 0.055 + wideSwitch + Math.random() * 1.4,
+                  score: distScore + Math.max(-1, Math.min(2.2, forwardGain * 0.06)) + wideSwitch + Math.random() * 1.1,
                 }
               })
               ranked.sort((a, b) => b.score - a.score)

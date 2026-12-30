@@ -207,6 +207,7 @@ export function LiveMatchdayClient({
   const [selectedOutId, setSelectedOutId] = useState<string>('')
   const [selectedInId, setSelectedInId] = useState<string>('')
   const [lineupView, setLineupView] = useState<'pitch' | 'list'>('pitch')
+  const [sidePanelTab, setSidePanelTab] = useState<'stats' | 'lineup'>('stats')
   const [varAlert, setVarAlert] = useState<{ status: 'CHECKING' | 'CONFIRMED'; text: string } | null>(null)
   const [livePossessionSide, setLivePossessionSide] = useState<'home' | 'away'>('home')
   const technicalAreaRef = useRef<HTMLDivElement | null>(null)
@@ -649,56 +650,147 @@ export function LiveMatchdayClient({
 
             {/* Estatísticas Ao Vivo estilo Broadcast com barras horizontais */}
             <div className="lg:col-span-5 p-4 rounded-xl bg-black/35 border border-white/10 space-y-2.5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-foreground">
-                  Estatísticas
-                </span>
-                <div className="flex items-center gap-3 text-[11px] font-bold">
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full border border-white"
-                      style={{ backgroundColor: homeClub.primaryColor || '#f8fafc' }}
-                    />
-                    {homeClub.shortName || homeClub.name.slice(0, 3).toUpperCase()}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    {awayClub.shortName || awayClub.name.slice(0, 3).toUpperCase()}
-                    <span
-                      className="w-2.5 h-2.5 rounded-full border-2"
-                      style={{
-                        backgroundColor: '#0f172a',
-                        borderColor: awayClub.primaryColor || '#ffffff',
-                      }}
-                    />
-                  </span>
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <div className="flex items-center gap-1 bg-background/60 p-0.5 rounded-lg border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setSidePanelTab('stats')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-black transition-colors ${
+                      sidePanelTab === 'stats'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-white'
+                    }`}
+                  >
+                    Estatísticas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSidePanelTab('lineup')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-black transition-colors ${
+                      sidePanelTab === 'lineup'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-white'
+                    }`}
+                  >
+                    Campinho ({userTeam.tactics?.formation || '4-3-3'})
+                  </button>
                 </div>
+                {sidePanelTab === 'stats' ? (
+                  <div className="flex items-center gap-3 text-[11px] font-bold">
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-white"
+                        style={{ backgroundColor: homeClub.primaryColor || '#f8fafc' }}
+                      />
+                      {homeClub.shortName || homeClub.name.slice(0, 3).toUpperCase()}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {awayClub.shortName || awayClub.name.slice(0, 3).toUpperCase()}
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border-2"
+                        style={{
+                          backgroundColor: '#0f172a',
+                          borderColor: awayClub.primaryColor || '#ffffff',
+                        }}
+                      />
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => technicalAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="text-[10px] font-bold text-primary hover:underline"
+                  >
+                    Banco ({userBench.length}) ↓
+                  </button>
+                )}
               </div>
 
-              <div className="space-y-2.5">
-                {statRows.map((row) => {
-                  const total = row.hNum + row.aNum
-                  const hPct = total > 0 ? Math.round((row.hNum / total) * 100) : 50
-                  return (
-                    <div key={row.label} className="space-y-1 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-extrabold tabular-nums w-12">{row.home}</span>
-                        <span className="text-[11px] text-muted-foreground text-center flex-1">{row.label}</span>
-                        <span className="font-extrabold tabular-nums w-12 text-right">{row.away}</span>
+              {sidePanelTab === 'stats' ? (
+                <div className="space-y-2.5">
+                  {statRows.map((row) => {
+                    const total = row.hNum + row.aNum
+                    const hPct = total > 0 ? Math.round((row.hNum / total) * 100) : 50
+                    return (
+                      <div key={row.label} className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold tabular-nums w-12">{row.home}</span>
+                          <span className="text-[11px] text-muted-foreground text-center flex-1">{row.label}</span>
+                          <span className="font-extrabold tabular-nums w-12 text-right">{row.away}</span>
+                        </div>
+                        <div className="h-1 rounded-full bg-white/10 overflow-hidden flex">
+                          <div
+                            className="h-full transition-all duration-500"
+                            style={{ width: `${hPct}%`, backgroundColor: homeClub.primaryColor || '#10b981' }}
+                          />
+                          <div
+                            className="h-full transition-all duration-500"
+                            style={{ width: `${100 - hPct}%`, backgroundColor: awayClub.primaryColor || '#94a3b8' }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-1 rounded-full bg-white/10 overflow-hidden flex">
-                        <div
-                          className="h-full transition-all duration-500"
-                          style={{ width: `${hPct}%`, backgroundColor: homeClub.primaryColor || '#10b981' }}
-                        />
-                        <div
-                          className="h-full transition-all duration-500"
-                          style={{ width: `${100 - hPct}%`, backgroundColor: awayClub.primaryColor || '#94a3b8' }}
-                        />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="relative w-full aspect-[4/3.6] max-h-[295px] rounded-xl overflow-hidden border border-emerald-500/35 bg-gradient-to-b from-emerald-950/95 via-emerald-900/80 to-emerald-950/95 shadow-inner select-none">
+                    <div className="absolute inset-2 border border-white/20 rounded-sm pointer-events-none" />
+                    <div className="absolute left-2 right-2 top-1/2 border-t border-white/20 pointer-events-none" />
+                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-white/20 pointer-events-none" />
+                    {livePitchCoords.map((slot, idx) => {
+                      const p = sortedStarters[idx]
+                      if (!p) return null
+                      const fit = Math.round(p.fitness ?? 90)
+                      const isSelected = selectedOutId === p.id
+                      const fitBarColor =
+                        fit >= 75 ? 'bg-emerald-400' : fit >= 58 ? 'bg-amber-400' : 'bg-red-500'
+                      const shortName = (p.last_name || p.first_name).split(' ')[0].slice(0, 9)
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={isFinished || userSubsUsed >= 5}
+                          onClick={() => {
+                            setSelectedOutId(isSelected ? '' : p.id)
+                            if (!isSelected) {
+                              technicalAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                            }
+                          }}
+                          style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+                          title={`${p.first_name} ${p.last_name} • OVR ${p.overall} • Fôlego ${fit}%`}
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 transition-transform ${
+                            isSelected ? 'scale-115 z-20' : 'z-10 hover:scale-110'
+                          }`}
+                        >
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center font-mono text-[10px] font-black shadow border-2 ${
+                              isSelected
+                                ? 'bg-red-600 text-white border-white ring-2 ring-red-400'
+                                : idx === 0
+                                ? 'bg-amber-500 text-slate-950 border-white/80'
+                                : fit < 60
+                                ? 'bg-slate-900 text-amber-300 border-red-400 animate-pulse'
+                                : 'bg-emerald-600 text-white border-white/80'
+                            }`}
+                          >
+                            {userJerseyMap[p.id] ?? idx + 1}
+                          </div>
+                          <div className="px-1 py-0.5 rounded bg-black/85 text-[8px] font-bold text-white leading-none whitespace-nowrap max-w-[66px] truncate">
+                            {shortName}
+                          </div>
+                          <div className="w-8 h-1 rounded-full bg-black/70 overflow-hidden">
+                            <div className={`h-full ${fitBarColor}`} style={{ width: `${fit}%` }} />
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground text-center">
+                    Clique em um jogador no campinho para marcar saída e escolha o reserva no banco abaixo ({userSubsUsed}/5 trocas).
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 

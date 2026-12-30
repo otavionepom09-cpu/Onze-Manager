@@ -156,8 +156,8 @@ export async function saveTactics(input: z.input<typeof tacticsSchema>) {
         const nonStarters = (allClubPlayers || [])
           .map((p) => p.player_id)
           .filter((id) => !starterSet.has(id))
-        const benchIds = nonStarters.slice(0, 7)
-        const reserveIds = nonStarters.slice(7)
+        const benchIds = nonStarters.slice(0, 13)
+        const reserveIds = nonStarters.slice(13)
 
         await Promise.all([
           supabase

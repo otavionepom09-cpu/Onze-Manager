@@ -12,6 +12,7 @@ import {
   processTrainingInjuryRisk,
   runPerformanceProgressionCycle,
 } from '@/lib/game/playerProgressionEngine'
+import { processHomeMatchGateRevenue } from '@/lib/game/matchdayRevenueEngine'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlayerAttributesFM } from '@/lib/constants/football'
 
@@ -821,6 +822,24 @@ export async function finalizeLiveMatch(input: {
 
     if (updateErr) {
       return { success: false, error: 'Erro ao salvar resultado da partida.' }
+    }
+
+    // 1b. Bilheteria real do jogo em casa + abatimento automático de dívida bancária (60% se endividado!)
+    if (match.home_team_id === userClubId) {
+      try {
+        const hMeta: any = Array.isArray(match.home_team) ? match.home_team[0] : match.home_team
+        const aMeta: any = Array.isArray(match.away_team) ? match.away_team[0] : match.away_team
+        await processHomeMatchGateRevenue({
+          supabase,
+          saveId: save.id,
+          userClubId,
+          homeClubName: hMeta?.name || 'Seu Clube',
+          awayClubName: aMeta?.name || 'Adversário',
+          matchDate: match.match_date || save.current_date || '2026-01-01',
+        })
+      } catch {
+        // Fallback silencioso
+      }
     }
 
     // 2. Atualiza tabela, bilheteria e moral do clube do usuário em paralelo

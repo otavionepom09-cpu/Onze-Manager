@@ -7,6 +7,7 @@ import { uuidSchema } from '@/lib/validation/schemas'
 import { addDaysISO } from '@/lib/formatters'
 import { ensureStateChampionshipDrawn } from '@/lib/game/autoDrawState'
 import { processAutomaticDrawsAndStages } from '@/lib/game/autoDrawCompetitions'
+import { runBallonDorCeremony } from '@/lib/game/ballonDorCeremony'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlayerAttributesFM } from '@/lib/constants/football'
 
@@ -536,22 +537,11 @@ async function simulateDateWindow(
     // Ignora silenciosamente se migration ainda não foi executada
   }
 
-  // Cerimônia automática da Bola de Ouro em 30 de Julho (2 meses após o fim da temporada europeia em Maio)
+  // Noite da Bola de Ouro automática em 30 de Julho (2 meses após o fim da temporada europeia em Maio)
   try {
     const endYear = Number(endDateInclusive.slice(0, 4))
-    const awardYear = endYear
     if (endDateInclusive >= `${endYear}-07-30`) {
-      const { data: existingAward } = await supabase
-        .from('save_season_awards')
-        .select('id')
-        .eq('save_id', saveId)
-        .eq('season_year', awardYear)
-        .limit(1)
-        .maybeSingle()
-
-      if (!existingAward) {
-        await supabase.rpc('generate_season_awards', { p_save_id: saveId })
-      }
+      await runBallonDorCeremony(supabase, saveId, endYear, `${endYear}-07-30`)
     }
   } catch {
     // Ignora silenciosamente caso a tabela ainda não exista
@@ -1350,25 +1340,13 @@ export async function generateSeasonAwardsAction(saveId: string) {
 
   const currentDate = save.current_date || '2026-01-01'
   const currentYear = Number(currentDate.slice(0, 4)) || 2026
-  const awardYear = currentYear
 
   // Só permite realizar a cerimônia a partir de 30 de Julho (2 meses após o fim da temporada europeia em Maio)
   if (currentDate < `${currentYear}-07-30`) {
     return
   }
 
-  const { data: existing } = await supabase
-    .from('save_season_awards')
-    .select('id')
-    .eq('save_id', saveId)
-    .eq('season_year', awardYear)
-    .limit(1)
-    .maybeSingle()
-
-  if (existing) return
-
-  await supabase.rpc('generate_season_awards', { p_save_id: saveId })
-
+  await runBallonDorCeremony(supabase, saveId, currentYear, currentDate)
   revalidatePath(`/play/${saveId}`, 'layout')
 }
 

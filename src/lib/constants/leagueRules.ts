@@ -548,7 +548,8 @@ export function getLeagueRuleSet(
         { id: 'ucl-qual', label: 'Play-off da UEFA Champions League', shortBadge: 'PRÉ-UCL', from: 4, to: 4, ...ZONE_STYLES.greenDark },
         { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 5, to: 5, ...ZONE_STYLES.blue },
         { id: 'uecl', label: 'UEFA Conference League', shortBadge: 'UECL', from: 6, to: 6, ...ZONE_STYLES.indigo },
-        { id: 'rel', label: 'Rebaixamento (Ligue 2)', shortBadge: 'Z-2', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+        { id: 'playout-fra', label: 'Play-off de Permanência (16º)', shortBadge: 'PLAY-OUT', from: 16, to: 16, ...ZONE_STYLES.greenDark },
+        { id: 'rel', label: 'Rebaixamento Direto (Ligue 2)', shortBadge: 'Z-2', from: -2, to: totalTeams, ...ZONE_STYLES.red },
       ],
       cupQualificationNote: 'Campeão da Coupe de France vai à UEFA Europa League e disputa o Trophée des Champions contra o campeão da Ligue 1.',
     }
@@ -595,7 +596,8 @@ export function getLeagueRuleSet(
         { id: 'ucl-qual', label: 'Play-off da UEFA Champions League', shortBadge: 'PRÉ-UCL', from: 3, to: 3, ...ZONE_STYLES.greenDark },
         { id: 'uel', label: 'UEFA Europa League', shortBadge: 'UEL', from: 4, to: 4, ...ZONE_STYLES.blue },
         { id: 'uecl', label: 'Play-offs da Conference League', shortBadge: 'UECL', from: 5, to: 8, ...ZONE_STYLES.indigo },
-        { id: 'rel', label: 'Rebaixamento (Eerste Divisie)', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+        { id: 'playout-ned', label: 'Play-off de Permanência (16º)', shortBadge: 'PLAY-OUT', from: 16, to: 16, ...ZONE_STYLES.greenDark },
+        { id: 'rel', label: 'Rebaixamento Direto (Eerste Divisie)', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
       ],
       cupQualificationNote: 'Campeão da KNVB Beker garante vaga na UEFA Europa League e disputa a Johan Cruyff Shield (Supercopa).',
     }
@@ -648,15 +650,21 @@ export function getLeagueRuleSet(
     }
     const info = cupLabels[cc] || { cup: 'Copa Nacional', supercup: 'Supercopa Nacional' }
 
+    const noRelegation = cc === 'USA' || cc === 'MEX'
+
     return {
       zones: [
         { id: 'libertadores', label: 'Copa Libertadores (Fase de Grupos)', shortBadge: 'LIB', from: 1, to: 3, ...ZONE_STYLES.greenBright },
         { id: 'pre-libertadores', label: 'Pré-Libertadores (Fase Preliminar)', shortBadge: 'PRÉ-LIB', from: 4, to: 4, ...ZONE_STYLES.greenDark },
-        { id: 'sul-americana', label: 'Copa Sul-Americana', shortBadge: 'SULA', from: 5, to: 8, ...ZONE_STYLES.blue },
-        { id: 'relegation', label: 'Rebaixamento', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red },
+        { id: 'sul-americana', label: 'Copa Sul-Americana (Fase de Grupos)', shortBadge: 'SULA', from: 5, to: 8, ...ZONE_STYLES.blue },
+        ...(noRelegation
+          ? []
+          : [{ id: 'relegation', label: 'Rebaixamento', shortBadge: 'DESC', from: -2, to: totalTeams, ...ZONE_STYLES.red }]),
       ],
-      cupQualificationNote: `Campeão da ${info.cup} garante vaga direta na Copa Libertadores e disputa a ${info.supercup} contra o campeão nacional.`,
-      preliminaryNote: 'O 4º colocado disputa a Pré-Libertadores (vencedores vão às Oitavas da Libertadores; eliminados caem para a Sul-Americana).',
+      cupQualificationNote: noRelegation
+        ? `Liga sem rebaixamento direto (regra oficial ${cc === 'USA' ? 'MLS' : 'Liga MX'}). Campeão da ${info.cup} garante vaga direta na Copa Libertadores e disputa a ${info.supercup}.`
+        : `Campeão da ${info.cup} garante vaga direta na Copa Libertadores e disputa a ${info.supercup} contra o campeão nacional.`,
+      preliminaryNote: 'O 4º colocado disputa a Pré-Libertadores (vencedores avançam à Fase de Grupos da Libertadores; eliminados caem para a Fase de Grupos da Sul-Americana).',
     }
   }
 

@@ -10,15 +10,77 @@ export async function upgradeFacilityAction(
 ) {
   try {
     if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
-    const { supabase } = await requireAuthenticatedUser()
-    const { data, error } = await supabase.rpc('upgrade_club_facility', {
-      p_save_id: saveId,
-      p_facility: facility,
-    })
-    if (error) return { error: error.message }
-    if (data?.error) return { error: data.error }
+    const { supabase, user } = await requireAuthenticatedUser()
+    const { data: save } = await supabase
+      .from('saves')
+      .select('id, current_date, managers!inner(club_id)')
+      .eq('id', saveId)
+      .eq('user_id', user.id)
+      .single()
+
+    const clubId = (save?.managers?.[0] as any)?.club_id
+    if (!save || !clubId) return { error: 'Carreira ou clube não encontrado.' }
+
+    const { data: sc } = await supabase
+      .from('save_clubs')
+      .select('finance_balance, training_level, youth_level, medical_level')
+      .eq('save_id', saveId)
+      .eq('club_id', clubId)
+      .single()
+
+    if (!sc) return { error: 'Dados financeiros do clube não encontrados.' }
+
+    const col =
+      facility === 'TRAINING'
+        ? 'training_level'
+        : facility === 'YOUTH'
+        ? 'youth_level'
+        : 'medical_level'
+    const label =
+      facility === 'TRAINING'
+        ? 'Centro de Treinamento'
+        : facility === 'YOUTH'
+        ? 'Academia de Base'
+        : 'Departamento Médico'
+
+    const currentLevel = Number((sc as any)[col] || 1)
+    if (currentLevel >= 5) return { error: `${label} já está no nível máximo (5)!` }
+
+    const costEur = currentLevel * 2_500_000
+    const balance = Number(sc.finance_balance || 0)
+    if (balance < costEur) {
+      return { error: `Saldo insuficiente em caixa para evoluir o ${label}.` }
+    }
+
+    const nextLevel = currentLevel + 1
+    const { error: updErr } = await supabase
+      .from('save_clubs')
+      .update({ finance_balance: balance - costEur, [col]: nextLevel })
+      .eq('save_id', saveId)
+      .eq('club_id', clubId)
+
+    if (updErr) return { error: `Erro ao salvar obra: ${updErr.message}` }
+
+    await Promise.all([
+      supabase.from('save_finances_ledger').insert({
+        save_id: saveId,
+        club_id: clubId,
+        entry_date: save.current_date || '2026-01-01',
+        category: 'INFRASTRUCTURE',
+        amount: -costEur,
+        description: `Obra: ${label} → Nível ${nextLevel}`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: saveId,
+        event_date: save.current_date || '2026-01-01',
+        category: 'BOARD',
+        title: `Modernização: ${label} (Nível ${nextLevel})`,
+        body: `O clube investiu na infraestrutura e elevou o ${label} para o Nível ${nextLevel}.`,
+      }),
+    ])
+
     revalidatePath(`/play/${saveId}`, 'layout')
-    return { success: true, newLevel: data?.new_level }
+    return { success: true, newLevel: nextLevel }
   } catch (err: any) {
     return { error: err?.message || 'Erro ao evoluir infraestrutura.' }
   }
@@ -30,15 +92,65 @@ export async function signSponsorAction(
   amountEur: number
 ) {
   try {
-    if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
-    const { supabase } = await requireAuthenticatedUser()
-    const { data, error } = await supabase.rpc('sign_master_sponsor', {
-      p_save_id: saveId,
-      p_sponsor_name: sponsorName,
-      p_amount_eur: amountEur,
-    })
-    if (error) return { error: error.message }
-    if (data?.error) return { error: data.error }
+    if (!uuidSchema.safeParse(saveId).success || !sponsorName.trim() || amountEur <= 0) {
+      return { error: 'Dados do patrocínio inválidos.' }
+    }
+    const { supabase, user } = await requireAuthenticatedUser()
+    const { data: save } = await supabase
+      .from('saves')
+      .select('id, current_date, current_season, managers!inner(club_id)')
+      .eq('id', saveId)
+      .eq('user_id', user.id)
+      .single()
+
+    const clubId = (save?.managers?.[0] as any)?.club_id
+    if (!save || !clubId) return { error: 'Carreira não encontrada.' }
+
+    const season = save.current_season || 2026
+    const { data: sc } = await supabase
+      .from('save_clubs')
+      .select('finance_balance, sponsor_season')
+      .eq('save_id', saveId)
+      .eq('club_id', clubId)
+      .single()
+
+    if (!sc) return { error: 'Clube não encontrado.' }
+    if (Number((sc as any).sponsor_season || 0) >= season) {
+      return { error: `Você já assinou patrocínio master na temporada ${season}!` }
+    }
+
+    const safeAmount = Math.min(200_000_000, Math.round(amountEur))
+    const { error: updErr } = await supabase
+      .from('save_clubs')
+      .update({
+        finance_balance: Number(sc.finance_balance || 0) + safeAmount,
+        sponsor_name: sponsorName.trim(),
+        sponsor_amount: safeAmount,
+        sponsor_season: season,
+      })
+      .eq('save_id', saveId)
+      .eq('club_id', clubId)
+
+    if (updErr) return { error: `Erro ao salvar patrocínio: ${updErr.message}` }
+
+    await Promise.all([
+      supabase.from('save_finances_ledger').insert({
+        save_id: saveId,
+        club_id: clubId,
+        entry_date: save.current_date || `${season}-01-01`,
+        category: 'SPONSORSHIP',
+        amount: safeAmount,
+        description: `Patrocinador Master ${season}: ${sponsorName.trim()}`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: saveId,
+        event_date: save.current_date || `${season}-01-01`,
+        category: 'BOARD',
+        title: `Novo Patrocinador Master: ${sponsorName.trim()}`,
+        body: `Acordo comercial fechado para a temporada ${season}, reforçando imediatamente o caixa do clube!`,
+      }),
+    ])
+
     revalidatePath(`/play/${saveId}`, 'layout')
     return { success: true }
   } catch (err: any) {
@@ -113,15 +225,75 @@ export async function updateTicketPolicyAction(
 export async function launchSocioCampaignAction(saveId: string) {
   try {
     if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
-    const { supabase } = await requireAuthenticatedUser()
-    const { data, error } = await supabase.rpc('launch_socio_campaign', { p_save_id: saveId })
-    if (error) return { error: error.message }
-    if (data?.error) return { error: data.error as string }
+    const { supabase, user } = await requireAuthenticatedUser()
+    const { data: save } = await supabase
+      .from('saves')
+      .select('id, current_date, managers!inner(club_id, clubs(reputation))')
+      .eq('id', saveId)
+      .eq('user_id', user.id)
+      .single()
+
+    const clubId = (save?.managers?.[0] as any)?.club_id
+    if (!save || !clubId) return { error: 'Carreira não encontrada.' }
+
+    const clubMeta = Array.isArray((save.managers[0] as any).clubs)
+      ? (save.managers[0] as any).clubs[0]
+      : (save.managers[0] as any).clubs
+    const rep = Number(clubMeta?.reputation || 70)
+
+    const { data: sc } = await supabase
+      .from('save_clubs')
+      .select('finance_balance, socio_members')
+      .eq('save_id', saveId)
+      .eq('club_id', clubId)
+      .single()
+
+    if (!sc) return { error: 'Dados do clube não encontrados.' }
+    const balance = Number(sc.finance_balance || 0)
+    const campaignCost = 300_000
+    if (balance < campaignCost) {
+      return { error: 'Saldo insuficiente (€ 300 mil) para lançar a campanha de marketing.' }
+    }
+
+    const gain = Math.max(800, Math.round(rep * 45 + Math.random() * 1200))
+    const grossRev = gain * 180
+    const netRev = grossRev - campaignCost
+    const nextMembers = Number((sc as any).socio_members || 5000) + gain
+
+    const { error: updErr } = await supabase
+      .from('save_clubs')
+      .update({
+        finance_balance: balance + netRev,
+        socio_members: nextMembers,
+      })
+      .eq('save_id', saveId)
+      .eq('club_id', clubId)
+
+    if (updErr) return { error: `Erro ao salvar campanha: ${updErr.message}` }
+
+    await Promise.all([
+      supabase.from('save_finances_ledger').insert({
+        save_id: saveId,
+        club_id: clubId,
+        entry_date: save.current_date || '2026-01-01',
+        category: 'TICKETS',
+        amount: netRev,
+        description: `Campanha Sócio-Torcedor (+${gain.toLocaleString('pt-BR')} novos sócios)`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: saveId,
+        event_date: save.current_date || '2026-01-01',
+        category: 'BOARD',
+        title: 'Sucesso no Programa Sócio-Torcedor!',
+        body: `A campanha atraiu ${gain.toLocaleString('pt-BR')} novos sócios e reforçou o caixa do clube!`,
+      }),
+    ])
+
     revalidatePath(`/play/${saveId}`, 'layout')
     return {
       success: true,
-      newMembers: Number(data?.new_members || 0),
-      netRevenue: Number(data?.net_revenue || 0),
+      newMembers: gain,
+      netRevenue: netRev,
     }
   } catch (err: any) {
     return { error: err?.message || 'Erro ao lançar campanha de Sócio-Torcedor.' }

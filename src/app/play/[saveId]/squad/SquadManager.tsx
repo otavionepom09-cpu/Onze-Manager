@@ -12,7 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ArrowLeftRight, Eye, FileSignature, HeartPulse, MessageSquare, Save, Send } from 'lucide-react'
+import { ArrowLeftRight, Eye, FileSignature, HeartPulse, MessageSquare, Save, Send, Shirt } from 'lucide-react'
+import { ClubKit } from '@/components/domain/ClubKit'
 import {
   loanOutPlayerAction,
   medicalTreatmentAction,
@@ -94,16 +95,22 @@ export function SquadManager({
   initialPlayers,
   loanedOutPlayers = [],
   saveId,
+  clubName = 'Seu Clube',
+  clubShortName = null,
   currency = 'EUR',
 }: {
   initialPlayers: Player[]
   loanedOutPlayers?: any[]
   saveId: string
+  clubName?: string
+  clubShortName?: string | null
   currency?: CurrencyCode
 }) {
   const { locale } = useLocale()
   const toast = useToast()
   const [players, setPlayers] = useState(initialPlayers)
+  const [showKits, setShowKits] = useState(false)
+  const [kitView, setKitView] = useState<'front' | 'back'>('front')
   const [sectorFilter, setSectorFilter] = useState<PositionSector>('ALL')
   const [sortBy, setSortBy] = useState<'POSITION' | 'OVERALL' | 'AGE' | 'STATUS'>('POSITION')
   const [loanedOut, setLoanedOut] = useState(loanedOutPlayers)
@@ -243,6 +250,16 @@ export function SquadManager({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
+            variant={showKits ? 'default' : 'outline'}
+            size="lg"
+            onClick={() => setShowKits((v) => !v)}
+            className="gap-2 font-bold"
+          >
+            <Shirt className="h-4 w-4" />
+            {showKits ? 'Ocultar Uniformes' : 'Uniformes Reais'}
+          </Button>
+          <Button
+            type="button"
             variant="outline"
             size="lg"
             onClick={() => setCompareOpen(true)}
@@ -262,6 +279,81 @@ export function SquadManager({
           </Button>
         </div>
       </div>
+
+      {showKits && (() => {
+        const star = [...players].sort(
+          (a, b) => (b.current_overall || b.players.overall) - (a.current_overall || a.players.overall)
+        )[0]
+        const gk = players.find((p) => p.players.position === 'GK')
+        const starNum = star ? jerseyMap[star.player_id] ?? 10 : 10
+        const starLast = star ? star.players.last_name || star.players.first_name : clubName
+        const gkNum = gk ? jerseyMap[gk.player_id] ?? 1 : 1
+        const gkLast = gk ? gk.players.last_name || gk.players.first_name : 'Goleiro'
+        return (
+          <Card className="bg-gradient-to-br from-card/80 via-card/50 to-primary/10 border-primary/25 shadow-xl">
+            <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Shirt className="h-5 w-5 text-primary" />
+                  Uniformes Oficiais — {clubName}
+                </CardTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Mantos oficiais Titular, Reserva e Goleiro com escudo e numeração real do elenco.
+                </p>
+              </div>
+              <div className="flex items-center gap-1 bg-background/60 p-1 rounded-lg border border-border w-fit">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={kitView === 'front' ? 'default' : 'ghost'}
+                  onClick={() => setKitView('front')}
+                  className="h-7 text-xs font-bold"
+                >
+                  Frente
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={kitView === 'back' ? 'default' : 'ghost'}
+                  onClick={() => setKitView('back')}
+                  className="h-7 text-xs font-bold"
+                >
+                  Costas (Nome &amp; #)
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="grid grid-cols-3 gap-4 justify-items-center py-4">
+              <ClubKit
+                clubName={clubName}
+                clubShortName={clubShortName}
+                variant="home"
+                view={kitView}
+                jerseyNumber={starNum}
+                playerName={starLast}
+                size={132}
+              />
+              <ClubKit
+                clubName={clubName}
+                clubShortName={clubShortName}
+                variant="away"
+                view={kitView}
+                jerseyNumber={starNum}
+                playerName={starLast}
+                size={132}
+              />
+              <ClubKit
+                clubName={clubName}
+                clubShortName={clubShortName}
+                variant="gk"
+                view={kitView}
+                jerseyNumber={gkNum}
+                playerName={gkLast}
+                size={132}
+              />
+            </CardContent>
+          </Card>
+        )
+      })()}
 
       {startingCount !== 11 && (
         <div className="bg-destructive/15 text-destructive text-sm p-4 rounded-md border border-destructive/20 font-medium">

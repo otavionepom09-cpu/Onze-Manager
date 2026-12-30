@@ -15,7 +15,7 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
 
   const { data: save } = await supabase
     .from('saves')
-    .select('id, managers!inner(club_id, clubs(countries(code)))')
+    .select('id, managers!inner(club_id, clubs(name, short_name, countries(code)))')
     .eq('id', saveId)
     .eq('user_id', user.id)
     .single()
@@ -26,7 +26,10 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
 
   const manager: any = save.managers[0]
   const userClubId = manager.club_id
-  const userCountryCode = unwrapOne(unwrapOne(manager.clubs)?.countries)?.code
+  const userClubObj: any = unwrapOne(manager.clubs)
+  const userClubName: string = userClubObj?.name || 'Seu Clube'
+  const userClubShort: string | null = userClubObj?.short_name || null
+  const userCountryCode = unwrapOne(userClubObj?.countries)?.code
   const userCurrency = getClubCurrency(userCountryCode)
 
   const [{ data: squad }, { data: loanedOut }] = await Promise.all([
@@ -59,6 +62,8 @@ export default async function SquadPage({ params }: { params: Promise<{ saveId: 
         initialPlayers={(squad || []) as any}
         loanedOutPlayers={(loanedOut || []) as any}
         saveId={saveId}
+        clubName={userClubName}
+        clubShortName={userClubShort}
         currency={userCurrency}
       />
     </main>

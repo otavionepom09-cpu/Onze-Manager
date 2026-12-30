@@ -61,15 +61,69 @@ export async function hireStaffMemberAction(
 ) {
   try {
     if (!uuidSchema.safeParse(saveId).success) return { error: 'Save inválido.' }
-    const { supabase } = await requireAuthenticatedUser()
-    const { data, error } = await supabase.rpc('hire_staff_member', {
-      p_save_id: saveId,
-      p_role: role,
-    })
-    if (error) return { error: error.message }
-    if (data?.error) return { error: data.error as string }
+    const { supabase, user } = await requireAuthenticatedUser()
+    const save = await assertSaveOwnership(supabase, saveId, user.id)
+    const { data: mgr } = await supabase
+      .from('managers')
+      .select('club_id')
+      .eq('save_id', saveId)
+      .single()
+    if (!mgr?.club_id) return { error: 'Clube não encontrado.' }
+
+    const colMap: Record<typeof role, { col: string; label: string }> = {
+      ASSISTANT: { col: 'staff_assistant_level', label: 'Auxiliar Técnico' },
+      FITNESS: { col: 'staff_fitness_level', label: 'Preparador Físico' },
+      GK_COACH: { col: 'staff_gk_level', label: 'Treinador de Goleiros' },
+      YOUTH_DEV: { col: 'staff_youth_level', label: 'Coordenador da Base' },
+    }
+    const meta = colMap[role]
+
+    const { data: sc } = await supabase
+      .from('save_clubs')
+      .select('finance_balance, staff_assistant_level, staff_fitness_level, staff_gk_level, staff_youth_level')
+      .eq('save_id', saveId)
+      .eq('club_id', mgr.club_id)
+      .single()
+
+    if (!sc) return { error: 'Dados do clube não encontrados.' }
+    const curLevel = Number((sc as any)[meta.col] || 1)
+    if (curLevel >= 5) return { error: `${meta.label} já está no nível máximo (5★)!` }
+
+    const costEur = curLevel * 1_200_000
+    const balance = Number(sc.finance_balance || 0)
+    if (balance < costEur) {
+      return { error: `Saldo insuficiente para contratar ${meta.label} (${curLevel + 1}★).` }
+    }
+
+    const nextLevel = curLevel + 1
+    const { error: updErr } = await supabase
+      .from('save_clubs')
+      .update({ finance_balance: balance - costEur, [meta.col]: nextLevel })
+      .eq('save_id', saveId)
+      .eq('club_id', mgr.club_id)
+
+    if (updErr) return { error: `Erro ao contratar comissão técnica: ${updErr.message}` }
+
+    await Promise.all([
+      supabase.from('save_finances_ledger').insert({
+        save_id: saveId,
+        club_id: mgr.club_id,
+        entry_date: save.current_date || '2026-01-01',
+        category: 'WAGES',
+        amount: -costEur,
+        description: `Comissão Técnica: ${meta.label} (${nextLevel}★)`,
+      }),
+      supabase.from('save_news_events').insert({
+        save_id: saveId,
+        event_date: save.current_date || '2026-01-01',
+        category: 'CAREER',
+        title: `Novo ${meta.label} (${nextLevel}★)`,
+        body: `O clube reforçou sua comissão técnica com ${meta.label} nível ${nextLevel}★, elevando a evolução do elenco!`,
+      }),
+    ])
+
     revalidatePath(`/play/${saveId}`, 'layout')
-    return { success: true, newLevel: Number(data?.new_level || 2) }
+    return { success: true, newLevel: nextLevel }
   } catch (err: any) {
     return { error: err?.message || 'Erro ao contratar comissão técnica.' }
   }

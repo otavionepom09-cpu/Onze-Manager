@@ -183,11 +183,17 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
           })
 
           if (!pErr) {
+            const targetClubId =
+              typeof cp.clubId === 'string' && cp.clubId.length >= 30
+                ? cp.clubId
+                : parsed.data.clubId
+            const isOwnClub = targetClubId === parsed.data.clubId
+
             await Promise.all([
               supabase.from('save_players').insert({
                 save_id: String(saveId),
                 player_id: customPlayerId,
-                club_id: parsed.data.clubId,
+                club_id: targetClubId,
                 squad_status: 'BENCH',
                 current_overall: ovr,
                 morale: 96,
@@ -197,8 +203,12 @@ export async function createSave(formData: FormData): Promise<CreateSaveResult> 
                 save_id: String(saveId),
                 event_date: '2026-01-01',
                 category: 'CLUB',
-                title: `⭐ Joia personalizada no elenco: ${fullName} assina contrato!`,
-                body: `${fullName} (${age} anos, OVR ${ovr}, Potencial ${pot}) foi integrado ao elenco profissional e já está à disposição da comissão técnica para evoluir rumo à Bola de Ouro!`,
+                title: isOwnClub
+                  ? `⭐ Joia personalizada no elenco: ${fullName} assina contrato!`
+                  : `⭐ Nova joia surge no futebol mundial: ${fullName} (${age} anos)!`,
+                body: isOwnClub
+                  ? `${fullName} (${age} anos, OVR ${ovr}, Potencial ${pot}) foi integrado ao seu elenco profissional. Enquanto vestir a sua camisa, você comanda cada passo da evolução dele rumo à Bola de Ouro!`
+                  : `${fullName} (${age} anos, OVR ${ovr}, Potencial ${pot}) iniciou a carreira em outro clube sob desenvolvimento da IA. Acompanhe a evolução dele no mercado — e tente contratá-lo quando quiser!`,
               }),
             ])
           }

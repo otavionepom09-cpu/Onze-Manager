@@ -740,6 +740,27 @@ export function HomeStorytelling() {
               </p>
             </div>
 
+            {/* Bloco Destaque: Crie Seu Próprio Jogador (65 OVR -> POT 99) */}
+            <div className="rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-emerald-500/[0.08] via-[#0B1220] to-sky-500/[0.08] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-2xl">
+                <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-emerald-400">
+                  <Star className="h-4 w-4" />
+                  Crie o Seu Próprio Jogador · 65 OVR → Potencial 99
+                </div>
+                <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight">
+                  Coloque o seu nome no gramado. E assista à sua própria lenda nascer.
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  Escolha um técnico real e crie a si mesmo como uma joia de 16 a 20 anos — no seu clube ou em qualquer rival do planeta. Enquanto vestir a sua camisa, você lapida cada passo rumo à Bola de Ouro. Se um gigante europeu bater à porta e levar você, a IA do universo assume o destino do seu jogador — até o dia em que seus caminhos se cruzarem de novo.
+                </p>
+              </div>
+              <Link href="/saves/new" className="shrink-0">
+                <Button size="lg" className="font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 gap-1.5">
+                  Criar Minha Joia (POT 99) <ChevronRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+
             {/* Bloco Destaque: 91 Seleções FIFA (Masculino & Feminino) + Copa do Mundo 2026 */}
             <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-500/[0.08] via-[#0B1220] to-emerald-500/[0.08] p-6 sm:p-8 space-y-5">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

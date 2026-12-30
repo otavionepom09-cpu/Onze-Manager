@@ -397,6 +397,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
   const [myPlayerFoot, setMyPlayerFoot] = useState<'RIGHT' | 'LEFT' | 'BOTH'>('RIGHT')
   const [myPlayerHeight, setMyPlayerHeight] = useState('178')
   const [myPlayerCountryId, setMyPlayerCountryId] = useState(defaultBrazil)
+  const [myPlayerClubId, setMyPlayerClubId] = useState<string>('') // '' = mesmo clube do treinador
 
   const selectedCountry = countries.find((c) => c.id === selectedCountryId) || null
   const countryDivisions = useMemo(
@@ -594,6 +595,7 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
           overall: 65,
           potential: 99,
           countryId: myPlayerCountryId || defaultBrazil,
+          clubId: myPlayerClubId || selectedClubId,
         })
       )
     }
@@ -1436,6 +1438,32 @@ export function NewSaveForm({ countries, divisions, cups, clubs, initialChalleng
                           </option>
                         ))}
                       </select>
+                    </div>
+                    <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+                      <Label htmlFor="myPlayerClub" className="text-xs">
+                        Clube inicial do jogador (no seu elenco ou em qualquer outro clube gerido pela IA)
+                      </Label>
+                      <select
+                        id="myPlayerClub"
+                        value={myPlayerClubId}
+                        onChange={(e) => setMyPlayerClubId(e.target.value)}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="">
+                          ⭐ Meu clube atual ({selectedClub?.name || 'Clube selecionado'}) — Você comanda a evolução
+                        </option>
+                        {clubs
+                          .filter((c) => c.id !== selectedClubId && c.default_competition_id)
+                          .slice(0, 250)
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} (IA desenvolve o atleta — você pode contratá-lo depois)
+                            </option>
+                          ))}
+                      </select>
+                      <p className="text-[11px] text-muted-foreground pt-0.5">
+                        Enquanto estiver no seu elenco, você lapida a evolução dele. Se nascer em outro clube ou for vendido, a IA assume o desenvolvimento automaticamente como qualquer atleta real!
+                      </p>
                     </div>
                   </div>
                 )}
